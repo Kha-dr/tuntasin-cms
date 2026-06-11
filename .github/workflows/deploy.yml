@@ -20,12 +20,16 @@ jobs:
       - name: Install clasp
         run: npm install -g @google/clasp
 
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run tests
+        run: npm test
+
       - name: Create clasp credentials
         run: |
           echo '${{ secrets.CLASSP_CONFIG }}' > ~/.clasprc.json
 
-      - name: To Gscript directory
-        run: cd gscript
-
-      - name: Deploy
+      - name: Deploy to Google Apps Script
         run: clasp push --force
+        working-directory: gscript
