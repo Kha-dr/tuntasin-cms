@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        padding: 10px;
+        background-color: #f8f9fa;
+        color: #333;
+      }
+      h3 {
+        margin-top: 0;
+        font-size: 16px;
+        border-bottom: 1px solid #ccc;
+        padding-bottom: 5px;
+      }
+      .section {
+        margin-bottom: 20px;
+        background: #fff;
+        padding: 15px;
+        border-radius: 5px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      }
+      label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: bold;
+        font-size: 12px;
+      }
+      input[type="text"], input[type="password"] {
+        width: 100%;
+        padding: 8px;
+        margin-bottom: 10px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        box-sizing: border-box;
+      }
+      button {
+        width: 100%;
+        padding: 10px;
+        background-color: #4285f4;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+        margin-bottom: 5px;
+      }
+      button:hover {
+        background-color: #3367d6;
+      }
+      .secondary-button {
+        background-color: #34a853;
+      }
+      .secondary-button:hover {
+        background-color: #2b803e;
+      }
+      #status {
+        margin-top: 15px;
+        font-size: 12px;
+        color: #d93025;
+        font-weight: bold;
+      }
+      .success {
+        color: #188038 !important;
+      }
+    </style>
+  </head>
+  <body>
+
+    <div class="section">
+      <h3>D1 Operations</h3>
+      <label for="tableName">Table Name</label>
+      <input type="text" id="tableName" placeholder="my_table" value="my_table">
+
+      <button onclick="readFromD1()">Read from D1 to Sheet</button>
+      <button class="secondary-button" onclick="writeToD1()">Write Sheet to D1</button>
+    </div>
+
+    <div class="section">
+      <h3>Setup Credentials</h3>
+      <label for="workerUrl">Worker URL</label>
+      <input type="text" id="workerUrl" placeholder="https://your-worker.workers.dev">
+
+      <button class="secondary-button" onclick="loginWorker()">Login to Worker to get Token</button>
+
+      <label for="tokenKey" style="margin-top: 15px;">Token Key</label>
+      <input type="password" id="tokenKey" placeholder="Enter Token Key from Login">
+
+      <button onclick="saveCredentials()">Save Credentials</button>
+    </div>
+
+    <div id="status"></div>
+
+    <script>
+      function showStatus(message, isSuccess = false) {
+        const statusEl = document.getElementById('status');
+        statusEl.textContent = message;
+        if (isSuccess) {
+          statusEl.classList.add('success');
+        } else {
+          statusEl.classList.remove('success');
+        }
+
+        setTimeout(() => {
+          statusEl.textContent = '';
+        }, 5000);
+      }
+
+      function readFromD1() {
+        const tableName = document.getElementById('tableName').value;
+        if (!tableName) {
+          showStatus('Please enter a table name.');
+          return;
+        }
+
+        showStatus('Reading data...', true);
+        google.script.run
+          .withSuccessHandler(function() {
+            showStatus('Successfully imported data.', true);
+          })
+          .withFailureHandler(function(error) {
+            showStatus('Error: ' + error.message);
+          })
+          .uiReadFromD1(tableName);
+      }
+
+      function writeToD1() {
+        const tableName = document.getElementById('tableName').value;
+        if (!tableName) {
+          showStatus('Please enter a table name.');
+          return;
+        }
+
+        showStatus('Writing data...', true);
+        google.script.run
+          .withSuccessHandler(function(result) {
+            showStatus(result, true);
+          })
+          .withFailureHandler(function(error) {
+            showStatus('Error: ' + error.message);
+          })
+          .uiWriteToD1(tableName);
+      }
+
+      function loginWorker() {
+        let workerUrl = document.getElementById('workerUrl').value;
+        if (!workerUrl) {
+          showStatus('Please enter the Worker URL first.');
+          return;
+        }
+        if (workerUrl.endsWith('/')) {
+          workerUrl = workerUrl.slice(0, -1);
+        }
+        window.open(workerUrl + '/login', '_blank');
+      }
+
+      function saveCredentials() {
+        const workerUrl = document.getElementById('workerUrl').value;
+        const tokenKey = document.getElementById('tokenKey').value;
+
+        if (!workerUrl || !tokenKey) {
+          showStatus('Please fill in Worker URL and Token Key.');
+          return;
+        }
+
+        showStatus('Saving...', true);
+        google.script.run
+          .withSuccessHandler(function() {
+            showStatus('Credentials saved successfully.', true);
+            document.getElementById('workerUrl').value = '';
+            document.getElementById('tokenKey').value = '';
+          })
+          .withFailureHandler(function(error) {
+            showStatus('Error: ' + error.message);
+          })
+          .uiSetupCredentials(workerUrl, tokenKey);
+      }
+    </script>
+  </body>
+</html>
