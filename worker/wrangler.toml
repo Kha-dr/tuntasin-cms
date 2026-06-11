@@ -1,8 +1,8 @@
-name = "d1-worker"
+name = "tryout-sas-d1-worker"
 main = "src/index.js"
 compatibility_date = "2023-12-01"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "my-database"
-database_id = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+database_name = "tryout-db"
+database_id = "b38d2277-6652-4d8e-939d-98d7ebd17130"

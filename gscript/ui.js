@@ -3,54 +3,66 @@
  */
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('Cloudflare D1')
-    .addItem('Open Sidebar', 'showSidebar')
+    .createMenu("Tryout DB")
+    .addItem("Open Sidebar", "showSidebar")
     .addToUi();
+  const scriptProperties = PropertiesService.getScriptProperties();
+  scriptProperties.setProperties({
+    WORKER_URL: "https://your-worker.workers.dev",
+  });
 }
 
 /**
  * Opens the sidebar UI.
  */
 function showSidebar() {
-  const html = HtmlService.createHtmlOutputFromFile('sidebar')
-      .setTitle('Cloudflare D1 Integration')
-      .setWidth(300);
+  const html = HtmlService.createHtmlOutputFromFile("sidebar")
+    .setTitle("Manage Tryout DB")
+    .setWidth(300);
   SpreadsheetApp.getUi().showSidebar(html);
 }
 
 /**
- * Saves Worker credentials from the sidebar UI.
+ * Wrapper function for UI to import multiple tables.
  *
- * @param {string} workerUrl - The base URL of the Cloudflare Worker
- * @param {string} tokenKey - The Bearer Token Key obtained from OTP login
+ * @param {Array<string>} tables - List of table names to import.
  */
-function uiSetupCredentials(workerUrl, tokenKey) {
-  // Remove trailing slash if present
-  if (workerUrl.endsWith('/')) {
-    workerUrl = workerUrl.slice(0, -1);
-  }
-  const scriptProperties = PropertiesService.getScriptProperties();
-  scriptProperties.setProperties({
-    'WORKER_URL': workerUrl,
-    'TOKEN_KEY': tokenKey
+function uiBulkImport(tables) {
+  const results = [];
+  tables.forEach((table) => {
+    try {
+      readFromD1ToSheet(table);
+      results.push(`${table}: OK`);
+    } catch (e) {
+      results.push(`${table}: Error - ${e.message}`);
+    }
   });
+  return results.join("\n");
 }
 
 /**
- * Wrapper function for UI to read from D1.
+ * Wrapper function for UI to export multiple tables.
  *
- * @param {string} tableName - The name of the table in D1 to read from.
+ * @param {Array<string>} tables - List of table names to export.
  */
-function uiReadFromD1(tableName) {
-  readFromD1ToSheet(tableName);
-  return 'Success';
-}
+function uiBulkExport(tables) {
+  const results = [];
+  tables.forEach((table) => {
+    // Skip export for read-only table
+    if (table === "t_log_transaksi") {
+      results.push(`${table}: Skipped (Read-only)`);
+      return;
+    }
 
-/**
- * Wrapper function for UI to write to D1.
- *
- * @param {string} tableName - The name of the table in D1 to write to.
- */
-function uiWriteToD1(tableName) {
-  return writeFromSheetToD1(tableName);
+    // Determine action: t_bank_soal is 'insert', others are 'replace'
+    const action = table === "t_bank_soal" ? "insert" : "replace";
+
+    try {
+      const res = writeFromSheetToD1(table, action);
+      results.push(res);
+    } catch (e) {
+      results.push(`${table}: Error - ${e.message}`);
+    }
+  });
+  return results.join("\n");
 }

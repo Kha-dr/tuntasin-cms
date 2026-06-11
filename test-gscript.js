@@ -9,6 +9,7 @@ const mockProperties = {};
 const PropertiesService = {
   getScriptProperties: () => ({
     getProperty: (key) => mockProperties[key],
+    getProperties: () => mockProperties,
     setProperties: (props) => {
       Object.assign(mockProperties, props);
     }
@@ -32,7 +33,9 @@ const mockSheet = {
 };
 const SpreadsheetApp = {
   getActiveSpreadsheet: () => ({
-    getActiveSheet: () => mockSheet
+    getActiveSheet: () => mockSheet,
+    getSheetByName: () => mockSheet,
+    insertSheet: () => mockSheet
   }),
   getUi: () => ({
     createMenu: () => ({
@@ -96,32 +99,39 @@ vm.runInContext(sheetsCode, context);
 
 function runTests() {
   try {
-    console.log("1. Test setupCredentials()");
-    context.setupCredentials();
-    if (mockProperties['WORKER_URL'] !== 'https://your-worker.workers.dev') throw new Error("setupCredentials failed");
+    console.log("1. Test onOpen() setup");
+    context.onOpen();
+    if (mockProperties['WORKER_URL'] !== 'https://your-worker.workers.dev') throw new Error("onOpen failed to set WORKER_URL");
     console.log("   Success.");
 
-    console.log("2. Test uiSetupCredentials()");
-    context.uiSetupCredentials('https://new-worker.workers.dev/', 'new-token');
+    console.log("2. Test SetupCredentials()");
+    context.SetupCredentials('https://new-worker.workers.dev/', 'new-token');
     if (mockProperties['WORKER_URL'] !== 'https://new-worker.workers.dev' || mockProperties['TOKEN_KEY'] !== 'new-token') {
-      throw new Error("uiSetupCredentials failed");
+      throw new Error("SetupCredentials failed: " + mockProperties['WORKER_URL']);
     }
     console.log("   Success.");
 
-    console.log("3. Test queryD1()");
-    const result = context.queryD1('SELECT * FROM test');
-    if (!result.results || result.results[0].col1 !== 'val1') throw new Error("queryD1 failed to return results");
-    if (fetchUrl !== 'https://new-worker.workers.dev/query') throw new Error("queryD1 used wrong URL");
-    if (fetchOptions.headers['Cookie'] !== 'CF_Authorization=new-token') throw new Error("queryD1 used wrong Cookie header");
+    console.log("3. Test getWorkerUrl()");
+    const creds = context.getWorkerUrl();
+    if (creds.workerUrl !== 'https://new-worker.workers.dev' || creds.hasToken !== true) {
+      throw new Error("getWorkerUrl failed");
+    }
+    console.log("   Success.");
+
+    console.log("4. Test importFromD1() - Mocked via fetchWorker");
+    const result = context.importFromD1('t_bank_soal');
+    if (!result.result || result.result[0].col1 !== 'val1') throw new Error("importFromD1 failed to return results");
+    if (fetchUrl !== 'https://new-worker.workers.dev/export') throw new Error("importFromD1 used wrong URL: " + fetchUrl);
+    if (fetchOptions.headers['Cookie'] !== 'CF_Authorization=new-token') throw new Error("importFromD1 used wrong Cookie header");
     console.log("   Success.");
 
     console.log("4. Test readFromD1ToSheet()");
-    context.readFromD1ToSheet('test_table');
+    context.readFromD1ToSheet('t_bank_soal');
     console.log("   Success.");
 
     console.log("5. Test writeFromSheetToD1()");
-    const writeResult = context.writeFromSheetToD1('test_table');
-    if (writeResult !== 'Exported 2/2 rows') throw new Error("writeFromSheetToD1 failed");
+    const writeResult = context.writeFromSheetToD1('t_bank_soal', 'replace');
+    if (writeResult !== 'Exported to t_bank_soal (replace)') throw new Error("writeFromSheetToD1 failed: " + writeResult);
     console.log("   Success.");
 
     console.log("\nAll GScript local tests passed successfully!");

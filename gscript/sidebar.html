@@ -1,182 +1,200 @@
 <!DOCTYPE html>
 <html>
-  <head>
-    <base target="_top">
-    <style>
-      body {
-        font-family: Arial, sans-serif;
-        padding: 10px;
-        background-color: #f8f9fa;
-        color: #333;
-      }
-      h3 {
-        margin-top: 0;
-        font-size: 16px;
-        border-bottom: 1px solid #ccc;
-        padding-bottom: 5px;
-      }
-      .section {
-        margin-bottom: 20px;
-        background: #fff;
-        padding: 15px;
-        border-radius: 5px;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-      }
-      label {
-        display: block;
-        margin-bottom: 5px;
-        font-weight: bold;
-        font-size: 12px;
-      }
-      input[type="text"], input[type="password"] {
-        width: 100%;
-        padding: 8px;
-        margin-bottom: 10px;
-        border: 1px solid #ccc;
-        border-radius: 4px;
-        box-sizing: border-box;
-      }
-      button {
-        width: 100%;
-        padding: 10px;
-        background-color: #4285f4;
-        color: white;
-        border: none;
-        border-radius: 4px;
-        cursor: pointer;
-        font-size: 14px;
-        margin-bottom: 5px;
-      }
-      button:hover {
-        background-color: #3367d6;
-      }
-      .secondary-button {
-        background-color: #34a853;
-      }
-      .secondary-button:hover {
-        background-color: #2b803e;
-      }
-      #status {
-        margin-top: 15px;
-        font-size: 12px;
-        color: #d93025;
-        font-weight: bold;
-      }
-      .success {
-        color: #188038 !important;
-      }
-    </style>
-  </head>
-  <body>
 
-    <div class="section">
-      <h3>D1 Operations</h3>
-      <label for="tableName">Table Name</label>
-      <input type="text" id="tableName" placeholder="my_table" value="my_table">
+<head>
+  <base target="_top">
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 10px;
+      background-color: #f8f9fa;
+      color: #333;
+    }
 
-      <button onclick="readFromD1()">Read from D1 to Sheet</button>
-      <button class="secondary-button" onclick="writeToD1()">Write Sheet to D1</button>
+    h3 {
+      margin-top: 0;
+      font-size: 16px;
+      border-bottom: 1px solid #ccc;
+      padding-bottom: 5px;
+    }
+
+    .section {
+      margin-bottom: 20px;
+      background: #fff;
+      padding: 15px;
+      border-radius: 5px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+      font-size: 12px;
+    }
+
+    .checkbox-group {
+      margin-bottom: 15px;
+    }
+
+    .checkbox-item {
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+      font-weight: normal;
+    }
+
+    .checkbox-item input {
+      margin-right: 10px;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      padding: 8px;
+      margin-bottom: 10px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+
+    button {
+      width: 100%;
+      padding: 10px;
+      background-color: #4285f4;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+
+    button:hover {
+      background-color: #3367d6;
+    }
+
+    .secondary-button {
+      background-color: #34a853;
+    }
+
+    .secondary-button:hover {
+      background-color: #2b803e;
+    }
+
+    #status {
+      margin-top: 15px;
+      font-size: 12px;
+      color: #d93025;
+      font-weight: bold;
+      white-space: pre-wrap;
+    }
+
+    .success {
+      color: #188038 !important;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="section">
+    <h3>D1 Tables</h3>
+    <div class="checkbox-group" id="tableCheckboxes">
+      <label class="checkbox-item"><input type="checkbox" value="t_bank_soal" checked> t_bank_soal</label>
+      <label class="checkbox-item"><input type="checkbox" value="t_blueprint_ujian" checked> t_blueprint_ujian</label>
+      <label class="checkbox-item"><input type="checkbox" value="t_paket_ujian" checked> t_paket_ujian</label>
+      <label class="checkbox-item"><input type="checkbox" value="t_feedback_soal" checked> t_feedback_soal</label>
+      <label class="checkbox-item"><input type="checkbox" value="t_log_transaksi" checked> rekap_pembayaran</label>
     </div>
 
-    <div class="section">
-      <h3>Setup Credentials</h3>
-      <label for="workerUrl">Worker URL</label>
-      <input type="text" id="workerUrl" placeholder="https://your-worker.workers.dev">
+    <button onclick="importSelected()">Import Checked to Sheet</button>
+    <button class="secondary-button" onclick="exportSelected()">Export Checked to D1</button>
+  </div>
 
-      <button class="secondary-button" onclick="loginWorker()">Login to Worker to get Token</button>
-
+  <div class="section" id="setupSection">
+    <h3>Setup Credentials</h3>
+    <div id="loginStep">
+      <button class="secondary-button" onclick="loginWorker()">Login to Worker</button>
+    </div>
+    <div id="tokenStep" style="display: none;">
       <label for="tokenKey" style="margin-top: 15px;">Token Key</label>
-      <input type="password" id="tokenKey" placeholder="Enter Token Key from Login">
-
+      <input type="password" id="tokenKey" placeholder="Enter Token Key">
       <button onclick="saveCredentials()">Save Credentials</button>
     </div>
+  </div>
 
-    <div id="status"></div>
+  <div id="status"></div>
 
-    <script>
-      function showStatus(message, isSuccess = false) {
-        const statusEl = document.getElementById('status');
-        statusEl.textContent = message;
-        if (isSuccess) {
-          statusEl.classList.add('success');
-        } else {
-          statusEl.classList.remove('success');
-        }
+  <script>
+    let workerUrl = undefined;
+    window.onload = () => {
+      google.script.run
+        .withSuccessHandler((creds) => {
+          if (creds.workerUrl) workerUrl = creds.workerUrl;
+          if (creds.hasToken) {
+            document.getElementById('setupSection').style.display = 'none';
+          }
+        })
+        .getWorkerUrl();
+    };
 
-        setTimeout(() => {
-          statusEl.textContent = '';
-        }, 5000);
-      }
+    function showStatus(message, isSuccess = false) {
+      const statusEl = document.getElementById('status');
+      statusEl.textContent = message;
+      if (isSuccess) statusEl.classList.add('success');
+      else statusEl.classList.remove('success');
+    }
 
-      function readFromD1() {
-        const tableName = document.getElementById('tableName').value;
-        if (!tableName) {
-          showStatus('Please enter a table name.');
-          return;
-        }
+    function getCheckedTables() {
+      const checkboxes = document.querySelectorAll('#tableCheckboxes input[type="checkbox"]:checked');
+      return Array.from(checkboxes).map(cb => cb.value);
+    }
 
-        showStatus('Reading data...', true);
-        google.script.run
-          .withSuccessHandler(function() {
-            showStatus('Successfully imported data.', true);
-          })
-          .withFailureHandler(function(error) {
-            showStatus('Error: ' + error.message);
-          })
-          .uiReadFromD1(tableName);
-      }
+    function importSelected() {
+      const tables = getCheckedTables();
+      if (tables.length === 0) return showStatus('Please select at least one table.')
+      showStatus('Importing selected tables...', true);
+      google.script.run
+        .withSuccessHandler((r) => { showStatus('Import Completed:\n' + r, true) })
+        .withFailureHandler((e) => { showStatus('Error: ' + e.message) })
+        .uiBulkImport(tables);
+    }
 
-      function writeToD1() {
-        const tableName = document.getElementById('tableName').value;
-        if (!tableName) {
-          showStatus('Please enter a table name.');
-          return;
-        }
+    function exportSelected() {
+      const tables = getCheckedTables();
+      if (tables.length === 0) return showStatus('Please select at least one table.')
+      showStatus('Exporting selected tables...', true);
+      google.script.run
+        .withSuccessHandler((r) => { showStatus('Export Completed:\n' + r, true) })
+        .withFailureHandler((e) => { showStatus('Error: ' + e.message) })
+        .uiBulkExport(tables);
+    }
 
-        showStatus('Writing data...', true);
-        google.script.run
-          .withSuccessHandler(function(result) {
-            showStatus(result, true);
-          })
-          .withFailureHandler(function(error) {
-            showStatus('Error: ' + error.message);
-          })
-          .uiWriteToD1(tableName);
-      }
+    function loginWorker() {
+      if (!workerUrl) return showStatus('No Valid Worker URL.');
+      if (workerUrl.endsWith('/')) workerUrl = workerUrl.slice(0, -1);
+      window.open(workerUrl + '/login', '_blank');
+      
+      // Show token input after redirect
+      document.getElementById('loginStep').style.display = 'none';
+      document.getElementById('tokenStep').style.display = 'block';
+    }
 
-      function loginWorker() {
-        let workerUrl = document.getElementById('workerUrl').value;
-        if (!workerUrl) {
-          showStatus('Please enter the Worker URL first.');
-          return;
-        }
-        if (workerUrl.endsWith('/')) {
-          workerUrl = workerUrl.slice(0, -1);
-        }
-        window.open(workerUrl + '/login', '_blank');
-      }
+    function saveCredentials() {
+      const tokenKey = document.getElementById('tokenKey').value;
+      if (!workerUrl || !tokenKey) return showStatus('Please fill in Token Key.')
+      showStatus('Saving...', true);
+      google.script.run
+        .withSuccessHandler(() => { 
+          showStatus('Credentials saved successfully.', true);
+          document.getElementById('setupSection').style.display = 'none';
+        })
+        .withFailureHandler((e) => { showStatus('Error: ' + e.message) })
+        .SetupCredentials(workerUrl, tokenKey);
+    }
+  </script>
+</body>
 
-      function saveCredentials() {
-        const workerUrl = document.getElementById('workerUrl').value;
-        const tokenKey = document.getElementById('tokenKey').value;
-
-        if (!workerUrl || !tokenKey) {
-          showStatus('Please fill in Worker URL and Token Key.');
-          return;
-        }
-
-        showStatus('Saving...', true);
-        google.script.run
-          .withSuccessHandler(function() {
-            showStatus('Credentials saved successfully.', true);
-            document.getElementById('workerUrl').value = '';
-            document.getElementById('tokenKey').value = '';
-          })
-          .withFailureHandler(function(error) {
-            showStatus('Error: ' + error.message);
-          })
-          .uiSetupCredentials(workerUrl, tokenKey);
-      }
-    </script>
-  </body>
 </html>
