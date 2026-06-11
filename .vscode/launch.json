@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Clasp Run",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "clasp",
+      "runtimeArgs": [
+        "run",
+        "myFunction"
+      ],
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    }
+  ]
+}

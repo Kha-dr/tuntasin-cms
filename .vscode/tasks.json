@@ -1,0 +1,28 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Clasp Push",
+      "type": "shell",
+      "command": "clasp push",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Clasp Watch",
+      "type": "shell",
+      "command": "clasp push --watch",
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Clasp Pull",
+      "type": "shell",
+      "command": "clasp pull",
+      "problemMatcher": []
+    }
+  ]
+}
