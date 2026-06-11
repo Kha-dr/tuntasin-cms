@@ -19,52 +19,52 @@ function showSidebar() {
 }
 
 /**
- * Cloudflare D1 Credentials Configuration
+ * Worker API Credentials Configuration
  * Run setupCredentials() once to store your credentials securely.
  */
 function setupCredentials() {
   const scriptProperties = PropertiesService.getScriptProperties();
   scriptProperties.setProperties({
-    'CF_ACCOUNT_ID': 'YOUR_ACCOUNT_ID_HERE',
-    'CF_DATABASE_ID': 'YOUR_DATABASE_ID_HERE',
-    'CF_API_TOKEN': 'YOUR_API_TOKEN_HERE'
+    'WORKER_URL': 'https://your-worker.workers.dev',
+    'TOKEN_KEY': 'YOUR_TOKEN_KEY_HERE'
   });
 }
 
 /**
- * Saves Cloudflare credentials from the sidebar UI.
+ * Saves Worker credentials from the sidebar UI.
  *
- * @param {string} accountId - Cloudflare Account ID
- * @param {string} databaseId - D1 Database ID
- * @param {string} apiToken - Cloudflare API Token
+ * @param {string} workerUrl - The base URL of the Cloudflare Worker
+ * @param {string} tokenKey - The Bearer Token Key obtained from OTP login
  */
-function uiSetupCredentials(accountId, databaseId, apiToken) {
+function uiSetupCredentials(workerUrl, tokenKey) {
+  // Remove trailing slash if present
+  if (workerUrl.endsWith('/')) {
+    workerUrl = workerUrl.slice(0, -1);
+  }
   const scriptProperties = PropertiesService.getScriptProperties();
   scriptProperties.setProperties({
-    'CF_ACCOUNT_ID': accountId,
-    'CF_DATABASE_ID': databaseId,
-    'CF_API_TOKEN': apiToken
+    'WORKER_URL': workerUrl,
+    'TOKEN_KEY': tokenKey
   });
 }
 
 /**
- * Executes a SQL query against a Cloudflare D1 database.
+ * Executes a SQL query against the Cloudflare D1 Worker API.
  *
  * @param {string} sql - The SQL query to execute.
  * @param {Array} params - Array of parameters to bind to the query.
- * @returns {Object} The JSON response from the Cloudflare API.
+ * @returns {Object} The JSON response result array from the Worker API.
  */
 function queryD1(sql, params = []) {
   const scriptProperties = PropertiesService.getScriptProperties();
-  const accountId = scriptProperties.getProperty('CF_ACCOUNT_ID');
-  const databaseId = scriptProperties.getProperty('CF_DATABASE_ID');
-  const apiToken = scriptProperties.getProperty('CF_API_TOKEN');
+  const workerUrl = scriptProperties.getProperty('WORKER_URL');
+  const tokenKey = scriptProperties.getProperty('TOKEN_KEY');
 
-  if (!accountId || !databaseId || !apiToken) {
-    throw new Error('Missing Cloudflare D1 credentials. Please run setupCredentials() first with your details.');
+  if (!workerUrl || !tokenKey) {
+    throw new Error('Missing Worker credentials. Please setup the Worker URL and Token Key first.');
   }
 
-  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`;
+  const url = `${workerUrl}/query`;
 
   const payload = {
     sql: sql,
@@ -74,7 +74,7 @@ function queryD1(sql, params = []) {
   const options = {
     method: 'post',
     headers: {
-      'Authorization': `Bearer ${apiToken}`,
+      'Authorization': `Bearer ${tokenKey}`,
       'Content-Type': 'application/json'
     },
     payload: JSON.stringify(payload),
@@ -85,11 +85,13 @@ function queryD1(sql, params = []) {
   const jsonResponse = JSON.parse(response.getContentText());
 
   if (!jsonResponse.success) {
-    Logger.log('D1 Query Error: ' + JSON.stringify(jsonResponse.errors));
-    throw new Error('D1 Query Failed: ' + jsonResponse.errors[0].message);
+    Logger.log('Worker Query Error: ' + jsonResponse.error);
+    throw new Error('Worker Query Failed: ' + jsonResponse.error);
   }
 
-  return jsonResponse.result[0];
+  // The worker now returns { success: true, result: [...] }
+  // To keep compatibility with readFromD1ToSheet we'll wrap it similarly
+  return { results: jsonResponse.result };
 }
 
 /**

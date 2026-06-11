@@ -80,14 +80,13 @@
 
     <div class="section">
       <h3>Setup Credentials</h3>
-      <label for="accountId">Account ID</label>
-      <input type="text" id="accountId" placeholder="Enter Cloudflare Account ID">
+      <label for="workerUrl">Worker URL</label>
+      <input type="text" id="workerUrl" placeholder="https://your-worker.workers.dev">
 
-      <label for="databaseId">Database ID</label>
-      <input type="text" id="databaseId" placeholder="Enter D1 Database ID">
+      <button class="secondary-button" onclick="loginWorker()">Login to Worker to get Token</button>
 
-      <label for="apiToken">API Token</label>
-      <input type="password" id="apiToken" placeholder="Enter API Token">
+      <label for="tokenKey" style="margin-top: 15px;">Token Key</label>
+      <input type="password" id="tokenKey" placeholder="Enter Token Key from Login">
 
       <button onclick="saveCredentials()">Save Credentials</button>
     </div>
@@ -145,13 +144,24 @@
           .uiWriteToD1(tableName);
       }
 
-      function saveCredentials() {
-        const accountId = document.getElementById('accountId').value;
-        const databaseId = document.getElementById('databaseId').value;
-        const apiToken = document.getElementById('apiToken').value;
+      function loginWorker() {
+        let workerUrl = document.getElementById('workerUrl').value;
+        if (!workerUrl) {
+          showStatus('Please enter the Worker URL first.');
+          return;
+        }
+        if (workerUrl.endsWith('/')) {
+          workerUrl = workerUrl.slice(0, -1);
+        }
+        window.open(workerUrl + '/login', '_blank');
+      }
 
-        if (!accountId || !databaseId || !apiToken) {
-          showStatus('Please fill in all credential fields.');
+      function saveCredentials() {
+        const workerUrl = document.getElementById('workerUrl').value;
+        const tokenKey = document.getElementById('tokenKey').value;
+
+        if (!workerUrl || !tokenKey) {
+          showStatus('Please fill in Worker URL and Token Key.');
           return;
         }
 
@@ -159,14 +169,13 @@
         google.script.run
           .withSuccessHandler(function() {
             showStatus('Credentials saved successfully.', true);
-            document.getElementById('accountId').value = '';
-            document.getElementById('databaseId').value = '';
-            document.getElementById('apiToken').value = '';
+            document.getElementById('workerUrl').value = '';
+            document.getElementById('tokenKey').value = '';
           })
           .withFailureHandler(function(error) {
             showStatus('Error: ' + error.message);
           })
-          .uiSetupCredentials(accountId, databaseId, apiToken);
+          .uiSetupCredentials(workerUrl, tokenKey);
       }
     </script>
   </body>
