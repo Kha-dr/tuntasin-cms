@@ -1,4 +1,24 @@
 /**
+ * Creates a custom menu in Google Sheets when the spreadsheet opens.
+ */
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('Cloudflare D1')
+    .addItem('Open Sidebar', 'showSidebar')
+    .addToUi();
+}
+
+/**
+ * Opens the sidebar UI.
+ */
+function showSidebar() {
+  const html = HtmlService.createHtmlOutputFromFile('sidebar')
+      .setTitle('Cloudflare D1 Integration')
+      .setWidth(300);
+  SpreadsheetApp.getUi().showSidebar(html);
+}
+
+/**
  * Cloudflare D1 Credentials Configuration
  * Run setupCredentials() once to store your credentials securely.
  */
@@ -8,6 +28,22 @@ function setupCredentials() {
     'CF_ACCOUNT_ID': 'YOUR_ACCOUNT_ID_HERE',
     'CF_DATABASE_ID': 'YOUR_DATABASE_ID_HERE',
     'CF_API_TOKEN': 'YOUR_API_TOKEN_HERE'
+  });
+}
+
+/**
+ * Saves Cloudflare credentials from the sidebar UI.
+ *
+ * @param {string} accountId - Cloudflare Account ID
+ * @param {string} databaseId - D1 Database ID
+ * @param {string} apiToken - Cloudflare API Token
+ */
+function uiSetupCredentials(accountId, databaseId, apiToken) {
+  const scriptProperties = PropertiesService.getScriptProperties();
+  scriptProperties.setProperties({
+    'CF_ACCOUNT_ID': accountId,
+    'CF_DATABASE_ID': databaseId,
+    'CF_API_TOKEN': apiToken
   });
 }
 
@@ -91,6 +127,16 @@ function readFromD1ToSheet(tableName = 'my_table') {
 }
 
 /**
+ * Wrapper function for UI to read from D1.
+ *
+ * @param {string} tableName - The name of the table in D1 to read from.
+ */
+function uiReadFromD1(tableName) {
+  readFromD1ToSheet(tableName);
+  return 'Success';
+}
+
+/**
  * Reads data from the active sheet and inserts it into a D1 table.
  * Assumes the first row contains column headers that match the D1 table columns.
  *
@@ -125,6 +171,16 @@ function writeFromSheetToD1(tableName = 'my_table') {
       Logger.log(`Error inserting row ${i + 2}: ${e.message}`);
     }
   }
-  
+
   Logger.log(`Successfully exported ${successCount} out of ${rows.length} rows to D1 table '${tableName}'.`);
+  return `Exported ${successCount}/${rows.length} rows`;
+}
+
+/**
+ * Wrapper function for UI to write to D1.
+ *
+ * @param {string} tableName - The name of the table in D1 to write to.
+ */
+function uiWriteToD1(tableName) {
+  return writeFromSheetToD1(tableName);
 }
