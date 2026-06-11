@@ -74,7 +74,7 @@ function queryD1(sql, params = []) {
   const options = {
     method: 'post',
     headers: {
-      'Authorization': `Bearer ${tokenKey}`,
+      'Cookie': `CF_Authorization=${tokenKey}`,
       'Content-Type': 'application/json'
     },
     payload: JSON.stringify(payload),
