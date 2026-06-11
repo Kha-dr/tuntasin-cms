@@ -2,11 +2,11 @@
  * Maps database table names to Google Sheet names.
  */
 const TABLE_TO_SHEET_MAP = {
-  't_bank_soal': 't_bank_soal',
-  't_blueprint_ujian': 't_blueprint_ujian',
-  't_paket_ujian': 't_paket_ujian',
-  't_feedback_soal': 't_feedback_soal',
-  't_log_transaksi': 'rekap_pembayaran'
+  t_bank_soal: "t_bank_soal",
+  t_blueprint_ujian: "t_blueprint_ujian",
+  t_paket_ujian: "t_paket_ujian",
+  t_feedback_soal: "t_feedback_soal",
+  t_log_transaksi: "rekap_pembayaran",
 };
 
 /**
@@ -17,14 +17,13 @@ const TABLE_TO_SHEET_MAP = {
 function readFromD1ToSheet(tableName) {
   const sheetName = TABLE_TO_SHEET_MAP[tableName];
   if (!sheetName) throw new Error(`Mapping not found for table: ${tableName}`);
-  
+
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName(sheetName);
-  
+
   if (!sheet) {
     sheet = ss.insertSheet(sheetName);
   }
-
   const result = importFromD1(tableName);
 
   if (result && result.result && result.result.length > 0) {
@@ -35,16 +34,20 @@ function readFromD1ToSheet(tableName) {
 
     // Get headers
     const headers = Object.keys(data[0]);
-    sheet.appendRow(headers);
 
     // Get rows
-    const rows = data.map(row => {
-      return headers.map(header => row[header]);
+    const rows = data.map((row) => {
+      return headers.map((header) => row[header]);
     });
 
-    // Write data to sheet
-    sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
-    Logger.log(`Successfully imported ${rows.length} rows from D1 table '${tableName}' to sheet '${sheetName}'.`);
+    // Combine headers and rows
+    const fullData = [headers, ...rows];
+
+    // Write data to sheet starting from row 1
+    sheet.getRange(1, 1, fullData.length, headers.length).setValues(fullData);
+    Logger.log(
+      `Successfully imported ${rows.length} rows from D1 table '${tableName}' to sheet '${sheetName}'.`,
+    );
   } else {
     Logger.log(`No data found in D1 table '${tableName}'.`);
   }
@@ -77,6 +80,8 @@ function writeFromSheetToD1(tableName, action) {
   // Send to Worker for batch processing
   const result = exportToD1(action, tableName, headers, rows);
 
-  Logger.log(`Successfully exported data to D1 table '${tableName}' using action '${action}'.`);
+  Logger.log(
+    `Successfully exported data to D1 table '${tableName}' using action '${action}'.`,
+  );
   return `Exported to ${tableName} (${action})`;
 }

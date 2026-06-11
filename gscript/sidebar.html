@@ -99,8 +99,8 @@
 
 <body>
 
-  <div class="section">
-    <h3>D1 Tables</h3>
+  <div class="section" id="main" style="display: none;">
+    <h3>Tryout Cloudflare Tables</h3>
     <div class="checkbox-group" id="tableCheckboxes">
       <label class="checkbox-item"><input type="checkbox" value="t_bank_soal" checked> t_bank_soal</label>
       <label class="checkbox-item"><input type="checkbox" value="t_blueprint_ujian" checked> t_blueprint_ujian</label>
@@ -111,6 +111,11 @@
 
     <button onclick="importSelected()">Import Checked to Sheet</button>
     <button class="secondary-button" onclick="exportSelected()">Export Checked to D1</button>
+
+    <div style="text-align: right; margin-top: 10px;">
+      <a href="#" onclick="resetCredentials()" style="color: #d93025; font-size: 11px; text-decoration: none;">Reset
+        Credentials</a>
+    </div>
   </div>
 
   <div class="section" id="setupSection">
@@ -135,6 +140,7 @@
           if (creds.workerUrl) workerUrl = creds.workerUrl;
           if (creds.hasToken) {
             document.getElementById('setupSection').style.display = 'none';
+            document.getElementById('main').style.display = 'block';
           }
         })
         .getWorkerUrl();
@@ -145,6 +151,18 @@
       statusEl.textContent = message;
       if (isSuccess) statusEl.classList.add('success');
       else statusEl.classList.remove('success');
+    }
+
+    function handleError(e) {
+      if (e.message.includes("AUTH_EXPIRED")) {
+        showStatus('Session expired. Please login again.');
+        document.getElementById('setupSection').style.display = 'block';
+        document.getElementById('main').style.display = 'none';
+        document.getElementById('loginStep').style.display = 'block';
+        document.getElementById('tokenStep').style.display = 'none';
+      } else {
+        showStatus('Error: ' + e.message);
+      }
     }
 
     function getCheckedTables() {
@@ -158,7 +176,7 @@
       showStatus('Importing selected tables...', true);
       google.script.run
         .withSuccessHandler((r) => { showStatus('Import Completed:\n' + r, true) })
-        .withFailureHandler((e) => { showStatus('Error: ' + e.message) })
+        .withFailureHandler(handleError)
         .uiBulkImport(tables);
     }
 
@@ -168,7 +186,7 @@
       showStatus('Exporting selected tables...', true);
       google.script.run
         .withSuccessHandler((r) => { showStatus('Export Completed:\n' + r, true) })
-        .withFailureHandler((e) => { showStatus('Error: ' + e.message) })
+        .withFailureHandler(handleError)
         .uiBulkExport(tables);
     }
 
@@ -176,7 +194,7 @@
       if (!workerUrl) return showStatus('No Valid Worker URL.');
       if (workerUrl.endsWith('/')) workerUrl = workerUrl.slice(0, -1);
       window.open(workerUrl + '/login', '_blank');
-      
+
       // Show token input after redirect
       document.getElementById('loginStep').style.display = 'none';
       document.getElementById('tokenStep').style.display = 'block';
@@ -187,12 +205,23 @@
       if (!workerUrl || !tokenKey) return showStatus('Please fill in Token Key.')
       showStatus('Saving...', true);
       google.script.run
-        .withSuccessHandler(() => { 
+        .withSuccessHandler(() => {
           showStatus('Credentials saved successfully.', true);
           document.getElementById('setupSection').style.display = 'none';
+          document.getElementById('main').style.display = 'block';
         })
-        .withFailureHandler((e) => { showStatus('Error: ' + e.message) })
+        .withFailureHandler(handleError)
         .SetupCredentials(workerUrl, tokenKey);
+    }
+
+    function resetCredentials() {
+      if (confirm('Are you sure you want to reset credentials?')) {
+        document.getElementById('setupSection').style.display = 'block';
+        document.getElementById('main').style.display = 'none';
+        document.getElementById('loginStep').style.display = 'block';
+        document.getElementById('tokenStep').style.display = 'none';
+        showStatus('Credentials reset. Please login again.', true);
+      }
     }
   </script>
 </body>

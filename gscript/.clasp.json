@@ -1,16 +1,9 @@
 {
-  "scriptId": "13I7jUSoYjGN7DNi5Qe6t0WX2DaRmHlCsAFe3-hgGo94IpHb5ldHfoq3u",
+  "scriptId": "1W4EYOOT9JVC3zXuvTkMYMPeXr1DyfpEjZfqx9r9nZ_DS6WndONjePvBP",
   "rootDir": "",
-  "scriptExtensions": [
-    ".js",
-    ".gs"
-  ],
-  "htmlExtensions": [
-    ".html"
-  ],
-  "jsonExtensions": [
-    ".json"
-  ],
+  "scriptExtensions": [".js", ".gs"],
+  "htmlExtensions": [".html"],
+  "jsonExtensions": [".json"],
   "filePushOrder": [],
   "skipSubdirectories": false
 }

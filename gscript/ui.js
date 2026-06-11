@@ -6,10 +6,6 @@ function onOpen() {
     .createMenu("Tryout DB")
     .addItem("Open Sidebar", "showSidebar")
     .addToUi();
-  const scriptProperties = PropertiesService.getScriptProperties();
-  scriptProperties.setProperties({
-    WORKER_URL: "https://your-worker.workers.dev",
-  });
 }
 
 /**
@@ -34,6 +30,7 @@ function uiBulkImport(tables) {
       readFromD1ToSheet(table);
       results.push(`${table}: OK`);
     } catch (e) {
+      if (e.message.includes("AUTH_EXPIRED")) throw e;
       results.push(`${table}: Error - ${e.message}`);
     }
   });
@@ -61,6 +58,7 @@ function uiBulkExport(tables) {
       const res = writeFromSheetToD1(table, action);
       results.push(res);
     } catch (e) {
+      if (e.message.includes("AUTH_EXPIRED")) throw e;
       results.push(`${table}: Error - ${e.message}`);
     }
   });

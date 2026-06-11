@@ -54,7 +54,8 @@ const UrlFetchApp = {
     fetchUrl = url;
     fetchOptions = options;
     return {
-      getContentText: () => JSON.stringify({ success: true, result: [{ col1: 'val1' }] })
+      getContentText: () => JSON.stringify({ success: true, result: [{ col1: 'val1' }] }),
+      getResponseCode: () => 200
     };
   }
 };
@@ -101,7 +102,7 @@ function runTests() {
   try {
     console.log("1. Test onOpen() setup");
     context.onOpen();
-    if (mockProperties['WORKER_URL'] !== 'https://your-worker.workers.dev') throw new Error("onOpen failed to set WORKER_URL");
+    // onOpen just creates menu now
     console.log("   Success.");
 
     console.log("2. Test SetupCredentials()");

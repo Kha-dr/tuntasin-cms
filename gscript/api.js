@@ -47,13 +47,33 @@ function fetchWorker(path, payload) {
     },
     payload: JSON.stringify(payload),
     muteHttpExceptions: true,
+    followRedirects: false, // Don't follow to login page, catch the 302
   };
 
   const response = UrlFetchApp.fetch(url, options);
-  const jsonResponse = JSON.parse(response.getContentText());
+  const responseCode = response.getResponseCode();
+
+  // 302 Found is Cloudflare Access redirecting to login
+  // 401/403 are direct auth errors
+  if (responseCode === 302 || responseCode === 401 || responseCode === 403) {
+    throw new Error("AUTH_EXPIRED");
+  }
+
+  const responseText = response.getContentText();
+  
+  // If we somehow got HTML back (e.g. if followRedirects was true or Cloudflare served an error page)
+  if (responseText.trim().startsWith("<") || responseText.includes("cloudflareaccess.com")) {
+     throw new Error("AUTH_EXPIRED");
+  }
+
+  const jsonResponse = JSON.parse(responseText);
 
   if (!jsonResponse.success) {
     Logger.log(`Worker Error (${path}): ${jsonResponse.error}`);
+    // Check if the worker itself returned an auth error in its JSON
+    if (jsonResponse.error && jsonResponse.error.toLowerCase().includes("auth")) {
+        throw new Error("AUTH_EXPIRED");
+    }
     throw new Error(`Worker Request Failed: ${jsonResponse.error}`);
   }
 

@@ -47,7 +47,7 @@ export async function handleLogin(request) {
         <div class="token-container">
           <div class="token" id="tokenText">${cfAuthToken}</div>
           <button onclick="copyToken()" id="copyBtn">Copy Token to Clipboard</button>
-          <div id="feedback">Copied!</div>
+          <div id="feedback">Copied! Getting You Back......</div>
         </div>
 
         <script>
@@ -62,10 +62,8 @@ export async function handleLogin(request) {
               btn.style.background = '#34a853';
               
               setTimeout(() => {
-                feedback.style.display = 'none';
-                btn.innerText = 'Copy Token to Clipboard';
-                btn.style.background = '#4285f4';
-              }, 2000);
+                window.close();
+              }, 500);
             });
           }
         </script>

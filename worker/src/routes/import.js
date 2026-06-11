@@ -25,7 +25,8 @@ export async function handleImport(request, env) {
 
     const placeholders = headers.map(() => "?").join(", ");
     const columns = headers.join(", ");
-    const sql = `INSERT INTO ${table} (${columns}) VALUES (${placeholders})`;
+    // Use INSERT OR REPLACE to handle duplicate IDs by updating existing rows (Upsert)
+    const sql = `INSERT OR REPLACE INTO ${table} (${columns}) VALUES (${placeholders})`;
 
     for (const row of rows) {
       statements.push(env.DB.prepare(sql).bind(...row));

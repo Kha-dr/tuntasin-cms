@@ -19,13 +19,13 @@ export async function handleExport(request, env) {
     if (table === "t_log_transaksi") {
       const sql = `
         SELECT 
-          date(updated_at) as hari, 
+          date(created_at) as hari, 
           sum(nominal) as total, 
           count(1) as jumlah, 
           paket
         FROM t_log_transaksi
         WHERE status = 'SUCCESS'
-        GROUP BY hari, paket
+        GROUP BY date(created_at), paket
       `;
       const result = await env.DB.prepare(sql).all();
       return Response.json({ success: true, result: result.results });
