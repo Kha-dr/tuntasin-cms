@@ -7,6 +7,7 @@ const TABLE_TO_SHEET_MAP = {
   t_paket_ujian: "t_paket_ujian",
   t_feedback_soal: "t_feedback_soal",
   t_log_transaksi: "rekap_pembayaran",
+  t_blogs: "t_blogs",
 };
 
 /**
@@ -35,7 +36,7 @@ function readChunkFromD1ToSheet(tableName, offset, limit, isFirstChunk) {
     const data = result.result;
     const headers = Object.keys(data[0]);
     const rows = data.map((row) => {
-      return headers.map((header) => row[header] !== null ? row[header] : "");
+      return headers.map((header) => (row[header] !== null ? row[header] : ""));
     });
 
     let valuesToWrite;
@@ -56,7 +57,7 @@ function readChunkFromD1ToSheet(tableName, offset, limit, isFirstChunk) {
       { values: valuesToWrite },
       spreadsheetId,
       rangeToWrite,
-      { valueInputOption: "USER_ENTERED" }
+      { valueInputOption: "USER_ENTERED" },
     );
   }
 
@@ -78,13 +79,14 @@ function getSheetDataForExport(tableName) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const spreadsheetId = ss.getId();
   const sheet = ss.getSheetByName(sheetName);
-  
+
   if (!sheet) throw new Error(`Sheet not found: ${sheetName}`);
 
   // Fetch row data (values) and metadata (visibility) using Sheets API
   const response = Sheets.Spreadsheets.get(spreadsheetId, {
     ranges: [sheetName],
-    fields: "sheets(data(rowData(values/userEnteredValue,values/effectiveValue),rowMetadata(hiddenByFilter,hiddenByUser)))"
+    fields:
+      "sheets(data(rowData(values/userEnteredValue,values/effectiveValue),rowMetadata(hiddenByFilter,hiddenByUser)))",
   });
 
   const sheetData = response.sheets[0].data[0];
@@ -98,11 +100,15 @@ function getSheetDataForExport(tableName) {
   // Helper to extract string values from API response
   const extractValues = (row) => {
     if (!row.values) return [];
-    return row.values.map(cell => {
+    return row.values.map((cell) => {
       if (!cell.effectiveValue) return "";
-      return cell.effectiveValue.stringValue !== undefined ? cell.effectiveValue.stringValue : 
-             cell.effectiveValue.numberValue !== undefined ? cell.effectiveValue.numberValue : 
-             cell.effectiveValue.boolValue !== undefined ? cell.effectiveValue.boolValue : "";
+      return cell.effectiveValue.stringValue !== undefined
+        ? cell.effectiveValue.stringValue
+        : cell.effectiveValue.numberValue !== undefined
+          ? cell.effectiveValue.numberValue
+          : cell.effectiveValue.boolValue !== undefined
+            ? cell.effectiveValue.boolValue
+            : "";
     });
   };
 
@@ -116,10 +122,12 @@ function getSheetDataForExport(tableName) {
     if (!meta.hiddenByUser && !meta.hiddenByFilter) {
       const rowValues = extractValues(allRowData[i]);
       // Ensure row has same length as headers (pad with empty strings if needed)
-      const paddedRow = headers.map((_, colIndex) => rowValues[colIndex] !== undefined ? rowValues[colIndex] : "");
-      
+      const paddedRow = headers.map((_, colIndex) =>
+        rowValues[colIndex] !== undefined ? rowValues[colIndex] : "",
+      );
+
       // Only add if the row is not completely empty
-      if (paddedRow.some(val => val !== "")) {
+      if (paddedRow.some((val) => val !== "")) {
         visibleRows.push(paddedRow);
       }
     }

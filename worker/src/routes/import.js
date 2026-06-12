@@ -1,7 +1,12 @@
 export async function handleImport(request, env) {
   try {
     const { action, table, headers, rows, isFirstChunk } = await request.json();
-    const allowedTables = ["t_bank_soal", "t_blueprint_ujian", "t_paket_ujian"];
+    const allowedTables = [
+      "t_bank_soal",
+      "t_blueprint_ujian",
+      "t_paket_ujian",
+      "t_blogs",
+    ];
 
     if (!allowedTables.includes(table)) {
       return Response.json(

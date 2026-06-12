@@ -107,6 +107,7 @@
       <label class="checkbox-item"><input type="checkbox" value="t_paket_ujian" checked> t_paket_ujian</label>
       <label class="checkbox-item"><input type="checkbox" value="t_feedback_soal" checked> t_feedback_soal</label>
       <label class="checkbox-item"><input type="checkbox" value="t_log_transaksi" checked> rekap_pembayaran</label>
+      <label class="checkbox-item"><input type="checkbox" value="t_blogs" checked> t_blogs</label>
     </div>
 
     <button onclick="importSelected()">Import Checked to Sheet</button>
@@ -206,7 +207,7 @@
     async function importSelected() {
       const tables = getCheckedTables();
       if (tables.length === 0) return showStatus('Please select at least one table.')
-      
+
       showStatus('Importing selected tables...', true);
       const results = [];
 
@@ -252,7 +253,7 @@
     async function exportSelected() {
       const tables = getCheckedTables();
       if (tables.length === 0) return showStatus('Please select at least one table.')
-      
+
       showStatus('Exporting selected tables...', true);
       const results = [];
 
@@ -264,7 +265,7 @@
           }
 
           updateProgress(0, `Table: ${table} (Reading sheet...)`);
-          
+
           const data = await new Promise((resolve, reject) => {
             google.script.run
               .withSuccessHandler(resolve)
@@ -279,7 +280,7 @@
 
           const action = table === "t_bank_soal" ? "insert" : "replace";
           const totalRows = data.rows.length;
-          
+
           for (let i = 0; i < totalRows; i += CHUNK_SIZE) {
             const chunk = data.rows.slice(i, i + CHUNK_SIZE);
             const isFirst = i === 0;

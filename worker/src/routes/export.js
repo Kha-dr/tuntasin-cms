@@ -7,6 +7,7 @@ export async function handleExport(request, env) {
       "t_paket_ujian",
       "t_feedback_soal",
       "t_log_transaksi",
+      "t_blogs",
     ];
 
     if (!allowedTables.includes(table)) {
