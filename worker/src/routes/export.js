@@ -1,6 +1,6 @@
 export async function handleExport(request, env) {
   try {
-    const { table } = await request.json();
+    const { table, limit, offset } = await request.json();
     const allowedTables = [
       "t_bank_soal",
       "t_blueprint_ujian",
@@ -31,8 +31,32 @@ export async function handleExport(request, env) {
       return Response.json({ success: true, result: result.results });
     }
 
-    const result = await env.DB.prepare(`SELECT * FROM ${table}`).all();
-    return Response.json({ success: true, result: result.results });
+    // Get total count for progress tracking
+    const countResult = await env.DB.prepare(
+      `SELECT count(*) as total FROM ${table}`,
+    ).first();
+    const total = countResult.total;
+
+    let query = `SELECT * FROM ${table}`;
+    const params = [];
+
+    if (limit !== undefined && offset !== undefined) {
+      query += ` LIMIT ? OFFSET ?`;
+      params.push(limit, offset);
+    }
+
+    const result = await env.DB.prepare(query)
+      .bind(...params)
+      .all();
+    let finalResults = result.results;
+
+    return Response.json({
+      success: true,
+      result: finalResults,
+      total: total,
+      offset: offset,
+      limit: limit,
+    });
   } catch (e) {
     return Response.json({ success: false, error: e.message }, { status: 500 });
   }

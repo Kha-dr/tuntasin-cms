@@ -10,78 +10,135 @@ const TABLE_TO_SHEET_MAP = {
 };
 
 /**
- * Reads data from a D1 table and writes it to its corresponding sheet.
- *
- * @param {string} tableName - The name of the table in D1 to read from.
+ * Reads a chunk of data from D1 and writes it to the sheet using Sheets API.
  */
-function readFromD1ToSheet(tableName) {
+function readChunkFromD1ToSheet(tableName, offset, limit, isFirstChunk) {
   const sheetName = TABLE_TO_SHEET_MAP[tableName];
   if (!sheetName) throw new Error(`Mapping not found for table: ${tableName}`);
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const spreadsheetId = ss.getId();
   let sheet = ss.getSheetByName(sheetName);
 
   if (!sheet) {
     sheet = ss.insertSheet(sheetName);
   }
-  const result = importFromD1(tableName);
+
+  if (isFirstChunk) {
+    // Clear sheet using API
+    Sheets.Spreadsheets.Values.clear({}, spreadsheetId, sheetName);
+  }
+
+  const result = importFromD1(tableName, offset, limit);
 
   if (result && result.result && result.result.length > 0) {
     const data = result.result;
-
-    // Clear existing data
-    sheet.clear();
-
-    // Get headers
     const headers = Object.keys(data[0]);
-
-    // Get rows
     const rows = data.map((row) => {
-      return headers.map((header) => row[header]);
+      return headers.map((header) => row[header] !== null ? row[header] : "");
     });
 
-    // Combine headers and rows
-    const fullData = [headers, ...rows];
+    let valuesToWrite;
+    let rangeToWrite;
 
-    // Write data to sheet starting from row 1
-    sheet.getRange(1, 1, fullData.length, headers.length).setValues(fullData);
-    Logger.log(
-      `Successfully imported ${rows.length} rows from D1 table '${tableName}' to sheet '${sheetName}'.`,
+    if (isFirstChunk) {
+      valuesToWrite = [headers, ...rows];
+      rangeToWrite = `${sheetName}!A1`;
+    } else {
+      valuesToWrite = rows;
+      // Get last row to append
+      const lastRow = sheet.getLastRow();
+      rangeToWrite = `${sheetName}!A${lastRow + 1}`;
+    }
+
+    // Write data using Sheets API
+    Sheets.Spreadsheets.Values.update(
+      { values: valuesToWrite },
+      spreadsheetId,
+      rangeToWrite,
+      { valueInputOption: "USER_ENTERED" }
     );
-  } else {
-    Logger.log(`No data found in D1 table '${tableName}'.`);
   }
+
+  return {
+    total: result.total,
+    count: result.result ? result.result.length : 0,
+  };
 }
 
 /**
- * Reads data from a sheet and exports it to a D1 table.
- *
- * @param {string} tableName - The name of the table in D1 to write to.
- * @param {string} action - 'replace' or 'insert'
+ * Gets data from a sheet to be exported, filtering out hidden rows using Sheets API.
+ * @param {string} tableName
+ * @returns {object} { headers: Array, rows: Array }
  */
-function writeFromSheetToD1(tableName, action) {
+function getSheetDataForExport(tableName) {
   const sheetName = TABLE_TO_SHEET_MAP[tableName];
   if (!sheetName) throw new Error(`Mapping not found for table: ${tableName}`);
 
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const spreadsheetId = ss.getId();
+  const sheet = ss.getSheetByName(sheetName);
+  
   if (!sheet) throw new Error(`Sheet not found: ${sheetName}`);
 
-  const dataRange = sheet.getDataRange();
-  const data = dataRange.getValues();
+  // Fetch row data (values) and metadata (visibility) using Sheets API
+  const response = Sheets.Spreadsheets.get(spreadsheetId, {
+    ranges: [sheetName],
+    fields: "sheets(data(rowData(values/userEnteredValue,values/effectiveValue),rowMetadata(hiddenByFilter,hiddenByUser)))"
+  });
 
-  if (data.length <= 1) {
-    Logger.log(`No data to export for ${tableName} (only headers found).`);
-    return `No data for ${tableName}`;
+  const sheetData = response.sheets[0].data[0];
+  if (!sheetData || !sheetData.rowData || sheetData.rowData.length <= 1) {
+    return { headers: [], rows: [] };
   }
 
-  const headers = data[0];
-  const rows = data.slice(1);
+  const allRowData = sheetData.rowData;
+  const rowMetadata = sheetData.rowMetadata || [];
 
-  // Send to Worker for batch processing
-  const result = exportToD1(action, tableName, headers, rows);
+  // Helper to extract string values from API response
+  const extractValues = (row) => {
+    if (!row.values) return [];
+    return row.values.map(cell => {
+      if (!cell.effectiveValue) return "";
+      return cell.effectiveValue.stringValue !== undefined ? cell.effectiveValue.stringValue : 
+             cell.effectiveValue.numberValue !== undefined ? cell.effectiveValue.numberValue : 
+             cell.effectiveValue.boolValue !== undefined ? cell.effectiveValue.boolValue : "";
+    });
+  };
 
-  Logger.log(
-    `Successfully exported data to D1 table '${tableName}' using action '${action}'.`,
-  );
-  return `Exported to ${tableName} (${action})`;
+  const headers = extractValues(allRowData[0]);
+  const visibleRows = [];
+
+  // Start from index 1 (skip headers)
+  for (let i = 1; i < allRowData.length; i++) {
+    const meta = rowMetadata[i] || {};
+    // Check if row is hidden by user or filter
+    if (!meta.hiddenByUser && !meta.hiddenByFilter) {
+      const rowValues = extractValues(allRowData[i]);
+      // Ensure row has same length as headers (pad with empty strings if needed)
+      const paddedRow = headers.map((_, colIndex) => rowValues[colIndex] !== undefined ? rowValues[colIndex] : "");
+      
+      // Only add if the row is not completely empty
+      if (paddedRow.some(val => val !== "")) {
+        visibleRows.push(paddedRow);
+      }
+    }
+  }
+
+  return {
+    headers: headers,
+    rows: visibleRows,
+  };
+}
+
+/**
+ * Exports a chunk of data to D1.
+ * @param {string} tableName
+ * @param {string} action
+ * @param {Array} headers
+ * @param {Array} rows
+ * @param {boolean} isFirstChunk
+ */
+function writeChunkToD1(tableName, action, headers, rows, isFirstChunk) {
+  return exportToD1(action, tableName, headers, rows, isFirstChunk);
 }

@@ -1,6 +1,6 @@
 export async function handleImport(request, env) {
   try {
-    const { action, table, headers, rows } = await request.json();
+    const { action, table, headers, rows, isFirstChunk } = await request.json();
     const allowedTables = ["t_bank_soal", "t_blueprint_ujian", "t_paket_ujian"];
 
     if (!allowedTables.includes(table)) {
@@ -19,17 +19,24 @@ export async function handleImport(request, env) {
 
     const statements = [];
 
-    if (action === "replace") {
+    // Only clear table if it's the first chunk of a 'replace' action
+    if (action === "replace" && isFirstChunk) {
       statements.push(env.DB.prepare(`DELETE FROM ${table}`));
     }
 
-    const placeholders = headers.map(() => "?").join(", ");
-    const columns = headers.join(", ");
-    // Use INSERT OR REPLACE to handle duplicate IDs by updating existing rows (Upsert)
-    const sql = `INSERT OR REPLACE INTO ${table} (${columns}) VALUES (${placeholders})`;
+    if (rows && rows.length > 0) {
+      const placeholders = headers.map(() => "?").join(", ");
+      const columns = headers.join(", ");
+      // Use INSERT OR REPLACE to handle duplicate IDs by updating existing rows (Upsert)
+      const sql = `INSERT OR REPLACE INTO ${table} (${columns}) VALUES (${placeholders})`;
 
-    for (const row of rows) {
-      statements.push(env.DB.prepare(sql).bind(...row));
+      for (const row of rows) {
+        statements.push(env.DB.prepare(sql).bind(...row));
+      }
+    }
+
+    if (statements.length === 0) {
+      return Response.json({ success: true, result: [] });
     }
 
     const results = await env.DB.batch(statements);

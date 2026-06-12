@@ -112,6 +112,14 @@
     <button onclick="importSelected()">Import Checked to Sheet</button>
     <button class="secondary-button" onclick="exportSelected()">Export Checked to D1</button>
 
+    <div id="progressContainer" style="display: none; margin-top: 15px;">
+      <div
+        style="width: 100%; background-color: #e0e0e0; border-radius: 4px; height: 10px; overflow: hidden; margin-bottom: 5px;">
+        <div id="progressBar" style="width: 0%; height: 100%; background-color: #34a853; transition: width 0.3s;"></div>
+      </div>
+      <div id="progressText" style="font-size: 11px; color: #666; text-align: center;"></div>
+    </div>
+
     <div style="text-align: right; margin-top: 10px;">
       <a href="#" onclick="resetCredentials()" style="color: #d93025; font-size: 11px; text-decoration: none;">Reset
         Credentials</a>
@@ -134,13 +142,23 @@
 
   <script>
     let workerUrl = undefined;
+    const CHUNK_SIZE = 500;
+
     window.onload = () => {
       google.script.run
         .withSuccessHandler((creds) => {
           if (creds.workerUrl) workerUrl = creds.workerUrl;
           if (creds.hasToken) {
-            document.getElementById('setupSection').style.display = 'none';
-            document.getElementById('main').style.display = 'block';
+            if (creds.isValid) {
+              document.getElementById('setupSection').style.display = 'none';
+              document.getElementById('main').style.display = 'block';
+            } else {
+              showStatus('Session expired. Please login again.');
+              document.getElementById('setupSection').style.display = 'block';
+              document.getElementById('main').style.display = 'none';
+              document.getElementById('loginStep').style.display = 'block';
+              document.getElementById('tokenStep').style.display = 'none';
+            }
           }
         })
         .getWorkerUrl();
@@ -153,7 +171,22 @@
       else statusEl.classList.remove('success');
     }
 
+    function updateProgress(percent, text) {
+      const container = document.getElementById('progressContainer');
+      const bar = document.getElementById('progressBar');
+      const txt = document.getElementById('progressText');
+
+      container.style.display = 'block';
+      bar.style.width = percent + '%';
+      txt.textContent = text;
+    }
+
+    function hideProgress() {
+      document.getElementById('progressContainer').style.display = 'none';
+    }
+
     function handleError(e) {
+      hideProgress();
       if (e.message.includes("AUTH_EXPIRED")) {
         showStatus('Session expired. Please login again.');
         document.getElementById('setupSection').style.display = 'block';
@@ -170,24 +203,111 @@
       return Array.from(checkboxes).map(cb => cb.value);
     }
 
-    function importSelected() {
+    async function importSelected() {
       const tables = getCheckedTables();
       if (tables.length === 0) return showStatus('Please select at least one table.')
+      
       showStatus('Importing selected tables...', true);
-      google.script.run
-        .withSuccessHandler((r) => { showStatus('Import Completed:\n' + r, true) })
-        .withFailureHandler(handleError)
-        .uiBulkImport(tables);
+      const results = [];
+
+      for (const table of tables) {
+        try {
+          updateProgress(0, `Table: ${table} (Starting...)`);
+          let offset = 0;
+          let total = 0;
+          let isFirst = true;
+
+          do {
+            const res = await new Promise((resolve, reject) => {
+              google.script.run
+                .withSuccessHandler(resolve)
+                .withFailureHandler(reject)
+                .readChunkFromD1ToSheet(table, offset, CHUNK_SIZE, isFirst);
+            });
+
+            total = res.total;
+            offset += res.count;
+            isFirst = false;
+
+            const percent = total > 0 ? Math.min(100, (offset / total) * 100) : 100;
+            updateProgress(percent, `Table: ${table} (${offset} / ${total})`);
+
+            if (res.count === 0) break;
+          } while (offset < total);
+
+          results.push(`${table}: OK`);
+        } catch (e) {
+          if (e.message.includes("AUTH_EXPIRED")) {
+            handleError(e);
+            return;
+          }
+          results.push(`${table}: Error - ${e.message}`);
+        }
+      }
+
+      hideProgress();
+      showStatus('Import Completed:\n' + results.join('\n'), true);
     }
 
-    function exportSelected() {
+    async function exportSelected() {
       const tables = getCheckedTables();
       if (tables.length === 0) return showStatus('Please select at least one table.')
+      
       showStatus('Exporting selected tables...', true);
-      google.script.run
-        .withSuccessHandler((r) => { showStatus('Export Completed:\n' + r, true) })
-        .withFailureHandler(handleError)
-        .uiBulkExport(tables);
+      const results = [];
+
+      for (const table of tables) {
+        try {
+          if (table === "t_log_transaksi") {
+            results.push(`${table}: Skipped (Read-only)`);
+            continue;
+          }
+
+          updateProgress(0, `Table: ${table} (Reading sheet...)`);
+          
+          const data = await new Promise((resolve, reject) => {
+            google.script.run
+              .withSuccessHandler(resolve)
+              .withFailureHandler(reject)
+              .getSheetDataForExport(table);
+          });
+
+          if (data.rows.length === 0) {
+            results.push(`${table}: No data`);
+            continue;
+          }
+
+          const action = table === "t_bank_soal" ? "insert" : "replace";
+          const totalRows = data.rows.length;
+          
+          for (let i = 0; i < totalRows; i += CHUNK_SIZE) {
+            const chunk = data.rows.slice(i, i + CHUNK_SIZE);
+            const isFirst = i === 0;
+
+            await new Promise((resolve, reject) => {
+              google.script.run
+                .withSuccessHandler(resolve)
+                .withFailureHandler(reject)
+                .writeChunkToD1(table, action, data.headers, chunk, isFirst);
+            });
+
+            const current = i + chunk.length;
+            const percent = (current / totalRows) * 100;
+            updateProgress(percent, `Table: ${table} (${current} / ${totalRows})`);
+          }
+
+          results.push(`${table}: OK (${action})`);
+        } catch (e) {
+          if (e.message.includes("AUTH_EXPIRED")) {
+            handleError(e);
+            return;
+          }
+          results.push(`${table}: Error - ${e.message}`);
+        }
+      }
+
+      hideProgress();
+      showStatus('Export Completed:\n' + results.join('\n'), true);
     }
 
     function loginWorker() {

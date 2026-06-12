@@ -1,12 +1,41 @@
 /**
- * Returns stored credentials to pre-fill the sidebar.
+ * Returns stored credentials to pre-fill the sidebar and checks if the token is still valid.
  */
 function getWorkerUrl() {
   const props = PropertiesService.getScriptProperties().getProperties();
+  const hasToken = !!props["TOKEN_KEY"];
+  let isValid = false;
+
+  if (hasToken) {
+    try {
+      isValid = checkAuth();
+    } catch (e) {
+      isValid = false;
+    }
+  }
+
   return {
     workerUrl: props["WORKER_URL"] || "",
-    hasToken: !!props["TOKEN_KEY"],
+    hasToken: hasToken,
+    isValid: isValid,
   };
+}
+
+/**
+ * Checks if the stored token is still valid by making a dummy request to the worker.
+ */
+function checkAuth() {
+  try {
+    // We call /export with a dummy table name. 
+    // If auth is valid, the worker will return 400 "Invalid table name".
+    // If auth is expired, fetchWorker will throw "AUTH_EXPIRED".
+    fetchWorker("/export", { table: "CHECK_AUTH" });
+    return true;
+  } catch (e) {
+    if (e.message === "AUTH_EXPIRED") return false;
+    // Any other error (like "Invalid table name") means we passed auth
+    return true;
+  }
 }
 
 /**
@@ -83,19 +112,23 @@ function fetchWorker(path, payload) {
 /**
  * Imports data from a D1 table.
  */
-function importFromD1(table) {
-  return fetchWorker("/export", { table: table });
+function importFromD1(table, offset, limit) {
+  const payload = { table: table };
+  if (offset !== undefined) payload.offset = offset;
+  if (limit !== undefined) payload.limit = limit;
+  return fetchWorker("/export", payload);
 }
 
 /**
  * Exports data to a D1 table using batch operations.
  */
-function exportToD1(action, table, headers, rows) {
+function exportToD1(action, table, headers, rows, isFirstChunk) {
   return fetchWorker("/import", {
     action: action,
     table: table,
     headers: headers,
     rows: rows,
+    isFirstChunk: !!isFirstChunk,
   });
 }
 /**
