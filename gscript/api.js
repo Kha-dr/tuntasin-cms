@@ -26,7 +26,7 @@ function getWorkerUrl() {
  */
 function checkAuth() {
   try {
-    // We call /export with a dummy table name. 
+    // We call /export with a dummy table name.
     // If auth is valid, the worker will return 400 "Invalid table name".
     // If auth is expired, fetchWorker will throw "AUTH_EXPIRED".
     fetchWorker("/export", { table: "CHECK_AUTH" });
@@ -46,7 +46,9 @@ function checkAuth() {
 function SetupCredentials(workerUrl, tokenKey) {
   const scriptProperties = PropertiesService.getScriptProperties();
   // Sanitize workerUrl to remove trailing slash
-  const sanitizedUrl = workerUrl.endsWith("/") ? workerUrl.slice(0, -1) : workerUrl;
+  const sanitizedUrl = workerUrl.endsWith("/")
+    ? workerUrl.slice(0, -1)
+    : workerUrl;
   scriptProperties.setProperties({
     WORKER_URL: sanitizedUrl,
     TOKEN_KEY: tokenKey,
@@ -89,10 +91,13 @@ function fetchWorker(path, payload) {
   }
 
   const responseText = response.getContentText();
-  
+
   // If we somehow got HTML back (e.g. if followRedirects was true or Cloudflare served an error page)
-  if (responseText.trim().startsWith("<") || responseText.includes("cloudflareaccess.com")) {
-     throw new Error("AUTH_EXPIRED");
+  if (
+    responseText.trim().startsWith("<") ||
+    responseText.includes("cloudflareaccess.com")
+  ) {
+    throw new Error("AUTH_EXPIRED");
   }
 
   const jsonResponse = JSON.parse(responseText);
@@ -100,8 +105,11 @@ function fetchWorker(path, payload) {
   if (!jsonResponse.success) {
     Logger.log(`Worker Error (${path}): ${jsonResponse.error}`);
     // Check if the worker itself returned an auth error in its JSON
-    if (jsonResponse.error && jsonResponse.error.toLowerCase().includes("auth")) {
-        throw new Error("AUTH_EXPIRED");
+    if (
+      jsonResponse.error &&
+      jsonResponse.error.toLowerCase().includes("auth")
+    ) {
+      throw new Error("AUTH_EXPIRED");
     }
     throw new Error(`Worker Request Failed: ${jsonResponse.error}`);
   }
@@ -139,6 +147,10 @@ function exportToD1(action, table, headers, rows, isFirstChunk) {
 function uiBulkImport(tables) {
   const results = [];
   tables.forEach((table) => {
+    if (table === "t_blueprint_ujian") {
+      results.push(`${table}: Skipped Jangan di ganti Rumusnya`);
+      return;
+    }
     try {
       readFromD1ToSheet(table);
       results.push(`${table}: OK`);
