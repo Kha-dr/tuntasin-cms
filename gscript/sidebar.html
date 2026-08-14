@@ -259,7 +259,7 @@
 
       for (const table of tables) {
         try {
-          if (table === "t_log_transaksi") {
+          if (table === "t_log_transaksi" || table === "t_feedback_soal") {
             results.push(`${table}: Skipped (Read-only)`);
             continue;
           }

@@ -104,10 +104,12 @@ function fetchWorker(path, payload) {
 
   if (!jsonResponse.success) {
     Logger.log(`Worker Error (${path}): ${jsonResponse.error}`);
-    // Check if the worker itself returned an auth error in its JSON
+    // Check if the worker itself returned an explicit auth error in its JSON
     if (
       jsonResponse.error &&
-      jsonResponse.error.toLowerCase().includes("auth")
+      (jsonResponse.error === "AUTH_EXPIRED" ||
+        jsonResponse.error === "Unauthorized" ||
+        jsonResponse.error === "Authentication failed")
     ) {
       throw new Error("AUTH_EXPIRED");
     }
@@ -170,7 +172,11 @@ function uiBulkExport(tables) {
   const results = [];
   tables.forEach((table) => {
     // Skip export for read-only table
-    if (table === "t_log_transaksi" || table === "rekap_pembayaran") {
+    if (
+      table === "t_log_transaksi" ||
+      table === "rekap_pembayaran" ||
+      table === "t_feedback_soal"
+    ) {
       results.push(`${table}: Skipped (Read-only)`);
       return;
     }

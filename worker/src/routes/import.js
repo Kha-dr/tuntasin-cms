@@ -10,7 +10,7 @@ export async function handleImport(request, env) {
 
     if (!allowedTables.includes(table)) {
       return Response.json(
-        { success: false, error: "Invalid or unauthorized table name" },
+        { success: false, error: "Invalid table name" },
         { status: 400 },
       );
     }
