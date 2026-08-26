@@ -8,6 +8,7 @@ export async function handleExport(request, env) {
       "t_feedback_soal",
       "t_log_transaksi",
       "t_blogs",
+      "t_sla",
     ];
 
     if (!allowedTables.includes(table)) {
