@@ -6,6 +6,7 @@ export async function handleExport(request, env) {
       "t_blueprint_ujian",
       "t_paket_ujian",
       "t_feedback_soal",
+      "t_promo",
       "t_log_transaksi",
       "t_blogs",
       "t_sla",
@@ -24,10 +25,11 @@ export async function handleExport(request, env) {
           date(created_at) as hari, 
           sum(nominal) as total, 
           count(1) as jumlah, 
-          paket
+          paket,
+          kode_promo
         FROM t_log_transaksi
         WHERE status = 'SUCCESS'
-        GROUP BY date(created_at), paket
+        GROUP BY date(created_at), paket, kode_promo
       `;
       const result = await env.DB.prepare(sql).all();
       return Response.json({ success: true, result: result.results });

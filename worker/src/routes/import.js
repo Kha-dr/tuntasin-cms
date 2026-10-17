@@ -6,6 +6,7 @@ export async function handleImport(request, env) {
       "t_blueprint_ujian",
       "t_paket_ujian",
       "t_blogs",
+      "t_promo",
       "t_sla",
     ];
 

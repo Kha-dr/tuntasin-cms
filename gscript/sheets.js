@@ -7,6 +7,7 @@ const TABLE_TO_SHEET_MAP = {
   t_paket_ujian: "t_paket_ujian",
   t_feedback_soal: "t_feedback_soal",
   t_log_transaksi: "rekap_pembayaran",
+  t_promo: "t_promo",
   t_blogs: "t_blogs",
   t_sla: "t_sla",
 };
