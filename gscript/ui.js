@@ -3,8 +3,9 @@
  */
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu("Tryout DB")
+    .createMenu("TuntasIn")
     .addItem("Open Sidebar", "showSidebar")
+    .addItem("Setup / Format Sheets", "setupSheets")
     .addToUi();
 }
 
