@@ -10,6 +10,7 @@ export async function handleExport(request, env) {
       "t_log_transaksi",
       "t_blogs",
       "t_sla",
+      "t_referral_config",
     ];
 
     if (!allowedTables.includes(table)) {

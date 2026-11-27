@@ -10,6 +10,7 @@ const TABLE_TO_SHEET_MAP = {
   t_promo: "t_promo",
   t_blogs: "t_blogs",
   t_sla: "t_sla",
+  t_referral_config: "t_referral_config",
 };
 
 /**

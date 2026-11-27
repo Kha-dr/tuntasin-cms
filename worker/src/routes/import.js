@@ -8,6 +8,7 @@ export async function handleImport(request, env) {
       "t_blogs",
       "t_promo",
       "t_sla",
+      "t_referral_config",
     ];
 
     if (!allowedTables.includes(table)) {
@@ -38,7 +39,10 @@ export async function handleImport(request, env) {
       const sql = `INSERT OR REPLACE INTO ${table} (${columns}) VALUES (${placeholders})`;
 
       for (const row of rows) {
-        statements.push(env.DB.prepare(sql).bind(...row));
+        const normalizedRow = row.map((val) =>
+          typeof val === "boolean" ? (val ? 1 : 0) : val,
+        );
+        statements.push(env.DB.prepare(sql).bind(...normalizedRow));
       }
     }
 
