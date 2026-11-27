@@ -21,6 +21,10 @@ const WEBHOOK_APPEND_RULES = {
 
 const WEBHOOK_MAX_ROWS = 500;
 
+// The "sheet-webhook" deployment that CI keeps updating (see deploy.yml).
+const WEBHOOK_URL =
+  "https://script.google.com/macros/s/AKfycbywOwX051eQ7bMsGxXczJXLjaPeb2pt4VxJ-c1XhuH4xAWkCObVf9vlnCD8BI9vh14j/exec";
+
 function jsonOut_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(
     ContentService.MimeType.JSON,

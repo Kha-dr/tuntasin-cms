@@ -6,7 +6,13 @@ function onOpen() {
     .createMenu("TuntasIn")
     .addItem("Open Sidebar", "showSidebar")
     .addItem("Setup / Format Sheets", "setupSheets")
+    .addItem("Rotate Access Code", "rotateAccessCode")
     .addToUi();
+  try {
+    refreshAgentPrompt_();
+  } catch (err) {
+    // Viewers can't write; the menu must still load.
+  }
 }
 
 /**

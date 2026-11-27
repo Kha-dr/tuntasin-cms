@@ -233,15 +233,51 @@ function setConditionalFormats_(ss) {
   ]);
 }
 
+// Ready-to-paste AI agent prompt with the live link and access code. Showing the
+// code is only safe while the sheet is shared with named editors, who can read
+// Script Properties anyway.
+const AGENT_PROMPT_CELL = "A39";
+
+function agentPrompt_() {
+  const token =
+    PropertiesService.getScriptProperties().getProperty("SHEET_WEBHOOK_TOKEN") ||
+    "<SHEET_WEBHOOK_TOKEN belum diisi>";
+  return `Clone https://github.com/Kha-dr/tuntasin-cms, lalu jalankan: npm run sheet:init -- --url=${WEBHOOK_URL} --token=${token}\nSetelah itu baca CMS_GUIDE.md dan bantu saya mengelola t_bank_soal dan t_blueprint_ujian.`;
+}
+
+/** Menu: TuntasIn -> Rotate Access Code. Replaces SHEET_WEBHOOK_TOKEN. */
+function rotateAccessCode() {
+  const ui = SpreadsheetApp.getUi();
+  const answer = ui.alert(
+    "Ganti kode akses?",
+    "Kode lama langsung tidak berlaku. Semua yang memakai AI agent harus menjalankan ulang perintah di tab Panduan.",
+    ui.ButtonSet.YES_NO,
+  );
+  if (answer !== ui.Button.YES) return;
+  // Two random UUIDs without dashes: 64 hex characters.
+  const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "");
+  PropertiesService.getScriptProperties().setProperty("SHEET_WEBHOOK_TOKEN", token);
+  refreshAgentPrompt_();
+  ui.alert("Kode akses baru sudah aktif. Salin pesan baru dari tab Panduan (sel " + AGENT_PROMPT_CELL + ").");
+}
+
+// Called from onOpen, so a new token shows up without re-running setup.
+function refreshAgentPrompt_() {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Panduan");
+  if (!sh) return;
+  const cell = sh.getRange(AGENT_PROMPT_CELL);
+  const prompt = agentPrompt_();
+  if (cell.getValue() !== prompt) cell.setValue(prompt);
+}
+
+// Builds Panduan only when the tab is missing. An existing tab is left as it
+// is (hand edits survive); only the agent prompt cell is refreshed.
 function buildPanduan_(ss) {
-  let sh = ss.getSheetByName("Panduan");
-  if (!sh) {
-    sh = ss.insertSheet("Panduan", 0);
-  } else {
-    ss.setActiveSheet(sh);
-    ss.moveActiveSheet(1);
+  if (ss.getSheetByName("Panduan")) {
+    refreshAgentPrompt_();
+    return "kept existing tab";
   }
-  sh.clear();
+  const sh = ss.insertSheet("Panduan", 0);
 
   const rows = [
     ["PANDUAN CMS TUNTASIN"],
@@ -302,16 +338,12 @@ function buildPanduan_(ss) {
     ["json_builder (tersembunyi)"],
     ["- Mesin rumus. Jangan diedit."],
     [""],
-    ["SETUP (untuk kolaborator baru)"],
+    ["SETUP AI AGENT"],
     [
-      "- SHEET_WEBHOOK_URL: Extensions -> Apps Script -> Deploy -> Manage deployments -> Web app URL.",
+      "Salin seluruh pesan di kotak bawah, tempel ke AI agent (Claude, ChatGPT, Gemini). Kode akses di dalamnya RAHASIA: jangan bagikan ke luar tim.",
     ],
     [
-      "- SHEET_WEBHOOK_TOKEN: Apps Script -> Project Settings -> Script Properties. Minta ke pemilik sheet.",
-    ],
-    ["- Prompt untuk AI agent:"],
-    [
-      "  Clone https://github.com/Kha-dr/tuntasin-cms, jalankan npm run sheet:init dengan SHEET_WEBHOOK_URL dan SHEET_WEBHOOK_TOKEN dari pemilik sheet, baca CMS_GUIDE.md, lalu bantu saya mengelola t_bank_soal dan t_blueprint_ujian.",
+      agentPrompt_(), // must stay at AGENT_PROMPT_CELL
     ],
   ];
   sh.getRange(1, 1, rows.length, 1).setValues(rows);
@@ -325,5 +357,10 @@ function buildPanduan_(ss) {
     sh.getRange(a).setFontWeight("bold"),
   );
   sh.getRange("A9").setFontColor("#cc0000").setFontWeight("bold");
+  sh.getRange("A38").setFontColor("#cc0000");
+  sh.getRange(AGENT_PROMPT_CELL)
+    .setFontFamily("Roboto Mono")
+    .setBackground("#f3f3f3")
+    .setBorder(true, true, true, true, false, false);
   sh.setHiddenGridlines(true);
 }
