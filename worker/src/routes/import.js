@@ -25,6 +25,24 @@ export async function handleImport(request, env) {
       );
     }
 
+    // Column names are interpolated into SQL, so only plain identifiers pass.
+    if (
+      !Array.isArray(headers) ||
+      headers.length === 0 ||
+      !headers.every((h) => typeof h === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(h))
+    ) {
+      return Response.json(
+        { success: false, error: "Invalid column names" },
+        { status: 400 },
+      );
+    }
+    if (rows !== undefined && (!Array.isArray(rows) || rows.some((r) => !Array.isArray(r) || r.length !== headers.length))) {
+      return Response.json(
+        { success: false, error: "Each row must have one value per column" },
+        { status: 400 },
+      );
+    }
+
     const statements = [];
 
     // Only clear table if it's the first chunk of a 'replace' action

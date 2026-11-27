@@ -16,9 +16,17 @@ const TABLE_TO_SHEET_MAP = {
 /**
  * Reads a chunk of data from D1 and writes it to the sheet using Sheets API.
  */
+// Import clears the whole tab, which would delete the rule_komposisi formula.
+const IMPORT_BLOCKED = ["t_blueprint_ujian"];
+// D1 holds data the sheet only displays; exporting them would overwrite real records.
+const EXPORT_BLOCKED = ["t_log_transaksi", "t_feedback_soal"];
+
 function readChunkFromD1ToSheet(tableName, offset, limit, isFirstChunk) {
   const sheetName = TABLE_TO_SHEET_MAP[tableName];
   if (!sheetName) throw new Error(`Mapping not found for table: ${tableName}`);
+  if (IMPORT_BLOCKED.includes(tableName)) {
+    throw new Error(`${tableName} cannot be imported: it would delete the rule_komposisi formula`);
+  }
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const spreadsheetId = ss.getId();
@@ -55,12 +63,13 @@ function readChunkFromD1ToSheet(tableName, offset, limit, isFirstChunk) {
       rangeToWrite = `${sheetName}!A${lastRow + 1}`;
     }
 
-    // Write data using Sheets API
+    // RAW: D1 text is stored as-is. USER_ENTERED would turn text starting with
+    // "=" (e.g. user-submitted feedback) into a live formula.
     Sheets.Spreadsheets.Values.update(
       { values: valuesToWrite },
       spreadsheetId,
       rangeToWrite,
-      { valueInputOption: "USER_ENTERED" },
+      { valueInputOption: "RAW" },
     );
   }
 
@@ -78,6 +87,9 @@ function readChunkFromD1ToSheet(tableName, offset, limit, isFirstChunk) {
 function getSheetDataForExport(tableName) {
   const sheetName = TABLE_TO_SHEET_MAP[tableName];
   if (!sheetName) throw new Error(`Mapping not found for table: ${tableName}`);
+  if (EXPORT_BLOCKED.includes(tableName)) {
+    throw new Error(`${tableName} is read-only and cannot be exported`);
+  }
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const spreadsheetId = ss.getId();
@@ -89,7 +101,7 @@ function getSheetDataForExport(tableName) {
   const response = Sheets.Spreadsheets.get(spreadsheetId, {
     ranges: [sheetName],
     fields:
-      "sheets(data(rowData(values/userEnteredValue,values/effectiveValue),rowMetadata(hiddenByFilter,hiddenByUser)))",
+      "sheets(data(rowData(values/userEnteredValue,values/effectiveValue,values/formattedValue),rowMetadata(hiddenByFilter,hiddenByUser)))",
   });
 
   const sheetData = response.sheets[0].data[0];
@@ -100,10 +112,18 @@ function getSheetDataForExport(tableName) {
   const allRowData = sheetData.rowData;
   const rowMetadata = sheetData.rowMetadata || [];
 
-  // Helper to extract string values from API response
-  const extractValues = (row) => {
+  // Helper to extract string values from API response. A cell showing a formula
+  // error (#REF!, #N/A) would otherwise export as "", e.g. an empty
+  // rule_komposisi that crashes the app, so it stops the export instead.
+  const extractValues = (row, rowNumber) => {
     if (!row.values) return [];
-    return row.values.map((cell) => {
+    return row.values.map((cell, c) => {
+      if (cell.effectiveValue && cell.effectiveValue.errorValue) {
+        const col = String.fromCharCode(65 + c);
+        throw new Error(
+          `${sheetName}!${col}${rowNumber} shows ${cell.formattedValue || "a formula error"}: ${cell.effectiveValue.errorValue.message || "fix it before exporting"}`,
+        );
+      }
       if (!cell.effectiveValue) return "";
       return cell.effectiveValue.stringValue !== undefined
         ? cell.effectiveValue.stringValue
@@ -115,15 +135,18 @@ function getSheetDataForExport(tableName) {
     });
   };
 
-  const headers = extractValues(allRowData[0]);
+  const headers = extractValues(allRowData[0], 1);
   const visibleRows = [];
+  let hiddenRows = 0;
 
   // Start from index 1 (skip headers)
   for (let i = 1; i < allRowData.length; i++) {
     const meta = rowMetadata[i] || {};
     // Check if row is hidden by user or filter
-    if (!meta.hiddenByUser && !meta.hiddenByFilter) {
-      const rowValues = extractValues(allRowData[i]);
+    if (meta.hiddenByUser || meta.hiddenByFilter) {
+      if (allRowData[i].values && allRowData[i].values.some((c) => c.effectiveValue)) hiddenRows++;
+    } else {
+      const rowValues = extractValues(allRowData[i], i + 1);
       // Ensure row has same length as headers (pad with empty strings if needed)
       const paddedRow = headers.map((_, colIndex) =>
         rowValues[colIndex] !== undefined ? rowValues[colIndex] : "",
@@ -139,6 +162,7 @@ function getSheetDataForExport(tableName) {
   return {
     headers: headers,
     rows: visibleRows,
+    hiddenRows: hiddenRows,
   };
 }
 

@@ -1,352 +1,739 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
   <base target="_top">
+  <title>TuntasIn D1 Sync</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      padding: 10px;
-      background-color: #f8f9fa;
-      color: #333;
+    /* TuntasIn brand (tuntasin/src/routes/layout.css): Plus Jakarta Sans,
+       primary blue for actions, slate neutrals, teal as the single accent
+       (selection counter only), red only for destructive confirmation. */
+    :root {
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --blue: #0f5ed7;
+      --blue-hover: #0c4ab6;
+      --blue-soft: #eef4ff;
+      --teal: #18c9c8;
+      --red: #dc2626;
+      --red-hover: #b91c1c;
+      --green: #15803d;
+      --warn-bg: #fef7e0;
+      --warn-text: #7a4f01;
+      --radius: 8px;
+      --radius-sm: 6px;
     }
 
-    h3 {
-      margin-top: 0;
-      font-size: 16px;
-      border-bottom: 1px solid #ccc;
-      padding-bottom: 5px;
-    }
-
-    .section {
-      margin-bottom: 20px;
-      background: #fff;
-      padding: 15px;
-      border-radius: 5px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-    }
-
-    label {
-      display: block;
-      margin-bottom: 5px;
-      font-weight: bold;
-      font-size: 12px;
-    }
-
-    .checkbox-group {
-      margin-bottom: 15px;
-    }
-
-    .checkbox-item {
-      display: flex;
-      align-items: center;
-      margin-bottom: 8px;
-      font-size: 13px;
-      font-weight: normal;
-    }
-
-    .checkbox-item input {
-      margin-right: 10px;
-    }
-
-    input[type="text"],
-    input[type="password"] {
-      width: 100%;
-      padding: 8px;
-      margin-bottom: 10px;
-      border: 1px solid #ccc;
-      border-radius: 4px;
+    * {
       box-sizing: border-box;
     }
 
-    button {
+    body {
+      margin: 0;
+      padding: 12px;
+      font: 13px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, Arial, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    h1 {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+
+    h2 {
+      font-size: 13px;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    p {
+      margin: 0 0 8px;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    header.brand {
+      padding: 4px 2px 12px;
+      text-align: center;
+    }
+
+    header.brand .wordmark {
+      font-weight: 700;
+      color: var(--blue);
+    }
+
+    header.brand p {
+      margin: 2px 0 0;
+      color: var(--muted);
+    }
+
+    fieldset {
+      border: 0;
+      margin: 0;
+      padding: 0;
+      min-width: 0;
+    }
+
+    legend {
+      padding: 0;
       width: 100%;
-      padding: 10px;
-      background-color: #4285f4;
-      color: white;
-      border: none;
-      border-radius: 4px;
+    }
+
+    .list-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .count {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--teal);
+      border-radius: 999px;
+      padding: 0 8px;
+      line-height: 20px;
+    }
+
+    .count:empty {
+      display: none;
+    }
+
+    .list-head .select-links {
+      margin-left: auto;
+      display: flex;
+      gap: 10px;
+    }
+
+    .table-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 36px;
+      padding: 0 8px;
+      margin: 0 -8px;
+      border-radius: var(--radius-sm);
       cursor: pointer;
-      font-size: 14px;
-      margin-bottom: 10px;
     }
 
-    button:hover {
-      background-color: #3367d6;
+    .table-row:hover {
+      background: var(--bg);
     }
 
-    .secondary-button {
-      background-color: #34a853;
+    .table-row:has(input:checked) {
+      background: var(--blue-soft);
     }
 
-    .secondary-button:hover {
-      background-color: #2b803e;
+    .table-row:has(input:disabled) {
+      cursor: not-allowed;
     }
 
-    #status {
-      margin-top: 15px;
+    .table-row input {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      cursor: pointer;
+      accent-color: var(--blue);
+    }
+
+    .table-row .name {
+      font-family: ui-monospace, Consolas, monospace;
       font-size: 12px;
-      color: #d93025;
-      font-weight: bold;
-      white-space: pre-wrap;
     }
 
-    .success {
-      color: #188038 !important;
+    .table-row .hint {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    button {
+      font: 600 13px "Plus Jakarta Sans", system-ui, Arial, sans-serif;
+      border-radius: var(--radius-sm);
+      min-height: 44px;
+      padding: 0 12px;
+      cursor: pointer;
+      transition: background-color .12s ease, border-color .12s ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      button {
+        transition: none;
+      }
+    }
+
+    button:disabled,
+    input:disabled {
+      cursor: not-allowed;
+      opacity: .5;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    .link:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+
+    .primary {
+      color: #fff;
+      background: var(--blue);
+      border: 1px solid var(--blue);
+    }
+
+    .primary:hover:not(:disabled) {
+      background: var(--blue-hover);
+      border-color: var(--blue-hover);
+    }
+
+    .primary:active:not(:disabled) {
+      background: #0a3e9c;
+    }
+
+    .secondary {
+      color: var(--blue);
+      background: var(--surface);
+      border: 1px solid var(--line);
+    }
+
+    .secondary:hover:not(:disabled) {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .secondary:active:not(:disabled) {
+      background: #d9e7ff;
+    }
+
+    .danger {
+      color: #fff;
+      background: var(--red);
+      border: 1px solid var(--red);
+    }
+
+    .danger:hover:not(:disabled) {
+      background: var(--red-hover);
+      border-color: var(--red-hover);
+    }
+
+    .danger:active:not(:disabled) {
+      background: #991b1b;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .actions button {
+      flex: 1;
+    }
+
+    .block {
+      width: 100%;
+    }
+
+    .link {
+      background: none;
+      border: 0;
+      padding: 0;
+      min-height: 0;
+      color: var(--blue);
+      font-weight: 500;
+      font-size: 12px;
+    }
+
+    .link:hover:not(:disabled) {
+      text-decoration: underline;
+    }
+
+    input[type="password"] {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 10px;
+      margin-bottom: 8px;
+      font: inherit;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+    }
+
+    input[type="password"]:hover {
+      border-color: #cbd5e1;
+    }
+
+    label.field {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    /* Login card: centred intro, then two numbered steps (a real order, not decoration). */
+    #setup h2,
+    #setupHint {
+      text-align: center;
+    }
+
+    #setup h2 {
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+
+    #setupHint {
+      margin-bottom: 14px;
+    }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      margin: 0 0 6px;
+    }
+
+    .step-num {
+      display: inline-grid;
+      place-items: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      font-size: 11px;
+      color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    /* Rarely needed and destructive, so it sits quietly at the bottom in red text. */
+    footer {
+      text-align: center;
+      padding: 4px 2px 0;
+    }
+
+    .link.logout {
+      color: var(--red);
+      font-weight: 500;
+    }
+
+    .confirm {
+      border-color: var(--red);
+    }
+
+    .confirm h2 {
+      margin-bottom: 8px;
+    }
+
+    .confirm ul,
+    .results ul {
+      margin: 0 0 8px;
+      padding-left: 18px;
+    }
+
+    .confirm li,
+    .results li {
+      margin-bottom: 6px;
+    }
+
+    .warn {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      margin-top: 4px;
+    }
+
+    progress {
+      width: 100%;
+      height: 6px;
+      accent-color: var(--blue);
+    }
+
+    .results h2 {
+      margin-bottom: 8px;
+    }
+
+    .ok {
+      color: var(--green);
+    }
+
+    .fail {
+      color: var(--red);
+    }
+
+    .tag {
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    #status:empty {
+      display: none;
     }
   </style>
 </head>
 
 <body>
+  <header class="brand">
+    <h1><span class="wordmark">TuntasIn</span> DB sync</h1>
+    <p>Send sheet tabs to the app's database, or pull them back.</p>
+  </header>
 
-  <div class="section" id="main" style="display: none;">
-    <h3>Tryout Cloudflare Tables</h3>
-    <div class="checkbox-group" id="tableCheckboxes">
-      <label class="checkbox-item"><input type="checkbox" value="t_bank_soal" checked> t_bank_soal</label>
-      <label class="checkbox-item"><input type="checkbox" value="t_blueprint_ujian" checked> t_blueprint_ujian</label>
-      <label class="checkbox-item"><input type="checkbox" value="t_paket_ujian" checked> t_paket_ujian</label>
-      <label class="checkbox-item"><input type="checkbox" value="t_feedback_soal" checked> t_feedback_soal</label>
-      <label class="checkbox-item"><input type="checkbox" value="t_log_transaksi" checked> rekap_pembayaran</label>
-      <label class="checkbox-item"><input type="checkbox" value="t_promo" checked> t_promo</label>
-      <label class="checkbox-item"><input type="checkbox" value="t_blogs" checked> t_blogs</label>
-      <label class="checkbox-item"><input type="checkbox" value="t_sla" checked> t_sla</label>
-      <label class="checkbox-item"><input type="checkbox" value="t_referral_config" checked> t_referral_config</label>
-    </div>
+  <main>
+    <!-- Shown while checking the stored login. -->
+    <section class="card" id="checking">
+      <p class="muted">Checking your DB login…</p>
+    </section>
 
-    <button onclick="importSelected()">Import Checked to Sheet</button>
-    <button class="secondary-button" onclick="exportSelected()">Export Checked to D1</button>
+    <section class="card" id="setup" hidden>
+      <h2>Log in to the DB</h2>
+      <p id="setupHint" class="muted">Needed once, then again only when the login expires.</p>
+      <span class="step"><span class="step-num" aria-hidden="true">1</span>Open the login and copy the token</span>
+      <button type="button" class="primary block" id="loginBtn" style="margin-bottom:16px">Log in to DB</button>
+      <label class="step" for="tokenKey"><span class="step-num" aria-hidden="true">2</span>Paste the token here</label>
+      <input type="password" id="tokenKey" autocomplete="off" placeholder="Paste the token from the login tab">
+      <button type="button" class="secondary block" id="saveBtn">Save token</button>
+    </section>
 
-    <div id="progressContainer" style="display: none; margin-top: 15px;">
-      <div
-        style="width: 100%; background-color: #e0e0e0; border-radius: 4px; height: 10px; overflow: hidden; margin-bottom: 5px;">
-        <div id="progressBar" style="width: 0%; height: 100%; background-color: #34a853; transition: width 0.3s;"></div>
+    <section class="card" id="sync" hidden>
+      <fieldset id="tableList">
+        <legend class="list-head">
+          <h2>Tabs</h2>
+          <span class="count" id="count" aria-live="polite"></span>
+          <span class="select-links">
+            <button type="button" class="link" id="selectAll">Select all</button>
+            <button type="button" class="link" id="selectNone">Clear</button>
+          </span>
+        </legend>
+        <div id="tables"></div>
+      </fieldset>
+
+      <div class="actions" style="margin-top:12px">
+        <button type="button" class="primary" id="exportBtn">Export to D1</button>
+        <button type="button" class="secondary" id="importBtn">Import from D1</button>
       </div>
-      <div id="progressText" style="font-size: 11px; color: #666; text-align: center;"></div>
-    </div>
+    </section>
 
-    <div style="text-align: right; margin-top: 10px;">
-      <a href="#" onclick="resetCredentials()" style="color: #d93025; font-size: 11px; text-decoration: none;">Reset
-        Credentials</a>
-    </div>
-  </div>
+    <section class="card confirm" id="confirm" hidden aria-labelledby="confirmTitle">
+      <h2 id="confirmTitle"></h2>
+      <div id="confirmBody"></div>
+      <div class="actions">
+        <button type="button" class="danger" id="confirmBtn"></button>
+        <button type="button" class="secondary" id="cancelBtn">Cancel</button>
+      </div>
+    </section>
 
-  <div class="section" id="setupSection">
-    <h3>Setup Credentials</h3>
-    <div id="loginStep">
-      <button class="secondary-button" onclick="loginWorker()">Login to Worker</button>
-    </div>
-    <div id="tokenStep" style="display: none;">
-      <label for="tokenKey" style="margin-top: 15px;">Token Key</label>
-      <input type="password" id="tokenKey" placeholder="Enter Token Key">
-      <button onclick="saveCredentials()">Save Credentials</button>
-    </div>
-  </div>
+    <section class="card" id="progressCard" hidden>
+      <p id="progressText" class="muted" style="margin-bottom:4px"></p>
+      <progress id="progressBar" max="100" value="0"></progress>
+    </section>
 
-  <div id="status"></div>
+    <section class="card results" id="status" role="status" aria-live="polite"></section>
+  </main>
+
+  <footer>
+    <button type="button" class="link logout" id="logoutBtn" hidden>Log out of DB</button>
+  </footer>
 
   <script>
-    let workerUrl = undefined;
+    // import/export: which directions are allowed. Mirrors IMPORT_BLOCKED and
+    // EXPORT_BLOCKED in sheets.js, which enforce it on the server.
+    const TABLES = [
+      { id: "t_bank_soal", label: "t_bank_soal", imp: true, exp: true },
+      { id: "t_blueprint_ujian", label: "t_blueprint_ujian", imp: false, exp: true, hint: "export only" },
+      { id: "t_paket_ujian", label: "t_paket_ujian", imp: true, exp: true },
+      { id: "t_promo", label: "t_promo", imp: true, exp: true },
+      { id: "t_blogs", label: "t_blogs", imp: true, exp: true },
+      { id: "t_sla", label: "t_sla", imp: true, exp: true },
+      { id: "t_referral_config", label: "t_referral_config", imp: true, exp: true },
+      { id: "t_feedback_soal", label: "t_feedback_soal", imp: true, exp: false, hint: "import only" },
+      { id: "t_log_transaksi", label: "rekap_pembayaran", imp: true, exp: false, hint: "import only" },
+    ];
+    const UPSERT_TABLE = "t_bank_soal"; // added/updated in chunks; every other table is replaced in one request
     const CHUNK_SIZE = 250;
 
-    window.onload = () => {
-      google.script.run
-        .withSuccessHandler((creds) => {
-          if (creds.workerUrl) workerUrl = creds.workerUrl;
-          if (creds.hasToken) {
-            if (creds.isValid) {
-              document.getElementById('setupSection').style.display = 'none';
-              document.getElementById('main').style.display = 'block';
-            } else {
-              showStatus('Session expired. Please login again.');
-              document.getElementById('setupSection').style.display = 'block';
-              document.getElementById('main').style.display = 'none';
-              document.getElementById('loginStep').style.display = 'block';
-              document.getElementById('tokenStep').style.display = 'none';
-            }
-          }
-        })
-        .getWorkerUrl();
-    };
+    const $ = (id) => document.getElementById(id);
+    let workerUrl = "";
+    let pending = null; // action waiting for confirmation
 
-    function showStatus(message, isSuccess = false) {
-      const statusEl = document.getElementById('status');
-      statusEl.textContent = message;
-      if (isSuccess) statusEl.classList.add('success');
-      else statusEl.classList.remove('success');
+    const run = (fn, ...args) =>
+      new Promise((resolve, reject) =>
+        google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args),
+      );
+
+    const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+    function show(view) {
+      $("checking").hidden = view !== "checking";
+      $("setup").hidden = view !== "setup";
+      $("sync").hidden = view !== "sync";
+      $("logoutBtn").hidden = view !== "sync";
     }
 
-    function updateProgress(percent, text) {
-      const container = document.getElementById('progressContainer');
-      const bar = document.getElementById('progressBar');
-      const txt = document.getElementById('progressText');
+    function setStatus(html) { $("status").innerHTML = html; }
 
-      container.style.display = 'block';
-      bar.style.width = percent + '%';
-      txt.textContent = text;
+    function setBusy(busy) {
+      document.querySelectorAll("#sync button, #sync input, #logoutBtn").forEach((el) => (el.disabled = busy));
     }
 
-    function hideProgress() {
-      document.getElementById('progressContainer').style.display = 'none';
-    }
-
-    function handleError(e) {
-      hideProgress();
-      if (e.message.includes("AUTH_EXPIRED")) {
-        showStatus('Session expired. Please login again.');
-        document.getElementById('setupSection').style.display = 'block';
-        document.getElementById('main').style.display = 'none';
-        document.getElementById('loginStep').style.display = 'block';
-        document.getElementById('tokenStep').style.display = 'none';
-      } else {
-        showStatus('Error: ' + e.message);
+    function progress(percent, text) {
+      $("progressCard").hidden = percent === null;
+      if (percent !== null) {
+        $("progressBar").value = percent;
+        $("progressText").textContent = text;
       }
     }
 
-    function getCheckedTables() {
-      const checkboxes = document.querySelectorAll('#tableCheckboxes input[type="checkbox"]:checked');
-      return Array.from(checkboxes).map(cb => cb.value);
+    function needLogin(message) {
+      show("setup");
+      setStatus(`<p class="fail">${escapeHtml(message)}</p>`);
     }
 
-    async function importSelected() {
-      const tables = getCheckedTables();
-      if (tables.length === 0) return showStatus('Please select at least one table.')
+    function isAuthError(e) { return String(e && e.message).includes("AUTH_EXPIRED"); }
 
-      showStatus('Importing selected tables...', true);
-      const results = [];
+    function updateCount() {
+      const n = checked().length;
+      $("count").textContent = n ? `${n} selected` : "";
+    }
 
-      for (const table of tables) {
+    function checked() {
+      return TABLES.filter((t) => $(`tbl-${t.id}`).checked);
+    }
+
+    function renderTables() {
+      $("tables").innerHTML = TABLES.map((t) => `
+        <label class="table-row" for="tbl-${t.id}">
+          <input type="checkbox" id="tbl-${t.id}">
+          <span class="name">${t.label}</span>
+          ${t.hint ? `<span class="hint">${t.hint}</span>` : ""}
+        </label>`).join("");
+    }
+
+    function resultList(results) {
+      return `<ul>${results.map((r) =>
+        `<li><span class="tag ${r.ok ? "ok" : "fail"}">${r.ok ? "Done" : "Not done"}</span> <strong>${escapeHtml(r.table)}</strong>: ${escapeHtml(r.text)}</li>`).join("")}</ul>`;
+    }
+
+    // ---- confirmation panel (in-page, so it works inside the sidebar frame)
+    function askConfirm({ title, body, action, onConfirm }) {
+      pending = onConfirm;
+      $("confirmTitle").textContent = title;
+      $("confirmBody").innerHTML = body;
+      $("confirmBtn").textContent = action;
+      $("confirm").hidden = false;
+      setBusy(true);
+      $("confirmBtn").focus();
+    }
+
+    function closeConfirm() {
+      $("confirm").hidden = true;
+      pending = null;
+      setBusy(false);
+    }
+
+    // ---- export: read every tab first, then show exactly what will happen
+    async function startExport() {
+      const tables = checked();
+      if (!tables.length) return setStatus(`<p class="fail">Tick at least one tab.</p>`);
+
+      const skipped = tables.filter((t) => !t.exp).map((t) => ({ table: t.label, ok: false, text: "import only, skipped" }));
+      const toSend = tables.filter((t) => t.exp);
+      if (!toSend.length) return setStatus(resultList(skipped));
+
+      setBusy(true);
+      setStatus("");
+      const prepared = [];
+      const failed = [...skipped];
+      for (let i = 0; i < toSend.length; i++) {
+        const t = toSend[i];
+        progress((i / toSend.length) * 100, `Reading ${t.label}…`);
         try {
-          updateProgress(0, `Table: ${table} (Starting...)`);
-          let offset = 0;
-          let total = 0;
-          let isFirst = true;
+          prepared.push({ t, data: await run("getSheetDataForExport", t.id) });
+        } catch (e) {
+          failed.push({ table: t.label, ok: false, text: e.message });
+        }
+      }
+      progress(null);
+      setBusy(false);
 
+      // An empty tab is far more likely a mistake than a request to wipe D1.
+      prepared
+        .filter(({ data }) => !data.rows.length)
+        .forEach(({ t }) => failed.push({ table: t.label, ok: false, text: "tab is empty, nothing sent (D1 left unchanged)" }));
+      const sendable = prepared.filter(({ data }) => data.rows.length);
+
+      if (!sendable.length) return setStatus(resultList(failed));
+      if (failed.length) setStatus(`<p class="fail">These tabs will not be sent:</p>${resultList(failed)}`);
+
+      const lines = sendable.map(({ t, data }) => {
+        const n = data.rows.length;
+        const what = t.id === UPSERT_TABLE
+          ? `${n} rows added or updated. Rows deleted from the sheet stay in D1: set status_aktif to 0 instead.`
+          : `D1 table replaced with these ${n} rows.`;
+        const hidden = data.hiddenRows
+          ? `<div class="warn">${data.hiddenRows} rows are hidden by a filter and will be left out${t.id === UPSERT_TABLE ? "" : ", so they are deleted from D1"}. Clear the filter first to keep them.</div>`
+          : "";
+        return `<li><strong>${escapeHtml(t.label)}</strong>: ${what}${hidden}</li>`;
+      });
+
+      askConfirm({
+        title: "Send to the app's database?",
+        body: `<ul>${lines.join("")}</ul><p class="muted">Students see the changes immediately.</p>`,
+        action: `Export ${sendable.length} tab${sendable.length > 1 ? "s" : ""}`,
+        onConfirm: () => sendExport(sendable, failed),
+      });
+    }
+
+    async function sendExport(prepared, results) {
+      setBusy(true);
+      for (const { t, data } of prepared) {
+        const rows = data.rows; // never empty: startExport drops empty tabs
+        // A replace goes in one request: the Worker runs DELETE + INSERTs as one
+        // D1 batch, so a failure leaves the old table untouched.
+        const size = t.id === UPSERT_TABLE ? CHUNK_SIZE : rows.length;
+        const action = t.id === UPSERT_TABLE ? "insert" : "replace";
+        try {
+          for (let i = 0; i < rows.length; i += size) {
+            const chunk = rows.slice(i, i + size);
+            progress((i / rows.length) * 100, `Sending ${t.label} (${i + chunk.length} of ${rows.length})`);
+            await run("writeChunkToD1", t.id, action, data.headers, chunk, i === 0);
+          }
+          results.push({ table: t.label, ok: true, text: `${rows.length} rows ${action === "insert" ? "added or updated" : "sent"}` });
+        } catch (e) {
+          if (isAuthError(e)) { progress(null); setBusy(false); return needLogin("Your DB login expired. Log in again, then retry."); }
+          results.push({ table: t.label, ok: false, text: e.message });
+        }
+      }
+      progress(null);
+      setBusy(false);
+      setStatus(`<h2>Export finished</h2>${resultList(results)}`);
+    }
+
+    // ---- import
+    function startImport() {
+      const tables = checked();
+      if (!tables.length) return setStatus(`<p class="fail">Tick at least one tab.</p>`);
+      const skipped = tables.filter((t) => !t.imp).map((t) => ({ table: t.label, ok: false, text: "export only, skipped (protects the rule_komposisi formula)" }));
+      const toPull = tables.filter((t) => t.imp);
+      if (!toPull.length) return setStatus(resultList(skipped));
+
+      askConfirm({
+        title: "Overwrite these tabs with D1 data?",
+        body: `<ul>${toPull.map((t) => `<li><strong>${escapeHtml(t.label)}</strong></li>`).join("")}</ul>
+          <div class="warn">Everything currently in these tabs is replaced. Rows you have not exported yet, including new AI drafts, are lost.</div>`,
+        action: `Overwrite ${toPull.length} tab${toPull.length > 1 ? "s" : ""}`,
+        onConfirm: () => runImport(toPull, skipped),
+      });
+    }
+
+    async function runImport(tables, results) {
+      setBusy(true);
+      for (const t of tables) {
+        try {
+          let offset = 0, total = 0, isFirst = true;
+          progress(0, `Importing ${t.label}…`);
           do {
-            const res = await new Promise((resolve, reject) => {
-              google.script.run
-                .withSuccessHandler(resolve)
-                .withFailureHandler(reject)
-                .readChunkFromD1ToSheet(table, offset, CHUNK_SIZE, isFirst);
-            });
-
-            total = res.total;
+            const res = await run("readChunkFromD1ToSheet", t.id, offset, CHUNK_SIZE, isFirst);
+            total = res.total || 0;
             offset += res.count;
             isFirst = false;
-
-            const percent = total > 0 ? Math.min(100, (offset / total) * 100) : 100;
-            updateProgress(percent, `Table: ${table} (${offset} / ${total})`);
-
+            progress(total ? Math.min(100, (offset / total) * 100) : 100, `Importing ${t.label} (${offset} of ${total})`);
             if (res.count === 0) break;
           } while (offset < total);
-
-          results.push(`${table}: OK`);
+          results.push({ table: t.label, ok: true, text: `${offset} rows imported` });
         } catch (e) {
-          if (e.message.includes("AUTH_EXPIRED")) {
-            handleError(e);
-            return;
-          }
-          results.push(`${table}: Error - ${e.message}`);
+          if (isAuthError(e)) { progress(null); setBusy(false); return needLogin("Your DB login expired. Log in again, then retry."); }
+          results.push({ table: t.label, ok: false, text: e.message });
         }
       }
-
-      hideProgress();
-      showStatus('Import Completed:\n' + results.join('\n'), true);
+      progress(null);
+      setBusy(false);
+      setStatus(`<h2>Import finished</h2>${resultList(results)}`);
     }
 
-    async function exportSelected() {
-      const tables = getCheckedTables();
-      if (tables.length === 0) return showStatus('Please select at least one table.')
+    // ---- login
+    function openLogin() {
+      if (!workerUrl) return setStatus(`<p class="fail">WORKER_URL is not set. Add it in Extensions → Apps Script → Project Settings → Script Properties.</p>`);
+      window.open(workerUrl.replace(/\/$/, "") + "/login", "_blank", "noopener");
+      $("tokenKey").focus();
+    }
 
-      showStatus('Exporting selected tables...', true);
-      const results = [];
+    async function saveToken() {
+      const token = $("tokenKey").value.trim();
+      if (!token) return setStatus(`<p class="fail">Paste the token from the login tab first.</p>`);
+      $("saveBtn").disabled = true;
+      try {
+        await run("SetupCredentials", workerUrl, token);
+        $("tokenKey").value = "";
+        setStatus(`<p class="ok">Token saved.</p>`);
+        show("sync");
+      } catch (e) {
+        setStatus(`<p class="fail">${escapeHtml(e.message)}</p>`);
+      } finally {
+        $("saveBtn").disabled = false;
+      }
+    }
 
-      for (const table of tables) {
-        try {
-          if (table === "t_log_transaksi" || table === "t_feedback_soal") {
-            results.push(`${table}: Skipped (Read-only)`);
-            continue;
-          }
+    async function logout() {
+      setBusy(true);
+      try {
+        await run("clearCredentials");
+        show("setup");
+        setStatus(`<p class="muted">Logged out. The saved token was deleted.</p>`);
+      } catch (e) {
+        setStatus(`<p class="fail">${escapeHtml(e.message)}</p>`);
+      } finally {
+        setBusy(false);
+      }
+    }
 
-          updateProgress(0, `Table: ${table} (Reading sheet...)`);
+    // ---- wiring
+    renderTables();
+    $("tables").addEventListener("change", updateCount);
+    $("selectAll").addEventListener("click", () => { TABLES.forEach((t) => ($(`tbl-${t.id}`).checked = true)); updateCount(); });
+    $("selectNone").addEventListener("click", () => { TABLES.forEach((t) => ($(`tbl-${t.id}`).checked = false)); updateCount(); });
+    $("exportBtn").addEventListener("click", startExport);
+    $("importBtn").addEventListener("click", startImport);
+    $("loginBtn").addEventListener("click", openLogin);
+    $("saveBtn").addEventListener("click", saveToken);
+    $("tokenKey").addEventListener("keydown", (e) => { if (e.key === "Enter") saveToken(); });
+    $("logoutBtn").addEventListener("click", logout);
+    $("confirmBtn").addEventListener("click", () => { const fn = pending; closeConfirm(); fn && fn(); });
+    $("cancelBtn").addEventListener("click", closeConfirm);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("confirm").hidden) closeConfirm(); });
 
-          const data = await new Promise((resolve, reject) => {
-            google.script.run
-              .withSuccessHandler(resolve)
-              .withFailureHandler(reject)
-              .getSheetDataForExport(table);
-          });
-
-          if (data.rows.length === 0) {
-            results.push(`${table}: No data`);
-            continue;
-          }
-
-          const action = table === "t_bank_soal" ? "insert" : "replace";
-          const totalRows = data.rows.length;
-
-          for (let i = 0; i < totalRows; i += CHUNK_SIZE) {
-            const chunk = data.rows.slice(i, i + CHUNK_SIZE);
-            const isFirst = i === 0;
-
-            await new Promise((resolve, reject) => {
-              google.script.run
-                .withSuccessHandler(resolve)
-                .withFailureHandler(reject)
-                .writeChunkToD1(table, action, data.headers, chunk, isFirst);
-            });
-
-            const current = i + chunk.length;
-            const percent = (current / totalRows) * 100;
-            updateProgress(percent, `Table: ${table} (${current} / ${totalRows})`);
-          }
-
-          results.push(`${table}: OK (${action})`);
-        } catch (e) {
-          if (e.message.includes("AUTH_EXPIRED")) {
-            handleError(e);
-            return;
-          }
-          results.push(`${table}: Error - ${e.message}`);
+    run("getWorkerUrl")
+      .then((creds) => {
+        workerUrl = creds.workerUrl || "";
+        if (!workerUrl) $("setupHint").textContent = "WORKER_URL is not set in Script Properties yet.";
+        if (creds.hasToken && creds.isValid) show("sync");
+        else {
+          show("setup");
+          if (creds.hasToken) setStatus(`<p class="fail">Your DB login expired. Log in again.</p>`);
         }
-      }
-
-      hideProgress();
-      showStatus('Export Completed:\n' + results.join('\n'), true);
-    }
-
-    function loginWorker() {
-      if (!workerUrl) return showStatus('No Valid Worker URL.');
-      if (workerUrl.endsWith('/')) workerUrl = workerUrl.slice(0, -1);
-      window.open(workerUrl + '/login', '_blank');
-
-      // Show token input after redirect
-      document.getElementById('loginStep').style.display = 'none';
-      document.getElementById('tokenStep').style.display = 'block';
-    }
-
-    function saveCredentials() {
-      const tokenKey = document.getElementById('tokenKey').value;
-      if (!workerUrl || !tokenKey) return showStatus('Please fill in Token Key.')
-      showStatus('Saving...', true);
-      google.script.run
-        .withSuccessHandler(() => {
-          showStatus('Credentials saved successfully.', true);
-          document.getElementById('setupSection').style.display = 'none';
-          document.getElementById('main').style.display = 'block';
-        })
-        .withFailureHandler(handleError)
-        .SetupCredentials(workerUrl, tokenKey);
-    }
-
-    function resetCredentials() {
-      if (confirm('Are you sure you want to reset credentials?')) {
-        document.getElementById('setupSection').style.display = 'block';
-        document.getElementById('main').style.display = 'none';
-        document.getElementById('loginStep').style.display = 'block';
-        document.getElementById('tokenStep').style.display = 'none';
-        showStatus('Credentials reset. Please login again.', true);
-      }
-    }
+      })
+      .catch((e) => {
+        show("setup");
+        setStatus(`<p class="fail">Could not check the login: ${escapeHtml(e.message)}</p>`);
+      });
   </script>
 </body>
 

@@ -141,55 +141,10 @@ function exportToD1(action, table, headers, rows, isFirstChunk) {
     isFirstChunk: !!isFirstChunk,
   });
 }
-/**
- * Wrapper function for UI to import multiple tables.
- *
- * @param {Array<string>} tables - List of table names to import.
- */
-function uiBulkImport(tables) {
-  const results = [];
-  tables.forEach((table) => {
-    if (table === "t_blueprint_ujian") {
-      results.push(`${table}: Skipped Jangan di ganti Rumusnya`);
-      return;
-    }
-    try {
-      readFromD1ToSheet(table);
-      results.push(`${table}: OK`);
-    } catch (e) {
-      results.push(`${table}: Error - ${e.message}`);
-    }
-  });
-  return results.join("\n");
-}
 
 /**
- * Wrapper function for UI to export multiple tables.
- *
- * @param {Array<string>} tables - List of table names to export.
+ * Forgets the Worker login token (sidebar: Log out). WORKER_URL stays.
  */
-function uiBulkExport(tables) {
-  const results = [];
-  tables.forEach((table) => {
-    // Skip export for read-only table
-    if (
-      table === "t_log_transaksi" ||
-      table === "rekap_pembayaran" ||
-      table === "t_feedback_soal"
-    ) {
-      results.push(`${table}: Skipped (Read-only)`);
-      return;
-    }
-
-    // Determine action: t_bank_soal is 'insert', others are 'replace'
-    const action = table === "t_bank_soal" ? "insert" : "replace";
-
-    try {
-      const res = writeFromSheetToD1(table, action);
-      results.push(res);
-    } catch (e) {
-      results.push(`${table}: Error - ${e.message}`);
-    }
-  });
-  return results.join("\n");
+function clearCredentials() {
+  PropertiesService.getScriptProperties().deleteProperty("TOKEN_KEY");
 }

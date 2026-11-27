@@ -7,7 +7,7 @@ All the content of the TuntasIn tryout app (questions, exams, packages, promos, 
 1. **Add content.** Type it into the sheet yourself, or ask an AI assistant to add it for you.
 2. **New rows wait for review.** Anything the AI adds is marked as not active (`status_aktif = 0`) and shows in **yellow**. Students do not see it yet.
 3. **Check and approve.** Read each yellow row. If it is correct, change `status_aktif` to `1`.
-4. **Send to the app.** In the sheet menu, click **TuntasIn → Open Sidebar → Export to D1**.
+4. **Send to the app.** In the sheet menu, click **TuntasIn → D1 Sync (Export / Import) → Export to D1**.
 
 > Before step 4, remove any filters in the sheet. Rows hidden by a filter are **not** sent.
 

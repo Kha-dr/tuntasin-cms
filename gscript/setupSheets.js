@@ -293,7 +293,7 @@ function buildPanduan_(ss) {
     [
       "4. Review manual: cek baris kuning (status_aktif = 0), periksa kunci & penjelasan, ubah ke 1.",
     ],
-    ["5. Hapus semua filter, lalu TuntasIn -> Open Sidebar -> Export to D1."],
+    ["5. Hapus semua filter, lalu TuntasIn -> D1 Sync (Export / Import) -> Export to D1."],
     ["   PENTING: baris yang tersembunyi oleh filter TIDAK ikut diekspor."],
     [""],
     ["ATURAN PER SHEET"],

@@ -4,7 +4,7 @@
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu("TuntasIn")
-    .addItem("Open Sidebar", "showSidebar")
+    .addItem("D1 Sync (Export / Import)", "showSidebar")
     .addItem("Setup / Format Sheets", "setupSheets")
     .addItem("Rotate Access Code", "rotateAccessCode")
     .addToUi();
@@ -20,7 +20,7 @@ function onOpen() {
  */
 function showSidebar() {
   const html = HtmlService.createHtmlOutputFromFile("sidebar")
-    .setTitle("Manage Tryout DB")
+    .setTitle("TuntasIn D1 Sync")
     .setWidth(300);
   SpreadsheetApp.getUi().showSidebar(html);
 }

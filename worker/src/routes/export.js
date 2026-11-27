@@ -42,7 +42,8 @@ export async function handleExport(request, env) {
     ).first();
     const total = countResult.total;
 
-    let query = `SELECT * FROM ${table}`;
+    // Stable order, otherwise LIMIT/OFFSET pages can skip or repeat rows.
+    let query = `SELECT * FROM ${table} ORDER BY rowid`;
     const params = [];
 
     if (limit !== undefined && offset !== undefined) {
