@@ -385,6 +385,11 @@
       font-weight: 600;
     }
 
+    .in-app {
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
     #status:empty {
       display: none;
     }
@@ -468,6 +473,20 @@
       { id: "t_log_transaksi", label: "rekap_pembayaran", imp: true, exp: false, hint: "import only" },
     ];
     const UPSERT_TABLE = "t_bank_soal"; // added/updated in chunks; every other table is replaced in one request
+
+    // How soon an export shows in the app (tuntasin): packages, blueprints and SLA
+    // are cached for 1 hour, pages for signed-in users up to 7 days; sessions,
+    // checkout, promo and referral read the database directly.
+    const IN_APP = {
+      t_bank_soal: "immediately",
+      t_blueprint_ujian: "within 1 hour",
+      t_paket_ujian: "within 1 hour (checkout updates immediately)",
+      t_sla: "within 1 hour",
+      t_promo: "immediately",
+      t_referral_config: "immediately",
+      t_blogs: "up to 7 days for signed-in users",
+    };
+
     const CHUNK_SIZE = 250;
 
     const $ = (id) => document.getElementById(id);
@@ -597,12 +616,13 @@
         const hidden = data.hiddenRows
           ? `<div class="warn">${data.hiddenRows} rows are hidden by a filter and will be left out${t.id === UPSERT_TABLE ? "" : ", so they are deleted from D1"}. Clear the filter first to keep them.</div>`
           : "";
-        return `<li><strong>${escapeHtml(t.label)}</strong>: ${what}${hidden}</li>`;
+        const inApp = IN_APP[t.id] ? `<div class="muted in-app">In the app: ${IN_APP[t.id]}</div>` : "";
+        return `<li><strong>${escapeHtml(t.label)}</strong>: ${what}${hidden}${inApp}</li>`;
       });
 
       askConfirm({
         title: "Send to the app's database?",
-        body: `<ul>${lines.join("")}</ul><p class="muted">Students see the changes immediately.</p>`,
+        body: `<ul>${lines.join("")}</ul>`,
         action: `Export ${sendable.length} tab${sendable.length > 1 ? "s" : ""}`,
         onConfirm: () => sendExport(sendable, failed),
       });

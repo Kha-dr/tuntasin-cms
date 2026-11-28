@@ -7,7 +7,7 @@ All the content of the TuntasIn tryout app (questions, exams, packages, promos, 
 1. **Add content.** Type it into the sheet yourself, or ask an AI assistant to add it for you.
 2. **New rows wait for review.** Anything the AI adds is marked as not active (`status_aktif = 0`) and shows in **yellow**. Students do not see it yet.
 3. **Check and approve.** Click **TuntasIn → Review soal baru**. Each waiting question is shown exactly as students will see it (tryout view) and as it appears after the tryout (review view, with the answer key and explanation). Tick the good ones and click **Setujui**. You can also change `status_aktif` to `1` by hand.
-4. **Send to the app.** Click **TuntasIn → D1 Sync (Export / Import) → Export to D1**. Before anything is sent, it tells you how many rows are new, changed, or would be deleted.
+4. **Send to the app.** Click **TuntasIn → D1 Sync (Export / Import) → Export to D1**. Before anything is sent, it tells you how many rows are new, changed, or would be deleted. For each tab it also shows how soon the change appears in the app.
 
 > Before step 4, remove any filters in the sheet. Rows hidden by a filter are **not** sent.
 
