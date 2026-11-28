@@ -2,6 +2,12 @@ name = "tuntasin-cms"
 main = "src/index.js"
 compatibility_date = "2023-12-01"
 
+# Cloudflare Access app guarding this Worker (Workers & Pages -> tuntasin-cms -> Access).
+# Not secret: used to verify the signed Cf-Access-Jwt-Assertion on every request.
+[vars]
+ACCESS_TEAM_DOMAIN = "https://khad.cloudflareaccess.com"
+ACCESS_AUD = "8642772473e5f403db87c6858122e9b80fee3348a913cc1bf8580bc48bedad55"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "tuntasin_db"
