@@ -205,8 +205,9 @@
     <button type="button" class="btn" id="close">Tutup</button>
   </footer>
 
+  <script type="application/json" id="tpl-auto"><?!= auto ?></script>
   <script>
-    const AUTO = <?!= auto ?>;
+    const AUTO = JSON.parse(document.getElementById("tpl-auto").textContent);
     const $ = (id) => document.getElementById(id);
     const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
 

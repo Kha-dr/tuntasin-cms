@@ -73,10 +73,21 @@ function reviewRules_(ss) {
   const ruleLast = lastDataRow_(ruleSheet);
   const ruleValues = ruleLast > 1 ? ruleSheet.getRange(1, 1, ruleLast, ruleSheet.getLastColumn()).getValues() : [[]];
   const rh = ruleValues[0].map(String);
-  return ruleValues.slice(1).map((r) => ({
-    kategori: String(r[rh.indexOf("kategori")]).trim(),
-    skoring: String(r[rh.indexOf("skoring")]).trim(),
-  }));
+  // Paket names, so the question window can say where a question can appear.
+  const names = {};
+  readTable_(getTab_(ss, "t_blueprint_ujian")).rows.forEach((b) => {
+    names[String(b.id_jenis).trim()] = { nama: String(b.nama_ujian).trim() || String(b.id_jenis).trim(), aktif: String(b.status_aktif).trim() === "1" };
+  });
+  return ruleValues.slice(1).map((r) => {
+    const id = String(r[rh.indexOf("id_jenis")]).trim();
+    return {
+      id_jenis: id,
+      paket: names[id] ? names[id].nama : "",
+      paket_aktif: names[id] ? names[id].aktif : false,
+      kategori: String(r[rh.indexOf("kategori")]).trim(),
+      skoring: String(r[rh.indexOf("skoring")]).trim(),
+    };
+  });
 }
 
 /**
@@ -230,4 +241,45 @@ function saveQuestion(q) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Is this question already in the app's database? Then past tryouts point to it. */
+function questionInApp_(id) {
+  for (let offset = 0; ; ) {
+    const res = importFromD1("t_bank_soal", offset, 500);
+    const batch = (res && res.result) || [];
+    if (batch.some((q) => String(q.id).trim() === id)) return true;
+    offset += batch.length;
+    if (!batch.length || offset >= (res.total || 0)) return false;
+  }
+}
+
+/** Deletes an inactive question that never reached the app. Its id is never reused. */
+function deleteQuestion(id) {
+  id = String(id || "").trim();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = getTab_(ss, SOAL_SHEET);
+  const last = lastDataRow_(sheet);
+  const values = sheet.getRange(1, 1, last, sheet.getLastColumn()).getValues();
+  const headers = values[0].map(String);
+  const r = values.findIndex((row, i) => i > 0 && String(row[headers.indexOf("id")]).trim() === id);
+  if (r < 1) throw new Error(`Soal ${id} tidak ditemukan.`);
+  if (String(values[r][headers.indexOf("status_aktif")]).trim() === "1") throw new Error("Soal masih aktif. Arsipkan saja.");
+  let inApp;
+  try {
+    inApp = questionInApp_(id);
+  } catch (e) {
+    throw new Error("Tidak bisa mengecek aplikasi, jadi soal tidak dihapus. Coba lagi nanti.");
+  }
+  if (inApp) throw new Error("Soal ini sudah ada di aplikasi: riwayat tryout pengguna memakai nomornya. Arsipkan saja.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    sheet.deleteRow(r + 1);
+    changeLogSheet_(ss).appendRow([new Date(), SOAL_SHEET, JSON.stringify({ id: id }), "soal dihapus", String(values[r][headers.indexOf("kategori")]), ""]);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return id;
 }

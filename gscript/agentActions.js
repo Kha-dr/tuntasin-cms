@@ -20,6 +20,8 @@ function agentAction_(body) {
       return { ok: true, tables: agentTables_(body.tables).map(previewTable_) };
     case "export":
       return { ok: true, tables: withLock_(() => agentTables_(body.tables).map(exportTable_)) };
+    case "deleteOrphans":
+      return { ok: true, deleted: idList_(body.ids).map((id) => ({ id: id, sections: deleteOrphanSections(id) })) };
     case "doctor":
       return doctor_();
     default:

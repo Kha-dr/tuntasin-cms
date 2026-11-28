@@ -6,7 +6,8 @@
   <title>Soal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
   <!-- Same renderer and versions as the app (tuntasin/src/lib/components/Markdown.svelte). -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.17.0/dist/katex.min.css">
   <script src="https://cdn.jsdelivr.net/npm/marked@18.0.5/lib/marked.umd.js"></script>
@@ -48,8 +49,14 @@
       --green-900: #14532d;
     }
 
-    * { box-sizing: border-box; }
-    html, body { height: 100%; }
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+    }
 
     body {
       margin: 0;
@@ -70,9 +77,24 @@
       border-bottom: 1px solid var(--line);
     }
 
-    header.bar h1 { font-size: 15px; font-weight: 700; margin: 0; }
-    header.bar .count { font-size: 12px; font-weight: 600; background: var(--teal); border-radius: 999px; padding: 0 8px; line-height: 22px; }
-    header.bar .count:empty { display: none; }
+    header.bar h1 {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    header.bar .count {
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--teal);
+      border-radius: 999px;
+      padding: 0 8px;
+      line-height: 22px;
+    }
+
+    header.bar .count:empty {
+      display: none;
+    }
 
     header.bar input[type="search"] {
       margin-left: auto;
@@ -86,143 +108,698 @@
       border-radius: var(--radius-sm);
     }
 
-    .layout { flex: 1; display: grid; grid-template-columns: auto 1fr; min-height: 0; }
-    /* List: compact (#id only) or full (category + opening text). Drag the corner to resize. */
-    .item .meta, .item .snippet { display: none; }
-    .list-full .list { grid-template-columns: 1fr; width: 320px; }
-    .list-full .item { align-items: flex-start; }
-    .list-full .item .num { font-size: 14px; }
-    .list-full .item .meta, .list-full .item .snippet { display: block; }
-    .list-full .item .snippet { display: -webkit-box; }
-    /* Responsive preview: content never pushes the column wider than the window. */
-    .layout > * { min-width: 0; }
-    .preview { width: 100%; }
-    .preview svg { max-width: 100%; height: auto; }
-    .markdown-body { overflow-wrap: anywhere; }
-    .markdown-body table, .markdown-body pre, .markdown-body .katex-display { display: block; max-width: 100%; overflow-x: auto; }
-    .r-row { flex-wrap: wrap; }
-    .r-opt, .t-text { min-width: 0; }
-    @media (max-width: 760px) {
-      .layout { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-      .list, .list-full .list { width: auto; max-width: none; resize: none; max-height: 28vh; border-right: 0; border-bottom: 1px solid var(--line); }
-      .preview-wrap { padding: 12px 14px 32px; }
-      .t-question { font-size: 1.05rem; }
-      .r-card { padding: 1rem; }
+    .layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      min-height: 0;
     }
-    @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } .list { max-height: 40vh; } }
+
+    /* List: compact (#id only) or full (category + opening text). Drag the corner to resize. */
+    .item .meta,
+    .item .snippet {
+      display: none;
+    }
+
+    .list-full .list {
+      grid-template-columns: 1fr;
+      width: 320px;
+    }
+
+    .list-full .item {
+      align-items: flex-start;
+    }
+
+    .list-full .item .num {
+      font-size: 14px;
+    }
+
+    .list-full .item .meta,
+    .list-full .item .snippet {
+      display: block;
+    }
+
+    .list-full .item .snippet {
+      display: -webkit-box;
+    }
+
+    /* Responsive preview: content never pushes the column wider than the window. */
+    .layout>* {
+      min-width: 0;
+    }
+
+    .preview {
+      width: 100%;
+    }
+
+    /* Question images only. KaTeX draws \cancel lines, roots and tall brackets as
+       its own SVGs sized with height: inherit; touching those breaks the math. */
+    .preview svg:not(.katex svg) {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .markdown-body {
+      overflow-wrap: anywhere;
+    }
+
+    .markdown-body table,
+    .markdown-body pre,
+    .markdown-body .katex-display {
+      display: block;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .r-row {
+      flex-wrap: wrap;
+    }
+
+    .r-opt,
+    .t-text {
+      min-width: 0;
+    }
+
+    @media (max-width: 760px) {
+      .layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+      }
+
+      .list,
+      .list-full .list {
+        width: auto;
+        max-width: none;
+        resize: none;
+        max-height: 28vh;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .preview-wrap {
+        padding: 12px 14px 32px;
+      }
+
+      .t-question {
+        font-size: 1.05rem;
+      }
+
+      .r-card {
+        padding: 1rem;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .list {
+        max-height: 40vh;
+      }
+    }
 
     /* Status filters, per-question actions, bulk approve only for drafts. */
-    header.bar .tabs { margin: 0; }
-    header.bar .spacer { flex: 1; }
-    .tab .n { font-weight: 500; color: var(--muted); margin-left: 4px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
-    .actions .meta { font-size: 12px; color: var(--muted); }
-    .actions .grow { flex: 1; }
-    .state-badge { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 10px; }
-    .state-draft { background: #fff7e6; color: #b45309; }
-    .state-aktif { background: var(--green-50); color: var(--green); }
-    .state-pensiun { background: var(--slate-100); color: var(--slate-600); }
-    .btn.sm { min-height: 34px; padding: 0 12px; }
-    .btn.danger { color: var(--red); }
-    .btn.danger:hover:not(:disabled) { border-color: var(--red); background: #fef2f2; }
-    .no-check .item input, .no-check #toggleAll, .no-check #approve, .no-check .hint { display: none; }
+    header.bar .tabs {
+      margin: 0;
+    }
 
-    .list { overflow-y: auto; border-right: 1px solid var(--line); background: var(--surface); margin: 0; padding: 8px; list-style: none; display: grid; grid-template-columns: 1fr; gap: 6px; align-content: start; width: 96px; min-width: 72px; max-width: 60vw; resize: horizontal; }
-    .list .state { grid-column: 1 / -1; }
-    .item { display: flex; gap: 4px; align-items: center; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
-    .item:hover { background: var(--bg); }
-    .item.current { background: var(--blue-soft); border-color: var(--blue); }
-    .item input { margin: 0; width: 14px; height: 14px; cursor: pointer; accent-color: var(--blue); flex: none; }
-    .item .num { font-size: 15px; font-weight: 700; }
-    .item button { all: unset; cursor: pointer; flex: 1; min-width: 0; border-radius: 4px; }
-    .item .meta { font-size: 11px; color: var(--muted); }
-    .item .snippet { -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; }
+    header.bar .spacer {
+      flex: 1;
+    }
 
-    .item button:focus-visible, input:focus-visible, .btn:focus-visible, .tab:focus-visible {
+    .tab .n {
+      font-weight: 500;
+      color: var(--muted);
+      margin-left: 4px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .actions .meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .actions .grow {
+      flex: 1;
+    }
+
+    .state-badge {
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 999px;
+      padding: 2px 10px;
+    }
+
+    .state-draft {
+      background: #fff7e6;
+      color: #b45309;
+    }
+
+    .state-aktif {
+      background: var(--green-50);
+      color: var(--green);
+    }
+
+    .state-pensiun {
+      background: var(--slate-100);
+      color: var(--slate-600);
+    }
+
+    .usage {
+      width: 100%;
+      font-size: 12px;
+      color: var(--slate-600);
+    }
+
+    .usage b {
+      color: var(--text);
+    }
+
+    .usage .none {
+      color: #b45309;
+      font-weight: 600;
+    }
+
+    .btn.sm {
+      min-height: 34px;
+      padding: 0 12px;
+    }
+
+    .btn.danger {
+      color: var(--red);
+    }
+
+    .btn.danger:hover:not(:disabled) {
+      border-color: var(--red);
+      background: #fef2f2;
+    }
+
+    .no-check .item input,
+    .no-check #toggleAll,
+    .no-check #approve,
+    .no-check .hint {
+      display: none;
+    }
+
+    .list {
+      overflow-y: auto;
+      border-right: 1px solid var(--line);
+      background: var(--surface);
+      margin: 0;
+      padding: 8px;
+      list-style: none;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+      align-content: start;
+      width: 96px;
+      min-width: 72px;
+      max-width: 60vw;
+      resize: horizontal;
+    }
+
+    .list .state {
+      grid-column: 1 / -1;
+    }
+
+    .item {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      padding: 6px 8px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+    }
+
+    .item:hover {
+      background: var(--bg);
+    }
+
+    .item.current {
+      background: var(--blue-soft);
+      border-color: var(--blue);
+    }
+
+    .item input {
+      margin: 0;
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+      accent-color: var(--blue);
+      flex: none;
+    }
+
+    .item .num {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .item button {
+      all: unset;
+      cursor: pointer;
+      flex: 1;
+      min-width: 0;
+      border-radius: 4px;
+    }
+
+    .item .meta {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .item .snippet {
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      font-size: 13px;
+    }
+
+    .item button:focus-visible,
+    input:focus-visible,
+    .btn:focus-visible,
+    .tab:focus-visible {
       outline: 2px solid var(--blue);
       outline-offset: 2px;
     }
 
-    .preview-wrap { overflow-y: auto; padding: 16px 24px 40px; }
-    .tabs { display: inline-flex; gap: 4px; padding: 4px; background: var(--slate-100); border-radius: 10px; margin-bottom: 16px; }
-    .tab { font: 600 13px "Plus Jakarta Sans", system-ui, sans-serif; border: 0; border-radius: 8px; padding: 0 14px; min-height: 36px; cursor: pointer; background: transparent; color: var(--slate-600); }
-    .tab[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
-    .preview { max-width: none; }
+    .preview-wrap {
+      overflow-y: auto;
+      padding: 16px 24px 40px;
+    }
+
+    .tabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      background: var(--slate-100);
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+
+    .tab {
+      font: 600 13px "Plus Jakarta Sans", system-ui, sans-serif;
+      border: 0;
+      border-radius: 8px;
+      padding: 0 14px;
+      min-height: 36px;
+      cursor: pointer;
+      background: transparent;
+      color: var(--slate-600);
+    }
+
+    .tab[aria-selected="true"] {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, .08);
+    }
+
+    .preview {
+      max-width: none;
+    }
 
     /* ---------- App styles, copied from tuntasin ---------- */
 
     /* Tailwind preflight rules the app inherits (tailwindcss v4 base layer). */
-    .preview img, .preview svg, .preview video { display: block; vertical-align: middle; }
-    .preview img, .preview video { max-width: 100%; height: auto; }
+    /* In the app this sits in Tailwind's base layer, below katex.css, so KaTeX's own SVG rules win. */
+    .preview img,
+    .preview svg:not(.katex svg),
+    .preview video {
+      display: block;
+    }
+
+    .preview img,
+    .preview video {
+      max-width: 100%;
+      height: auto;
+    }
 
     /* .markdown-body (src/routes/layout.css) */
-    .markdown-body { line-height: 1.625; }
-    .markdown-body h1 { margin: 0 0 1rem; font-size: 1.5rem; font-weight: 800; }
-    .markdown-body h2 { margin: 2rem 0 1rem; font-size: 1.25rem; font-weight: 700; }
-    .markdown-body h3 { margin: 1.5rem 0 .75rem; font-size: 1.125rem; font-weight: 700; }
-    .markdown-body p { margin: 0 0 1rem; }
-    .markdown-body p:last-child { margin-bottom: 0; }
-    .markdown-body ul { margin: 0 0 1rem; list-style: disc; padding-left: 1.5rem; }
-    .markdown-body ol { margin: 0 0 1rem; list-style: decimal; padding-left: 1.5rem; }
-    .markdown-body li { margin-bottom: .25rem; }
-    .markdown-body img { margin: 1rem 0; max-width: 100%; border-radius: .5rem; }
-    .markdown-body strong { font-weight: 700; color: var(--slate-900); }
-    .markdown-body a { color: var(--primary-600); text-decoration: underline; }
-    .markdown-body blockquote { margin: 0 0 1rem; border-left: 4px solid var(--slate-200); padding-left: 1rem; font-style: italic; }
-    .markdown-body code { border-radius: .25rem; background: var(--slate-100); padding: .125rem .25rem; font: .875rem ui-monospace, Consolas, monospace; }
-    .markdown-body table { margin-bottom: 1.5rem; width: 100%; border-collapse: collapse; border: 1px solid #e5e7eb; }
-    .markdown-body thead { background: #f3f4f6; text-align: left; }
-    .markdown-body th { border: 1px solid #e5e7eb; padding: .75rem 1rem; font-weight: 600; color: #111827; }
-    .markdown-body td { border: 1px solid #e5e7eb; padding: .75rem 1rem; color: #374151; }
+    .markdown-body {
+      line-height: 1.625;
+    }
+
+    .markdown-body h1 {
+      margin: 0 0 1rem;
+      font-size: 1.5rem;
+      font-weight: 800;
+    }
+
+    .markdown-body h2 {
+      margin: 2rem 0 1rem;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .markdown-body h3 {
+      margin: 1.5rem 0 .75rem;
+      font-size: 1.125rem;
+      font-weight: 700;
+    }
+
+    .markdown-body p {
+      margin: 0 0 1rem;
+    }
+
+    .markdown-body p:last-child {
+      margin-bottom: 0;
+    }
+
+    .markdown-body ul {
+      margin: 0 0 1rem;
+      list-style: disc;
+      padding-left: 1.5rem;
+    }
+
+    .markdown-body ol {
+      margin: 0 0 1rem;
+      list-style: decimal;
+      padding-left: 1.5rem;
+    }
+
+    .markdown-body li {
+      margin-bottom: .25rem;
+    }
+
+    .markdown-body img {
+      margin: 1rem 0;
+      max-width: 100%;
+      border-radius: .5rem;
+    }
+
+    .markdown-body strong {
+      font-weight: 700;
+      color: var(--slate-900);
+    }
+
+    .markdown-body a {
+      color: var(--primary-600);
+      text-decoration: underline;
+    }
+
+    .markdown-body blockquote {
+      margin: 0 0 1rem;
+      border-left: 4px solid var(--slate-200);
+      padding-left: 1rem;
+      font-style: italic;
+    }
+
+    .markdown-body code {
+      border-radius: .25rem;
+      background: var(--slate-100);
+      padding: .125rem .25rem;
+      font: .875rem ui-monospace, Consolas, monospace;
+    }
+
+    .markdown-body table {
+      margin-bottom: 1.5rem;
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid #e5e7eb;
+    }
+
+    .markdown-body thead {
+      background: #f3f4f6;
+      text-align: left;
+    }
+
+    .markdown-body th {
+      border: 1px solid #e5e7eb;
+      padding: .75rem 1rem;
+      font-weight: 600;
+      color: #111827;
+    }
+
+    .markdown-body td {
+      border: 1px solid #e5e7eb;
+      padding: .75rem 1rem;
+      color: #374151;
+    }
 
     /* Tryout page (src/routes/tryout/+page.svelte) */
-    .t-question { margin-bottom: 2rem; font-size: 1.25rem; line-height: 1.625; font-weight: 500; color: var(--slate-900); }
-    .t-options { display: grid; gap: 1rem; }
-    .t-option { display: flex; width: 100%; align-items: flex-start; gap: 1rem; border-radius: .75rem; border: 2px solid var(--slate-200); background: #fff; padding: 1rem; text-align: left; }
-    .t-option .t-letter { display: flex; height: 1.5rem; width: 1.5rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 999px; border: 2px solid var(--slate-300); font-size: .75rem; font-weight: 700; color: var(--slate-400); }
-    .t-option .t-text { color: var(--slate-700); }
+    .t-question {
+      margin-bottom: 2rem;
+      font-size: 1.25rem;
+      line-height: 1.625;
+      font-weight: 500;
+      color: var(--slate-900);
+    }
+
+    .t-options {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .t-option {
+      display: flex;
+      width: 100%;
+      align-items: flex-start;
+      gap: 1rem;
+      border-radius: .75rem;
+      border: 2px solid var(--slate-200);
+      background: #fff;
+      padding: 1rem;
+      text-align: left;
+    }
+
+    .t-option .t-letter {
+      display: flex;
+      height: 1.5rem;
+      width: 1.5rem;
+      flex-shrink: 0;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      border: 2px solid var(--slate-300);
+      font-size: .75rem;
+      font-weight: 700;
+      color: var(--slate-400);
+    }
+
+    .t-option .t-text {
+      color: var(--slate-700);
+    }
 
     /* Review page (src/routes/review/[id]/+page.svelte) */
-    .r-card { border-radius: 1rem; border: 1px solid var(--slate-200); background: #fff; padding: 1.5rem; box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
-    .r-head { margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between; }
-    .r-label { border-radius: 999px; background: var(--slate-100); padding: .25rem .75rem; font-size: .75rem; font-weight: 700; letter-spacing: .05em; color: var(--slate-600); text-transform: uppercase; }
-    .r-meta { font-size: .75rem; font-weight: 700; color: var(--slate-400); }
-    .r-question { margin-bottom: 1.5rem; line-height: 1.625; font-weight: 500; color: var(--slate-900); }
-    .r-options { display: grid; gap: .75rem; }
-    .r-option { display: flex; flex-direction: column; gap: .5rem; border-radius: .75rem; border: 1px solid var(--slate-100); padding: 1rem; font-size: .875rem; color: var(--slate-600); }
-    .r-option.correct { border-color: var(--green-200); background: var(--green-50); color: var(--green-900); box-shadow: 0 0 0 1px var(--green-200); }
-    .r-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-    .r-opt { display: flex; align-items: flex-start; gap: .5rem; font-weight: 500; }
-    .r-badge-key { border-radius: .25rem; border: 1px solid var(--green-100); background: #fff; padding: .125rem .5rem; font-size: 10px; font-weight: 900; letter-spacing: .1em; color: var(--green-600); text-transform: uppercase; white-space: nowrap; }
-    .r-badge-pts { border-radius: .25rem; background: #fff; padding: .125rem .5rem; font-size: 10px; font-weight: 900; color: var(--primary-600); white-space: nowrap; }
-    .r-reason { margin-top: .25rem; border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent); }
-    .r-explain { margin-top: 1.5rem; border-radius: .75rem; background: var(--primary-50); padding: 1rem; }
-    .r-explain h4 { margin: 0 0 .5rem; font-size: .875rem; font-weight: 700; letter-spacing: .05em; color: var(--primary-700); text-transform: uppercase; }
-    .r-explain .markdown-body { font-size: .875rem; line-height: 1.625; color: var(--slate-700); }
+    .r-card {
+      border-radius: 1rem;
+      border: 1px solid var(--slate-200);
+      background: #fff;
+      padding: 1.5rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
+    }
+
+    .r-head {
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .r-label {
+      border-radius: 999px;
+      background: var(--slate-100);
+      padding: .25rem .75rem;
+      font-size: .75rem;
+      font-weight: 700;
+      letter-spacing: .05em;
+      color: var(--slate-600);
+      text-transform: uppercase;
+    }
+
+    .r-meta {
+      font-size: .75rem;
+      font-weight: 700;
+      color: var(--slate-400);
+    }
+
+    .r-question {
+      margin-bottom: 1.5rem;
+      line-height: 1.625;
+      font-weight: 500;
+      color: var(--slate-900);
+    }
+
+    .r-options {
+      display: grid;
+      gap: .75rem;
+    }
+
+    .r-option {
+      display: flex;
+      flex-direction: column;
+      gap: .5rem;
+      border-radius: .75rem;
+      border: 1px solid var(--slate-100);
+      padding: 1rem;
+      font-size: .875rem;
+      color: var(--slate-600);
+    }
+
+    .r-option.correct {
+      border-color: var(--green-200);
+      background: var(--green-50);
+      color: var(--green-900);
+      box-shadow: 0 0 0 1px var(--green-200);
+    }
+
+    .r-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+    }
+
+    .r-opt {
+      display: flex;
+      align-items: flex-start;
+      gap: .5rem;
+      font-weight: 500;
+    }
+
+    .r-badge-key {
+      border-radius: .25rem;
+      border: 1px solid var(--green-100);
+      background: #fff;
+      padding: .125rem .5rem;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: .1em;
+      color: var(--green-600);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .r-badge-pts {
+      border-radius: .25rem;
+      background: #fff;
+      padding: .125rem .5rem;
+      font-size: 10px;
+      font-weight: 900;
+      color: var(--primary-600);
+      white-space: nowrap;
+    }
+
+    .r-reason {
+      margin-top: .25rem;
+      border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    }
+
+    .r-explain {
+      margin-top: 1.5rem;
+      border-radius: .75rem;
+      background: var(--primary-50);
+      padding: 1rem;
+    }
+
+    .r-explain h4 {
+      margin: 0 0 .5rem;
+      font-size: .875rem;
+      font-weight: 700;
+      letter-spacing: .05em;
+      color: var(--primary-700);
+      text-transform: uppercase;
+    }
+
+    .r-explain .markdown-body {
+      font-size: .875rem;
+      line-height: 1.625;
+      color: var(--slate-700);
+    }
 
     /* ---------- Dialog footer ---------- */
-    footer.bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; background: var(--surface); border-top: 1px solid var(--line); }
-    footer.bar .hint { font-size: 12px; color: var(--muted); }
-    footer.bar .spacer { flex: 1; }
+    footer.bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px 16px;
+      background: var(--surface);
+      border-top: 1px solid var(--line);
+    }
 
-    .btn { font: 600 13px "Plus Jakarta Sans", system-ui, Arial, sans-serif; min-height: 44px; padding: 0 16px; border-radius: var(--radius-sm); cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--blue); }
-    .btn:hover:not(:disabled) { border-color: var(--blue); background: var(--blue-soft); }
-    .btn.primary { color: #fff; background: var(--blue); border-color: var(--blue); }
-    .btn.primary:hover:not(:disabled) { background: var(--blue-hover); border-color: var(--blue-hover); }
-    .btn:disabled { cursor: not-allowed; opacity: .5; }
+    footer.bar .hint {
+      font-size: 12px;
+      color: var(--muted);
+    }
 
-    .state { padding: 40px 24px; text-align: center; color: var(--muted); }
-    .state strong { display: block; color: var(--text); font-size: 15px; margin-bottom: 4px; }
-    .warn-empty { color: var(--red); font-weight: 600; }
-    .fail { color: var(--red); }
-    .ok { color: var(--green); }
+    footer.bar .spacer {
+      flex: 1;
+    }
+
+    .btn {
+      font: 600 13px "Plus Jakarta Sans", system-ui, Arial, sans-serif;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--blue);
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .btn.primary {
+      color: #fff;
+      background: var(--blue);
+      border-color: var(--blue);
+    }
+
+    .btn.primary:hover:not(:disabled) {
+      background: var(--blue-hover);
+      border-color: var(--blue-hover);
+    }
+
+    .btn:disabled {
+      cursor: not-allowed;
+      opacity: .5;
+    }
+
+    .state {
+      padding: 40px 24px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .state strong {
+      display: block;
+      color: var(--text);
+      font-size: 15px;
+      margin-bottom: 4px;
+    }
+
+    .warn-empty {
+      color: var(--red);
+      font-weight: 600;
+    }
+
+    .fail {
+      color: var(--red);
+    }
+
+    .ok {
+      color: var(--green);
+    }
   </style>
 </head>
 
 <body>
   <header class="bar">
     <h1>Soal</h1>
-    <button type="button" class="btn sm" id="toggleList" aria-pressed="false" aria-controls="list">Daftar lengkap</button>
+    <button type="button" class="btn sm" id="toggleList" aria-pressed="false" aria-controls="list">Daftar
+      lengkap</button>
     <div class="tabs" role="tablist" aria-label="Status soal" id="filters"></div>
     <input type="search" id="search" placeholder="Cari id atau teks" aria-label="Cari soal">
   </header>
@@ -249,8 +826,9 @@
     <button type="button" class="btn primary" id="approve" disabled>Setujui 0 soal</button>
   </footer>
 
+  <script type="application/json" id="tpl-opts"><?!= opts ?></script>
   <script>
-    marked.use(markedKatex({ throwOnError: false, displayMode: false }));
+    marked.use(markedKatex({ throwOnError: false, displayMode: false, nonStandard: true }));
     // Same pipeline as the app's Markdown component: marked + KaTeX, then DOMPurify.
     const md = (s) => `<div class="markdown-body">${DOMPurify.sanitize(marked.parse(String(s ?? "")))}</div>`;
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -274,7 +852,7 @@
       return parsed.length > 0 && parsed.every((n) => !Number.isNaN(n)) ? parsed : [5, 4, 3, 2, 1];
     }
 
-    const OPTS = <?!= opts ?>;
+    const OPTS = JSON.parse(document.getElementById("tpl-opts").textContent);
     const STATES = [["draft", "Belum aktif"], ["aktif", "Aktif"], ["pensiun", "Arsip"], ["semua", "Semua"]];
     let filter = OPTS.filter || "draft";
     let all = [];
@@ -393,11 +971,21 @@
 
     // Buttons depend on the question's state: draft, active, or retired.
     const ACTIONS = {
-      draft: [["approve", "Setujui", "primary"], ["retire", "Arsipkan", "danger"]],
+      draft: [["approve", "Setujui", "primary"], ["retire", "Arsipkan", "danger"], ["delete", "Hapus", "danger"]],
       aktif: [["retire", "Arsipkan", "danger"]],
       pensiun: [["restore", "Aktifkan lagi", "primary"]],
     };
     const STATE_LABEL = { draft: "Belum aktif", aktif: "Aktif", pensiun: "Arsip" };
+
+    // Paket whose sections take this question's kategori (same match as the app: equal or parent path).
+    function usage(q) {
+      const kat = String(q.kategori || "").trim();
+      const hits = rules.filter((r) => r.paket && r.kategori && (kat === r.kategori || kat.startsWith(r.kategori + "/")));
+      const seen = new Set();
+      const list = hits.filter((r) => !seen.has(r.id_jenis) && seen.add(r.id_jenis))
+        .map((r) => `<b>${esc(r.paket)}</b>${r.paket_aktif ? "" : " (nonaktif)"}`);
+      return list.length ? `Paket: ${list.join(", ")}` : `<span class="none">Tanpa paket</span>`;
+    }
 
     function renderActions(q) {
       if (!q) { $("actions").innerHTML = ""; return; }
@@ -406,7 +994,8 @@
         <span class="meta">baris ${esc(q._row)}</span><span class="grow"></span>${buttons}
         <button type="button" class="btn sm" data-act="edit">Edit</button>
         <button type="button" class="btn sm" data-act="prev" aria-label="Soal sebelumnya">‹</button>
-        <button type="button" class="btn sm" data-act="next" aria-label="Soal berikutnya">›</button>`;
+        <button type="button" class="btn sm" data-act="next" aria-label="Soal berikutnya">›</button>
+        <div class="usage">${usage(q)}</div>`;
     }
 
     function setStatus(text, cls = "") {
@@ -492,9 +1081,9 @@
       $("list").style.width = ""; // drop a width set by dragging, so the mode's width applies
       $("toggleList").setAttribute("aria-pressed", String(full));
       $("toggleList").textContent = full ? "Daftar ringkas" : "Daftar lengkap";
-      try { localStorage.setItem("tuntasin.listFull", full ? "1" : "0"); } catch (e) {}
+      try { localStorage.setItem("tuntasin.listFull", full ? "1" : "0"); } catch (e) { }
     }
-    try { if (localStorage.getItem("tuntasin.listFull") === "1") setListFull(true); } catch (e) {}
+    try { if (localStorage.getItem("tuntasin.listFull") === "1") setListFull(true); } catch (e) { }
     $("toggleList").addEventListener("click", () => setListFull(!document.body.classList.contains("list-full")));
 
     $("filters").addEventListener("click", (e) => {
@@ -514,6 +1103,24 @@
       if (act === "next") return move(1);
       if (!q) return;
       if (act === "edit") return run("showQuestionForm", q.id);
+      // Delete: only for questions that never reached the app (the server checks).
+      if (act === "delete") {
+        if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Yakin hapus?"; return; }
+        b.disabled = true;
+        setStatus("Mengecek aplikasi…");
+        try {
+          await run("deleteQuestion", String(q.id));
+          all = all.filter((x) => String(x.id) !== String(q.id));
+          picked.delete(String(q.id));
+          setStatus(`Soal ${q.id} dihapus.`, "ok");
+          renderFilters();
+          renderList();
+        } catch (err) {
+          setStatus(String(err.message).replace(/^Error: /, ""), "fail");
+          b.disabled = false;
+        }
+        return;
+      }
       // Retiring asks once more, inline (no browser confirm in dialogs).
       if (act === "retire" && b.dataset.sure !== "1") {
         b.dataset.sure = "1";

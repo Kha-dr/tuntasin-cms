@@ -58,7 +58,7 @@ function getExamBuilderData() {
   // [kategori, kesulitan, active] per question: small enough to send whole.
   const questions = readTable_(getTab_(ss, "t_bank_soal")).rows
     .filter((q) => s(q.id))
-    .map((q) => [s(q.kategori), Number(q.kesulitan) || 0, s(q.status_aktif) === "1" ? 1 : 0]);
+    .map((q) => [s(q.kategori), Number(q.kesulitan) || 0, s(q.status_aktif) === "1" ? 1 : 0, s(q.id)]);
   // Rules whose exam row is missing: offered as "create this exam" with the sections prefilled.
   const orphanIds = Array.from(new Set(rules.map((r) => s(r.id_jenis)).filter((id) => !exams.some((e) => e.id_jenis === id))));
   const orphans = orphanIds.map((id) => ({ id_jenis: id, sections: sectionsOf(id) }));
@@ -202,4 +202,88 @@ function saveExam(exam) {
     lock.releaseLock();
   }
   return id;
+}
+
+// ---------- delete
+
+/** Rewrites a tab's data rows without the rows for id_jenis, skipping protected/formula columns. No row deletes. */
+function dropRowsById_(sheet, id, skipCols) {
+  const table = readTable_(sheet);
+  const keep = table.rows.filter((r) => String(r.id_jenis).trim() !== id);
+  const removed = table.rows.length - keep.length;
+  if (!removed) return 0;
+  // Dropdowns (e.g. id_jenis must exist in Paket Tryout) would reject rows that
+  // move up, so lift them while writing and put the exact rules back.
+  table.headers.forEach((h, c) => {
+    if (skipCols.indexOf(h) !== -1) return;
+    const range = sheet.getRange(2, c + 1, sheet.getMaxRows() - 1, 1);
+    const rules = range.getDataValidations();
+    range.clearDataValidations();
+    try {
+      const col = keep.map((r) => [h in r ? r[h] : ""]);
+      if (col.length) sheet.getRange(2, c + 1, col.length, 1).setValues(col);
+      sheet.getRange(2 + keep.length, c + 1, removed, 1).clearContent();
+    } finally {
+      range.setDataValidations(rules);
+    }
+  });
+  return removed;
+}
+
+/** Is this paket already in the app's database? Then users' history depends on it. */
+function examInApp_(id) {
+  for (let offset = 0; ; ) {
+    const res = importFromD1("t_blueprint_ujian", offset, 500);
+    const batch = (res && res.result) || [];
+    if (batch.some((b) => String(b.id_jenis).trim() === id)) return true;
+    offset += batch.length;
+    if (!batch.length || offset >= (res.total || 0)) return false;
+  }
+}
+
+/** Deletes a paket that only exists in the sheet, with its sections. */
+function deleteExam(id) {
+  id = String(id || "").trim();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const bpSheet = getTab_(ss, BLUEPRINT_SHEET);
+  const row = readTable_(bpSheet).rows.find((r) => String(r.id_jenis).trim() === id);
+  if (!row) throw new Error(`Paket ${id} tidak ditemukan.`);
+  if (String(row.status_aktif).trim() === "1") throw new Error("Paket masih aktif. Hapus centang Aktif dan simpan dulu.");
+  let inApp;
+  try {
+    inApp = examInApp_(id);
+  } catch (e) {
+    throw new Error("Tidak bisa mengecek aplikasi, jadi paket tidak dihapus. Coba lagi nanti.");
+  }
+  if (inApp) throw new Error("Paket ini sudah ada di aplikasi: nilai dan riwayat pengguna memakainya. Jangan dihapus, cukup nonaktifkan.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const removedRules = dropRowsById_(getTab_(ss, RULE_SHEET), id, []);
+    dropRowsById_(bpSheet, id, ["rule_komposisi"]);
+    changeLogSheet_(ss).appendRow([new Date(), BLUEPRINT_SHEET, JSON.stringify({ id_jenis: id }), "paket dihapus", String(row.nama_ujian), `${removedRules} bagian soal ikut dihapus`]);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return id;
+}
+
+/** Deletes sections whose paket no longer exists (orphans). */
+function deleteOrphanSections(id) {
+  id = String(id || "").trim();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (readTable_(getTab_(ss, BLUEPRINT_SHEET)).rows.some((r) => String(r.id_jenis).trim() === id)) {
+    throw new Error(`Paket ${id} masih ada. Hapus lewat paketnya.`);
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const n = dropRowsById_(getTab_(ss, RULE_SHEET), id, []);
+    changeLogSheet_(ss).appendRow([new Date(), RULE_SHEET, JSON.stringify({ id_jenis: id }), "bagian dihapus", "", `${n} bagian tanpa paket`]);
+    SpreadsheetApp.flush();
+    return n;
+  } finally {
+    lock.releaseLock();
+  }
 }

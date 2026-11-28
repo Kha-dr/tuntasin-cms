@@ -36,9 +36,10 @@
     <h1 class="title" id="title"></h1>
     <div class="markdown-body" id="body"></div>
   </article>
+  <script type="application/json" id="tpl-post"><?!= post ?></script>
   <script>
-    const POST = <?!= post ?>;
-    marked.use(markedKatex({ throwOnError: false, displayMode: false }));
+    const POST = JSON.parse(document.getElementById("tpl-post").textContent);
+    marked.use(markedKatex({ throwOnError: false, displayMode: false, nonStandard: true }));
     document.getElementById("title").textContent = POST.judul || "(tanpa judul)";
     document.getElementById("body").innerHTML = DOMPurify.sanitize(marked.parse(String(POST.konten || "")));
   </script>

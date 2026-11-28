@@ -287,12 +287,44 @@ function setFormats_(ss) {
     : "";
 }
 
+// Columns that really are 0/1. Any other column carrying the 0/1 dropdown is a stray.
+const BOOL_COLUMNS = {
+  t_bank_soal: ["status_aktif"],
+  t_blueprint_ujian: ["status_aktif", "featured", "subscriber_only", "free_trial"],
+  t_paket_ujian: ["featured", "status_aktif"],
+  t_promo: ["status_aktif"],
+  t_referral_config: ["status_aktif"],
+  t_sla: ["status_aktif"],
+};
+
+function clearStray01_(sh, boolCols) {
+  if (!sh || sh.getLastColumn() < 1) return [];
+  const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  const cleared = [];
+  headers.forEach((h, c) => {
+    if (boolCols.indexOf(h) !== -1) return;
+    const dv = sh.getRange(2, c + 1).getDataValidation();
+    if (!dv || dv.getCriteriaType() !== SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) return;
+    const list = (dv.getCriteriaValues()[0] || []).map(String);
+    if (list.length === 2 && list.indexOf("0") !== -1 && list.indexOf("1") !== -1) {
+      sh.getRange(2, c + 1, sh.getMaxRows() - 1, 1).clearDataValidations();
+      cleared.push(h);
+    }
+  });
+  return cleared;
+}
+
 function setValidation_(ss) {
   const soal = getTab_(ss, "t_bank_soal");
   const rule = getTab_(ss, "rule_komposisi__t_blueprint_ujian");
   const bp = getTab_(ss, "t_blueprint_ujian");
   const paket = getTab_(ss, "t_paket_ujian");
   const DV = SpreadsheetApp.newDataValidation;
+
+  // A column insert once left 0/1 dropdowns on the wrong columns (deskripsi).
+  // Remove only those strays; hand-made rules (kunci_jawaban regex, rule
+  // formulas, unique id_paket) stay.
+  Object.keys(BOOL_COLUMNS).forEach((key) => clearStray01_(getTab_(ss, key), BOOL_COLUMNS[key]));
 
   colRange_(soal, "kesulitan").setDataValidation(
     DV()
@@ -329,6 +361,26 @@ function setValidation_(ss) {
       } catch (err) {
         // safe fallback for missing or typed Table columns
       }
+    });
+  }
+
+  const numberRule = (min, max, help) => {
+    const b = DV();
+    (max === undefined ? b.requireNumberGreaterThanOrEqualTo(min) : b.requireNumberBetween(min, max));
+    return b.setAllowInvalid(false).setHelpText(help).build();
+  };
+  const ref = getTab_(ss, "t_referral_config");
+  if (ref) {
+    [["persen_diskon", numberRule(0, 100, "Persen 0-100, atau kosong")], ["nominal_diskon", numberRule(0, undefined, "Rupiah tanpa titik, atau kosong")],
+      ["min_penggunaan", numberRule(1, undefined, "Minimal 1")], ["bonus_kuota", numberRule(0, undefined, "Angka 0 atau lebih")],
+      ["bonus_hari", numberRule(0, undefined, "Angka 0 atau lebih")], ["status_aktif", bool01]].forEach(([h, r]) => {
+      try { colRange_(ref, h).setDataValidation(r); } catch (err) {}
+    });
+  }
+  const sla = getTab_(ss, "t_sla");
+  if (sla) {
+    [["urutan", numberRule(0, undefined, "Urutan tampil, 1 paling atas")], ["status_aktif", bool01]].forEach(([h, r]) => {
+      try { colRange_(sla, h).setDataValidation(r); } catch (err) {}
     });
   }
 

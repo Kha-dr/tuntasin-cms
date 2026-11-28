@@ -144,3 +144,29 @@ function saveSalesRow(kind, row) {
     lock.releaseLock();
   }
 }
+
+/** Deletes a promo code or a sold package. Referral settings are a single row: switch it off instead. */
+function deleteSalesRow(kind, key) {
+  const k = SALES_KINDS[kind];
+  if (!k || kind === "referral") throw new Error("Aturan referral tidak dihapus. Matikan lewat Program aktif.");
+  key = String(key || "").trim();
+  const all = getSalesData();
+  const row = all[kind].find((r) => String(r[k.key]).trim() === key);
+  if (!row) throw new Error("Baris tidak ditemukan.");
+  if (kind === "paket") {
+    if (String(row.status_aktif) === "1") throw new Error("Paket masih aktif. Hapus centang Paket aktif dan simpan dulu.");
+    const used = all.promo.filter((p) => String(p.id_paket).trim() === key).map((p) => p.kode_promo);
+    if (used.length) throw new Error(`Paket dipakai kode promo ${used.join(", ")}. Ubah atau hapus kodenya dulu.`);
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    getTab_(ss, k.table).deleteRow(row._row);
+    changeLogSheet_(ss).appendRow([new Date(), k.table, JSON.stringify({ [k.key]: key }), "dihapus", kind === "paket" ? row.nama_paket : row.kode_promo, ""]);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return key;
+}

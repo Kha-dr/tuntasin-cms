@@ -50,8 +50,9 @@
   </footer>
   <datalist id="cats"></datalist>
 
+  <script type="application/json" id="tpl-id"><?!= id ?></script>
   <script>
-    const ID = <?!= id ?>;
+    const ID = JSON.parse(document.getElementById("tpl-id").textContent);
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));

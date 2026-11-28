@@ -68,8 +68,9 @@
     <button type="button" class="primary" id="send" hidden>Kirim</button>
   </footer>
 
+  <script type="application/json" id="tpl-active"><?!= active ?></script>
   <script>
-    const ACTIVE = <?!= active ?>;
+    const ACTIVE = JSON.parse(document.getElementById("tpl-active").textContent);
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));

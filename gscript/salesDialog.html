@@ -44,6 +44,8 @@
     .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
     .btn.primary:hover:not(:disabled) { background: var(--blue-hover); }
     .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn.danger { color: var(--red); }
+    .btn.danger:hover:not(:disabled) { border-color: var(--red); background: #fef2f2; }
     .msg { font-size: 12px; white-space: pre-line; }
     .msg.ok { color: var(--green); font-weight: 600; }
     .msg.fail { color: var(--red); }
@@ -66,12 +68,14 @@
     <span class="spacer"></span>
     <button type="button" class="btn" id="close">Tutup</button>
     <button type="button" class="btn" id="cancel" hidden>Batal</button>
+    <button type="button" class="btn danger" id="del" hidden>Hapus</button>
     <button type="button" class="btn primary" id="edit" hidden>Edit</button>
     <button type="button" class="btn primary" id="save" hidden>Simpan</button>
   </footer>
 
+  <script type="application/json" id="tpl-opts"><?!= opts ?></script>
   <script>
-    const OPTS = <?!= opts ?>;
+    const OPTS = JSON.parse(document.getElementById("tpl-opts").textContent);
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
@@ -147,6 +151,9 @@
       $("edit").hidden = !current && kind !== "referral";
       $("save").hidden = true;
       $("cancel").hidden = true;
+      $("del").hidden = !current || kind === "referral";
+      $("del").textContent = kind === "promo" ? "Hapus kode" : "Hapus paket";
+      $("del").dataset.sure = "";
       renderList();
     }
 
@@ -187,6 +194,7 @@
         upd();
       }
       $("edit").hidden = true;
+      $("del").hidden = true;
       $("save").hidden = false;
       $("cancel").hidden = false;
       setMsg("");
@@ -231,6 +239,22 @@
     });
     $("edit").addEventListener("click", () => renderForm(current ? { ...current } : { id: "1", status_aktif: "1" }));
     $("cancel").addEventListener("click", () => { setMsg(""); renderView(); });
+    $("del").addEventListener("click", async () => {
+      if ($("del").dataset.sure !== "1") { $("del").dataset.sure = "1"; $("del").textContent = "Yakin hapus?"; return; }
+      $("del").disabled = true;
+      try {
+        const key = await run("deleteSalesRow", kind, current[KEY[kind]]);
+        data = await run("getSalesData");
+        current = data[kind][0] || null;
+        renderView();
+        setMsg(`${key} dihapus. Klik Kirim ke aplikasi agar ikut terhapus di aplikasi.`, "ok");
+      } catch (err) {
+        setMsg(String(err.message).replace(/^Error: /, ""), "fail");
+        renderView();
+      } finally {
+        $("del").disabled = false;
+      }
+    });
     $("close").addEventListener("click", () => google.script.host.close());
     $("save").addEventListener("click", async () => {
       const row = readForm();

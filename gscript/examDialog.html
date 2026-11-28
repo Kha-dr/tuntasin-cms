@@ -68,10 +68,25 @@
     .view h3 { font-size: 13px; margin: 18px 0 8px; }
     .secs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
     .secs li { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+    .secs .sec { all: unset; display: block; width: 100%; cursor: pointer; border-radius: 6px; }
+    .secs .sec:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    .secs .sec .more { color: var(--blue); font-size: 12px; font-weight: 600; }
+    /* Matching questions, one scrollable row of numbers (same look as View Soal's compact list). */
+    .chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px 4px; margin-top: 6px; border-top: 1px solid var(--line); }
+    .chip { flex: none; font: 700 14px "Plus Jakarta Sans", system-ui, sans-serif; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; background: var(--surface); color: var(--text); cursor: pointer; }
+    .chip:hover { border-color: var(--blue); background: var(--blue-soft); }
+    .chip.off { color: #94a3b8; background: #f8fafc; }
+    .chip:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    .chips .none { color: var(--muted); font-size: 12px; }
     .secs .kat { font-weight: 700; }
     .secs .avail { margin-top: 4px; display: block; }
     .desk { white-space: pre-wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
     .warnbox { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 8px; padding: 8px 12px; margin: 10px 0; font-size: 13px; }
+    .orph { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; }
+    .orph-btns { display: flex; gap: 4px; }
+    .mini { font: 600 11px "Plus Jakarta Sans", system-ui, sans-serif; border: 1px solid var(--line); border-radius: 5px; padding: 3px 8px; background: var(--surface); color: var(--blue); cursor: pointer; width: auto !important; }
+    .mini.danger, .btn.danger { color: var(--red); }
+    .btn.danger:hover:not(:disabled), .mini.danger:hover { border-color: var(--red); background: #fef2f2; }
     .note { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 8px 10px; font-size: 12px; margin-bottom: 12px; }
   </style>
 </head>
@@ -82,9 +97,11 @@
     <h2>Paket tryout</h2>
     <div id="examList"></div>
     <div id="orphanWrap" hidden>
-      <h2>Aturan tanpa ujian</h2>
+      <h2>Bagian tanpa paket</h2>
       <div id="orphanList"></div>
     </div>
+    <h2>Cek</h2>
+    <button type="button" id="unusedBtn">Soal belum terpakai</button>
   </aside>
 
   <div class="wrap">
@@ -95,6 +112,7 @@
       <span class="msg" id="msg" role="status" aria-live="polite"></span>
       <span class="spacer"></span>
       <button type="button" class="btn" id="close">Tutup</button>
+      <button type="button" class="btn danger" id="del" hidden>Hapus paket</button>
       <button type="button" class="btn primary" id="edit" hidden>Edit</button>
       <button type="button" class="btn primary" id="save" disabled>Simpan</button>
     </footer>
@@ -102,8 +120,9 @@
 
   <datalist id="kategoriList"></datalist>
 
+  <script type="application/json" id="tpl-focus"><?!= focus ?></script>
   <script>
-    const FOCUS = <?!= focus ?>;
+    const FOCUS = JSON.parse(document.getElementById("tpl-focus").textContent);
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
@@ -187,8 +206,10 @@
       $("examList").innerHTML = data.exams.map((e) =>
         `<button type="button" data-id="${esc(e.id_jenis)}" aria-current="${current && current.original_id === e.id_jenis}"><span class="dot${e.status_aktif ? " on" : ""}"></span>${esc(e.nama_ujian || e.id_jenis)}</button>`).join("") || `<p class="help">Belum ada ujian.</p>`;
       $("orphanWrap").hidden = !data.orphans.length;
-      $("orphanList").innerHTML = data.orphans.map((o) =>
-        `<button type="button" class="orphan" data-orphan="${esc(o.id_jenis)}" title="Ada aturan soal, tapi ujiannya belum dibuat">${esc(o.id_jenis)} · buat ujiannya</button>`).join("");
+      $("orphanList").innerHTML = data.orphans.map((o) => `<div class="orph">
+          <span class="orphan">${esc(o.id_jenis)} · ${o.sections.length} bagian</span>
+          <span class="orph-btns"><button type="button" class="mini" data-orphan="${esc(o.id_jenis)}">Buat paket</button><button type="button" class="mini danger" data-delorphan="${esc(o.id_jenis)}">Hapus</button></span>
+        </div>`).join("");
     }
 
     function totals() {
@@ -226,6 +247,7 @@
       $("save").disabled = false;
       $("save").hidden = false;
       $("edit").hidden = true;
+      $("del").hidden = true;
       $("msg").textContent = "";
       $("msg").className = "msg";
       renderList();
@@ -298,10 +320,19 @@
       });
       const warn = e.status_aktif && short.length
         ? `<div class="warnbox">Soal aktif kurang di ${short.length} bagian, jadi tryout pengguna lebih pendek dari ${n} soal.</div>` : "";
-      const secs = e.sections.map((x, i) => `
-        <li><span class="kat">${i + 1}. ${esc(x.kategori)}</span><br>
+      const secs = e.sections.map((x, i) => {
+        const open = openSection === i;
+        const qs = data.questions.filter((q) => matches(q[0], String(x.kategori || "").trim()));
+        const chips = open
+          ? `<div class="chips" aria-label="Soal yang cocok">${qs.length
+            ? qs.map((q) => `<button type="button" class="chip${q[2] ? "" : " off"}" data-q="${esc(q[3])}" title="kesulitan ${q[1]}${q[2] ? "" : " · belum aktif"}">#${esc(q[3])}</button>`).join("")
+            : `<span class="none">Belum ada soal di kategori ini.</span>`}</div>` : "";
+        return `<li><button type="button" class="sec" data-sec="${i}" aria-expanded="${open}">
+          <span class="kat">${i + 1}. ${esc(x.kategori)}</span><br>
           ${esc(x.jumlah)} soal, ${esc(kesulitanText(x.kesulitan))}, penilaian ${esc(skoringText(x.skoring))}.
-          <span class="avail">${availability(x)}</span></li>`).join("");
+          <span class="avail">${availability(x)}</span>
+          <span class="more">${open ? "Tutup daftar soal" : `Lihat ${qs.length} soal yang cocok`}</span></button>${chips}</li>`;
+      }).join("");
       $("form").innerHTML = `<div class="view">
         <h2>${esc(e.nama_ujian || e.id_jenis)}</h2>
         <div class="badges">${badges}</div>
@@ -313,12 +344,24 @@
       </div>`;
       $("save").hidden = true;
       $("edit").hidden = false;
+      $("del").hidden = !!e.status_aktif;
+      $("del").textContent = "Hapus paket";
+      $("del").dataset.sure = "";
       renderList();
     }
+
+    let openSection = -1;
+    $("form").addEventListener("click", (ev) => {
+      const chip = ev.target.closest(".chip");
+      if (chip) return run("showQuestionBrowser", { filter: "semua", focusId: chip.dataset.q });
+      const sec = ev.target.closest(".sec");
+      if (sec) { openSection = openSection === +sec.dataset.sec ? -1 : +sec.dataset.sec; renderView(); }
+    });
 
     // Existing paket open in the read view; new ones (and rules without a paket) go straight to the form.
     function open(exam, mode) {
       current = JSON.parse(JSON.stringify(exam));
+      openSection = -1;
       if (mode !== "edit" && current.original_id && !current.fromOrphan) renderView();
       else renderForm();
     }
@@ -330,18 +373,82 @@
     }
 
     $("newExam").addEventListener("click", () => open(blank()));
+
+    // Questions no paket can draw: kategori that no section takes, or a
+    // kesulitan outside every matching section's mix. Uses the loaded data only.
+    function renderUnused() {
+      current = null;
+      const secs = data.exams.flatMap((e) => e.sections.map((x) => ({ ...x, paket: e.nama_ujian || e.id_jenis, bands: parseKesulitan(x.kesulitan) || [] })));
+      const byKat = new Map();
+      data.questions.forEach(([kat, kes, active, id]) => {
+        const k = kat || "(tanpa kategori)";
+        if (!byKat.has(k)) byKat.set(k, { total: 0, aktif: 0, ids: [], off: new Map(), pakets: new Set() });
+        const g = byKat.get(k);
+        g.total++; if (active) g.aktif++;
+        const mine = secs.filter((x) => matches(kat, String(x.kategori || "").trim()));
+        mine.forEach((x) => g.pakets.add(x.paket));
+        if (!mine.length) { g.ids.push(id); return; }
+        if (!mine.some((x) => x.bands.some((b) => b.test(kes)))) g.off.set(kes, (g.off.get(kes) || 0) + 1);
+      });
+      const unusedKat = [...byKat].filter(([, g]) => !g.pakets.size);
+      const offKes = [...byKat].filter(([, g]) => g.pakets.size && g.off.size);
+      const rowsKat = unusedKat.map(([k, g]) => `<li><span class="kat">${esc(k)}</span> · ${g.total} soal (${g.aktif} aktif)
+        <button type="button" class="btn" data-newpaket="${esc(k)}" data-n="${g.aktif || g.total}" style="margin-left:8px">Buat paket</button></li>`).join("");
+      const rowsKes = offKes.map(([k, g]) => `<li><span class="kat">${esc(k)}</span> · kesulitan
+        ${[...g.off].sort((a, b) => a[0] - b[0]).map(([lv, n]) => `<b>${lv}</b> (${n})`).join(", ")}</li>`).join("");
+      $("form").innerHTML = `<div class="view">
+        <h2>Soal belum terpakai</h2>
+        <p class="lead">${data.questions.length} soal · ${data.exams.length} paket · ${secs.length} bagian</p>
+        ${!unusedKat.length && !offKes.length ? `<p class="lead">Semua soal terpakai.</p>` : ""}
+        ${unusedKat.length ? `<h3>Tanpa paket</h3><ul class="secs">${rowsKat}</ul>` : ""}
+        ${offKes.length ? `<h3>Kesulitan tidak terpakai</h3><ul class="secs">${rowsKes}</ul>` : ""}
+      </div>`;
+      $("save").hidden = true;
+      $("edit").hidden = true;
+      $("del").hidden = true;
+      renderList();
+    }
+    $("unusedBtn").addEventListener("click", renderUnused);
+    $("form").addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-newpaket]");
+      if (!b) return;
+      const kat = b.dataset.newpaket;
+      const name = kat.split("/").join(" ");
+      open({ ...blank(slug(name), [{ kategori: kat, jumlah: Number(b.dataset.n) || 10, kesulitan: "100%:1-10", skoring: "MUTLAK:5:0", budget_detik: "" }]), nama_ujian: name });
+    });
     $("examList").addEventListener("click", (ev) => {
       const b = ev.target.closest("button[data-id]");
       if (!b) return;
       const e = data.exams.find((x) => x.id_jenis === b.dataset.id);
       open({ ...e, original_id: e.id_jenis });
     });
-    $("orphanList").addEventListener("click", (ev) => {
+    $("orphanList").addEventListener("click", async (ev) => {
+      const del = ev.target.closest("button[data-delorphan]");
+      if (del) {
+        if (del.dataset.sure !== "1") { del.dataset.sure = "1"; del.textContent = "Yakin?"; return; }
+        del.disabled = true;
+        try {
+          await run("deleteOrphanSections", del.dataset.delorphan);
+          await reload(`Bagian ${del.dataset.delorphan} dihapus.`);
+        } catch (e) { showMsg(e.message, "fail"); del.disabled = false; }
+        return;
+      }
       const b = ev.target.closest("button[data-orphan]");
       if (!b) return;
       const o = data.orphans.find((x) => x.id_jenis === b.dataset.orphan);
       open({ ...blank(o.id_jenis, o.sections), fromOrphan: true });
     });
+
+    function showMsg(t, cls) { $("msg").className = `msg ${cls || ""}`; $("msg").textContent = String(t).replace(/^Error: /, ""); }
+    async function reload(note) {
+      data = await run("getExamBuilderData");
+      fillCategories();
+      const still = current && current.original_id && data.exams.find((x) => x.id_jenis === current.original_id);
+      if (still) open({ ...still, original_id: still.id_jenis });
+      else if (data.exams[0]) open({ ...data.exams[0], original_id: data.exams[0].id_jenis });
+      else open(blank());
+      showMsg(note, "ok");
+    }
 
     $("form").addEventListener("input", (ev) => {
       if (!current) return;
@@ -379,6 +486,18 @@
 
     $("close").addEventListener("click", () => google.script.host.close());
     $("edit").addEventListener("click", () => open({ ...current }, "edit"));
+    // Only for paket not yet in the app (the server checks); asks once more inline.
+    $("del").addEventListener("click", async () => {
+      if ($("del").dataset.sure !== "1") { $("del").dataset.sure = "1"; $("del").textContent = "Yakin hapus paket ini?"; return; }
+      $("del").disabled = true;
+      showMsg("Mengecek aplikasi…");
+      try {
+        const id = await run("deleteExam", current.original_id);
+        current = null;
+        await reload(`Paket ${id} dihapus.`);
+      } catch (e) { showMsg(e.message, "fail"); }
+      finally { $("del").disabled = false; $("del").dataset.sure = ""; $("del").textContent = "Hapus paket"; }
+    });
     $("save").addEventListener("click", async () => {
       readForm();
       $("save").disabled = true;
