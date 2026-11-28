@@ -1,0 +1,154 @@
+/**
+ * Webhook actions for the AI agent (cli/sheet.mjs): approve, retire, preview,
+ * export, doctor. Each is the same thing a human does from the TuntasIn menu,
+ * limited to the question and exam tabs, and logged in log_perubahan.
+ */
+
+// Tabs the agent may export. Prices, promos, blogs etc. stay human-only.
+const AGENT_EXPORT_TABLES = ["t_bank_soal", "t_blueprint_ujian"];
+const EXPORT_CHUNK_SIZE = 250;
+
+function agentAction_(body) {
+  switch (body.action) {
+    case "approve":
+      return { ok: true, approved: approveQuestions(idList_(body.ids)) };
+    case "retire":
+      return { ok: true, retired: withLock_(() => retireQuestions_(idList_(body.ids))) };
+    case "activateExam":
+      return { ok: true, activated: withLock_(() => setExamActive_(idList_(body.ids))) };
+    case "preview":
+      return { ok: true, tables: agentTables_(body.tables).map(previewTable_) };
+    case "export":
+      return { ok: true, tables: withLock_(() => agentTables_(body.tables).map(exportTable_)) };
+    case "doctor":
+      return doctor_();
+    default:
+      return null;
+  }
+}
+
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function idList_(ids) {
+  if (!Array.isArray(ids) || !ids.length) throw new Error("ids must be a non-empty array");
+  if (ids.length > WEBHOOK_MAX_ROWS) throw new Error(`Max ${WEBHOOK_MAX_ROWS} ids per request`);
+  return ids.map((x) => String(x).trim());
+}
+
+function agentTables_(tables) {
+  const list = Array.isArray(tables) && tables.length ? tables : AGENT_EXPORT_TABLES;
+  list.forEach((t) => {
+    if (!AGENT_EXPORT_TABLES.includes(t)) throw new Error(`The AI cannot export "${t}". Use TuntasIn → D1 Sync in the sheet.`);
+  });
+  return list;
+}
+
+/** Sets status_aktif on rows found by keyCol; returns the keys changed. */
+function setStatus_(sheetName, keyCol, keys, value, note, hide) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(sheetName);
+  const last = lastDataRow_(sheet);
+  const values = sheet.getRange(1, 1, last, sheet.getLastColumn()).getValues();
+  const headers = values[0].map(String);
+  const keyIdx = headers.indexOf(keyCol);
+  const statusIdx = headers.indexOf("status_aktif");
+  const rowOf = new Map();
+  for (let r = 1; r < values.length; r++) rowOf.set(String(values[r][keyIdx]).trim(), r);
+  const unknown = keys.filter((k) => !rowOf.has(k));
+  if (unknown.length) throw new Error(`${sheetName}: no row with ${keyCol} ${unknown.join(", ")}. Nothing was changed.`);
+
+  const now = new Date();
+  const logRows = [];
+  const done = [];
+  keys.forEach((k) => {
+    const r = rowOf.get(k);
+    const before = String(values[r][statusIdx]).trim();
+    if (before !== String(value)) {
+      sheet.getRange(r + 1, statusIdx + 1).setValue(value);
+      logRows.push([now, sheetName, JSON.stringify({ [keyCol]: values[r][keyIdx] }), "status_aktif", before, `${value} (${note})`]);
+      done.push(k);
+    }
+    if (hide) sheet.hideRows(r + 1);
+  });
+  if (logRows.length) {
+    const log = changeLogSheet_(ss);
+    log.getRange(log.getLastRow() + 1, 1, logRows.length, logRows[0].length).setValues(logRows);
+  }
+  SpreadsheetApp.flush();
+  return done;
+}
+
+// Retired questions stay in the sheet (past tryouts point to their id), hidden and inactive.
+function retireQuestions_(ids) {
+  return setStatus_("t_bank_soal", "id", ids, 0, "retired by AI", true);
+}
+
+function setExamActive_(ids) {
+  return setStatus_("t_blueprint_ujian", "id_jenis", ids, 1, "activated by AI", false);
+}
+
+function previewTable_(table) {
+  const data = getSheetDataForExport(table);
+  return { table: table, rows: data.rows.length, hiddenRows: data.hiddenRows || 0, diff: data.diff, blocked: exportBlockReason_(table, data) };
+}
+
+// Same guards as the sidebar, but stricter: the AI never deletes rows from D1.
+function exportBlockReason_(table, data) {
+  if (!data.rows.length) return "tab is empty";
+  if (table === "t_bank_soal") return "";
+  if (data.hiddenRows) return `${data.hiddenRows} rows are hidden by a filter and would be deleted from the app. Clear the filter first.`;
+  if (data.diff && data.diff.onlyInD1) return `${data.diff.onlyInD1} rows exist only in the app and would be deleted. A human must export this from the sheet.`;
+  return "";
+}
+
+function exportTable_(table) {
+  const data = getSheetDataForExport(table);
+  const blocked = exportBlockReason_(table, data);
+  if (blocked) return { table: table, sent: 0, error: blocked };
+  // Questions go in chunks (insert = upsert); other tables are replaced in one D1 batch.
+  const upsert = table === "t_bank_soal";
+  const size = upsert ? EXPORT_CHUNK_SIZE : data.rows.length;
+  for (let i = 0; i < data.rows.length; i += size) {
+    exportToD1(upsert ? "insert" : "replace", table, data.headers, data.rows.slice(i, i + size), i === 0);
+  }
+  const log = changeLogSheet_(SpreadsheetApp.getActiveSpreadsheet());
+  log.appendRow([new Date(), table, "-", "export", "", `${data.rows.length} rows sent to the app by AI (${data.diff.added} new, ${data.diff.changed} changed)`]);
+  return { table: table, sent: data.rows.length, diff: data.diff };
+}
+
+/** Everything the agent needs to troubleshoot in one call. */
+function doctor_() {
+  const props = PropertiesService.getScriptProperties();
+  const out = { ok: true, worker: { url: props.getProperty("WORKER_URL") || "" } };
+  try {
+    fetchWorker("/export", { table: "CHECK_AUTH" });
+    out.worker.status = "ok";
+  } catch (e) {
+    out.worker.status = e.message === "NOT_CONFIGURED" ? "not configured" : e.message === "AUTH_FAILED" ? "access rejected" : "ok";
+    if (out.worker.status === "ok") out.worker.note = e.message; // the Worker answered, so auth passed
+  }
+  try {
+    out.health = findHealthIssues_();
+  } catch (e) {
+    out.health = { error: e.message };
+  }
+  if (out.worker.status === "ok") {
+    out.tables = AGENT_EXPORT_TABLES.map((t) => {
+      try {
+        return previewTable_(t);
+      } catch (e) {
+        return { table: t, error: e.message };
+      }
+    });
+  }
+  out.dailyCheck = ScriptApp.getProjectTriggers().some((t) => t.getHandlerFunction() === "dailyHealthCheck");
+  return out;
+}

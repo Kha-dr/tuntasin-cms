@@ -1,122 +1,58 @@
-/**
- * Returns stored credentials to pre-fill the sidebar and checks if the token is still valid.
- */
+// The sheet (sidebar, webhook, AI) reaches the Worker with a Cloudflare Access
+// service token, so nobody has to log in. Both values live in Script Properties.
+const SERVICE_ID_KEY = "ACCESS_CLIENT_ID";
+const SERVICE_SECRET_KEY = "ACCESS_CLIENT_SECRET";
+
+/** Sidebar start-up: is the Worker reachable with the stored service token? */
 function getWorkerUrl() {
   const props = PropertiesService.getScriptProperties().getProperties();
-  const hasToken = !!props["TOKEN_KEY"];
-  let isValid = false;
-
-  if (hasToken) {
-    try {
-      isValid = checkAuth();
-    } catch (e) {
-      isValid = false;
-    }
-  }
-
-  return {
-    workerUrl: props["WORKER_URL"] || "",
-    hasToken: hasToken,
-    isValid: isValid,
-  };
+  const configured = !!(props.WORKER_URL && props[SERVICE_ID_KEY] && props[SERVICE_SECRET_KEY]);
+  return { workerUrl: props.WORKER_URL || "", configured: configured, error: configured ? workerAuthError_() : "" };
 }
 
-/**
- * Checks if the stored token is still valid by making a dummy request to the worker.
- */
-function checkAuth() {
+/** "" when the Worker accepts the service token, otherwise a plain reason. */
+function workerAuthError_() {
   try {
-    // We call /export with a dummy table name.
-    // If auth is valid, the worker will return 400 "Invalid table name".
-    // If auth is expired, fetchWorker will throw "AUTH_EXPIRED".
     fetchWorker("/export", { table: "CHECK_AUTH" });
-    return true;
+    return "";
   } catch (e) {
-    if (e.message === "AUTH_EXPIRED") return false;
-    // Any other error (like "Invalid table name") means we passed auth
-    return true;
+    // Any answer from the Worker itself (e.g. "Invalid table name") means auth passed.
+    return e.message === "AUTH_FAILED" ? "Cloudflare Access rejected the service token. Check the Client ID/Secret and that the Access policy allows it." : "";
   }
 }
 
-/**
- * Saves Worker credentials from the sidebar UI.
- * @param {string} workerUrl - The Worker URL
- * @param {string} tokenKey - The Bearer Token Key obtained from OTP login
- */
-function SetupCredentials(workerUrl, tokenKey) {
-  const scriptProperties = PropertiesService.getScriptProperties();
-  // Sanitize workerUrl to remove trailing slash
-  const sanitizedUrl = workerUrl.endsWith("/")
-    ? workerUrl.slice(0, -1)
-    : workerUrl;
-  scriptProperties.setProperties({
-    WORKER_URL: sanitizedUrl,
-    TOKEN_KEY: tokenKey,
-  });
-}
-/**
- * Common function to handle fetch with Cloudflare Access token.
- */
 function fetchWorker(path, payload) {
-  const scriptProperties = PropertiesService.getScriptProperties();
-  const workerUrl = scriptProperties.getProperty("WORKER_URL");
-  const tokenKey = scriptProperties.getProperty("TOKEN_KEY");
-
-  if (!workerUrl || !tokenKey) {
-    throw new Error(
-      "Missing Worker credentials. Please setup the Worker URL and Token Key first.",
-    );
+  const props = PropertiesService.getScriptProperties();
+  const workerUrl = props.getProperty("WORKER_URL");
+  const clientId = props.getProperty(SERVICE_ID_KEY);
+  const clientSecret = props.getProperty(SERVICE_SECRET_KEY);
+  if (!workerUrl || !clientId || !clientSecret) {
+    throw new Error("NOT_CONFIGURED");
   }
 
-  const url = `${workerUrl}${path}`;
-
-  const options = {
+  const response = UrlFetchApp.fetch(`${workerUrl}${path}`, {
     method: "post",
     headers: {
-      Cookie: `CF_Authorization=${tokenKey}`,
+      "CF-Access-Client-Id": clientId,
+      "CF-Access-Client-Secret": clientSecret,
       "Content-Type": "application/json",
     },
     payload: JSON.stringify(payload),
     muteHttpExceptions: true,
-    followRedirects: false, // Don't follow to login page, catch the 302
-  };
-
-  const response = UrlFetchApp.fetch(url, options);
-  const responseCode = response.getResponseCode();
-
-  // 302 Found is Cloudflare Access redirecting to login
-  // 401/403 are direct auth errors
-  if (responseCode === 302 || responseCode === 401 || responseCode === 403) {
-    throw new Error("AUTH_EXPIRED");
+    followRedirects: false, // a rejected token answers with a redirect to the login page
+  });
+  const code = response.getResponseCode();
+  const text = response.getContentText();
+  if (code === 302 || code === 401 || code === 403 || text.trim().startsWith("<")) {
+    throw new Error("AUTH_FAILED");
   }
 
-  const responseText = response.getContentText();
-
-  // If we somehow got HTML back (e.g. if followRedirects was true or Cloudflare served an error page)
-  if (
-    responseText.trim().startsWith("<") ||
-    responseText.includes("cloudflareaccess.com")
-  ) {
-    throw new Error("AUTH_EXPIRED");
+  const json = JSON.parse(text);
+  if (!json.success) {
+    if (json.error === "Unauthorized") throw new Error("AUTH_FAILED");
+    throw new Error(`Worker Request Failed: ${json.error}`);
   }
-
-  const jsonResponse = JSON.parse(responseText);
-
-  if (!jsonResponse.success) {
-    Logger.log(`Worker Error (${path}): ${jsonResponse.error}`);
-    // Check if the worker itself returned an explicit auth error in its JSON
-    if (
-      jsonResponse.error &&
-      (jsonResponse.error === "AUTH_EXPIRED" ||
-        jsonResponse.error === "Unauthorized" ||
-        jsonResponse.error === "Authentication failed")
-    ) {
-      throw new Error("AUTH_EXPIRED");
-    }
-    throw new Error(`Worker Request Failed: ${jsonResponse.error}`);
-  }
-
-  return jsonResponse;
+  return json;
 }
 
 /**
@@ -140,11 +76,4 @@ function exportToD1(action, table, headers, rows, isFirstChunk) {
     rows: rows,
     isFirstChunk: !!isFirstChunk,
   });
-}
-
-/**
- * Forgets the Worker login token (sidebar: Log out). WORKER_URL stays.
- */
-function clearCredentials() {
-  PropertiesService.getScriptProperties().deleteProperty("TOKEN_KEY");
 }

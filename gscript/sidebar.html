@@ -289,7 +289,7 @@
       margin-bottom: 4px;
     }
 
-    /* Login card: centred intro, then two numbered steps (a real order, not decoration). */
+    /* Not-connected card: centred message. */
     #setup h2,
     #setupHint {
       text-align: center;
@@ -322,17 +322,6 @@
       font-size: 11px;
       color: var(--blue);
       background: var(--blue-soft);
-    }
-
-    /* Rarely needed and destructive, so it sits quietly at the bottom in red text. */
-    footer {
-      text-align: center;
-      padding: 4px 2px 0;
-    }
-
-    .link.logout {
-      color: var(--red);
-      font-weight: 500;
     }
 
     .confirm {
@@ -403,19 +392,13 @@
   </header>
 
   <main>
-    <!-- Shown while checking the stored login. -->
     <section class="card" id="checking">
-      <p class="muted">Checking your DB login…</p>
+      <p class="muted">Connecting to the database…</p>
     </section>
 
     <section class="card" id="setup" hidden>
-      <h2>Log in to the DB</h2>
-      <p id="setupHint" class="muted">Needed once, then again only when the login expires.</p>
-      <span class="step"><span class="step-num" aria-hidden="true">1</span>Open the login and copy the token</span>
-      <button type="button" class="primary block" id="loginBtn" style="margin-bottom:16px">Log in to DB</button>
-      <label class="step" for="tokenKey"><span class="step-num" aria-hidden="true">2</span>Paste the token here</label>
-      <input type="password" id="tokenKey" autocomplete="off" placeholder="Paste the token from the login tab">
-      <button type="button" class="secondary block" id="saveBtn">Save token</button>
+      <h2>Database not connected</h2>
+      <p id="setupHint" class="muted">Ask the owner to add <code>WORKER_URL</code>, <code>ACCESS_CLIENT_ID</code> and <code>ACCESS_CLIENT_SECRET</code> in Extensions → Apps Script → Project Settings → Script Properties, then reopen this sidebar.</p>
     </section>
 
     <section class="card" id="sync" hidden>
@@ -453,10 +436,6 @@
 
     <section class="card results" id="status" role="status" aria-live="polite"></section>
   </main>
-
-  <footer>
-    <button type="button" class="link logout" id="logoutBtn" hidden>Log out of DB</button>
-  </footer>
 
   <script>
     // import/export: which directions are allowed. Mirrors IMPORT_BLOCKED and
@@ -504,13 +483,12 @@
       $("checking").hidden = view !== "checking";
       $("setup").hidden = view !== "setup";
       $("sync").hidden = view !== "sync";
-      $("logoutBtn").hidden = view !== "sync";
     }
 
     function setStatus(html) { $("status").innerHTML = html; }
 
     function setBusy(busy) {
-      document.querySelectorAll("#sync button, #sync input, #logoutBtn").forEach((el) => (el.disabled = busy));
+      document.querySelectorAll("#sync button, #sync input").forEach((el) => (el.disabled = busy));
     }
 
     function progress(percent, text) {
@@ -521,12 +499,13 @@
       }
     }
 
-    function needLogin(message) {
+    function needSetup(message) {
       show("setup");
       setStatus(`<p class="fail">${escapeHtml(message)}</p>`);
     }
 
-    function isAuthError(e) { return String(e && e.message).includes("AUTH_EXPIRED"); }
+    const AUTH_HELP = "The database refused the sheet's access key. Ask the owner to check the service token in Script Properties.";
+    function isAuthError(e) { return /AUTH_FAILED|NOT_CONFIGURED/.test(String(e && e.message)); }
 
     function updateCount() {
       const n = checked().length;
@@ -644,7 +623,7 @@
           }
           results.push({ table: t.label, ok: true, text: `${rows.length} rows ${action === "insert" ? "added or updated" : "sent"}` });
         } catch (e) {
-          if (isAuthError(e)) { progress(null); setBusy(false); return needLogin("Your DB login expired. Log in again, then retry."); }
+          if (isAuthError(e)) { progress(null); setBusy(false); return needSetup(AUTH_HELP); }
           results.push({ table: t.label, ok: false, text: e.message });
         }
       }
@@ -686,49 +665,13 @@
           } while (offset < total);
           results.push({ table: t.label, ok: true, text: `${offset} rows imported` });
         } catch (e) {
-          if (isAuthError(e)) { progress(null); setBusy(false); return needLogin("Your DB login expired. Log in again, then retry."); }
+          if (isAuthError(e)) { progress(null); setBusy(false); return needSetup(AUTH_HELP); }
           results.push({ table: t.label, ok: false, text: e.message });
         }
       }
       progress(null);
       setBusy(false);
       setStatus(`<h2>Import finished</h2>${resultList(results)}`);
-    }
-
-    // ---- login
-    function openLogin() {
-      if (!workerUrl) return setStatus(`<p class="fail">WORKER_URL is not set. Add it in Extensions → Apps Script → Project Settings → Script Properties.</p>`);
-      window.open(workerUrl.replace(/\/$/, "") + "/login", "_blank", "noopener");
-      $("tokenKey").focus();
-    }
-
-    async function saveToken() {
-      const token = $("tokenKey").value.trim();
-      if (!token) return setStatus(`<p class="fail">Paste the token from the login tab first.</p>`);
-      $("saveBtn").disabled = true;
-      try {
-        await run("SetupCredentials", workerUrl, token);
-        $("tokenKey").value = "";
-        setStatus(`<p class="ok">Token saved.</p>`);
-        show("sync");
-      } catch (e) {
-        setStatus(`<p class="fail">${escapeHtml(e.message)}</p>`);
-      } finally {
-        $("saveBtn").disabled = false;
-      }
-    }
-
-    async function logout() {
-      setBusy(true);
-      try {
-        await run("clearCredentials");
-        show("setup");
-        setStatus(`<p class="muted">Logged out. The saved token was deleted.</p>`);
-      } catch (e) {
-        setStatus(`<p class="fail">${escapeHtml(e.message)}</p>`);
-      } finally {
-        setBusy(false);
-      }
     }
 
     // ---- wiring
@@ -738,10 +681,6 @@
     $("selectNone").addEventListener("click", () => { TABLES.forEach((t) => ($(`tbl-${t.id}`).checked = false)); updateCount(); });
     $("exportBtn").addEventListener("click", startExport);
     $("importBtn").addEventListener("click", startImport);
-    $("loginBtn").addEventListener("click", openLogin);
-    $("saveBtn").addEventListener("click", saveToken);
-    $("tokenKey").addEventListener("keydown", (e) => { if (e.key === "Enter") saveToken(); });
-    $("logoutBtn").addEventListener("click", logout);
     $("confirmBtn").addEventListener("click", () => { const fn = pending; closeConfirm(); fn && fn(); });
     $("cancelBtn").addEventListener("click", closeConfirm);
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("confirm").hidden) closeConfirm(); });
@@ -749,16 +688,15 @@
     run("getWorkerUrl")
       .then((creds) => {
         workerUrl = creds.workerUrl || "";
-        if (!workerUrl) $("setupHint").textContent = "WORKER_URL is not set in Script Properties yet.";
-        if (creds.hasToken && creds.isValid) show("sync");
+        if (creds.configured && !creds.error) show("sync");
         else {
           show("setup");
-          if (creds.hasToken) setStatus(`<p class="fail">Your DB login expired. Log in again.</p>`);
+          if (creds.error) setStatus(`<p class="fail">${escapeHtml(creds.error)}</p>`);
         }
       })
       .catch((e) => {
         show("setup");
-        setStatus(`<p class="fail">Could not check the login: ${escapeHtml(e.message)}</p>`);
+        setStatus(`<p class="fail">Could not reach the database: ${escapeHtml(e.message)}</p>`);
       });
   </script>
 </body>

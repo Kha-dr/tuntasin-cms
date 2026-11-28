@@ -107,6 +107,12 @@ function doPost(e) {
       lock.waitLock(30000);
       return jsonOut_(updateRows_(body));
     }
+    if (body.action) {
+      // agentAction_ takes the lock itself where it writes (approveQuestions locks too).
+      const result = agentAction_(body);
+      if (!result) throw new Error(`Unknown action "${body.action}"`);
+      return jsonOut_(result);
+    }
 
     const rule = WEBHOOK_APPEND_RULES[body.sheet];
     if (!rule) throw new Error(`Appending to "${body.sheet}" is not allowed`);
