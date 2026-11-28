@@ -92,20 +92,27 @@
       font-size: 12px;
     }
 
+    .tasks-title {
+      font-size: 15px;
+      margin-bottom: 12px;
+    }
+
     .grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      gap: 12px;
     }
 
     .task {
       text-align: left;
       background: var(--surface);
       border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 10px 12px;
+      border-radius: 12px;
+      padding: 18px 20px;
+      min-height: 72px;
       cursor: pointer;
       font: inherit;
+      font-size: 16px;
       color: var(--text);
     }
 
@@ -116,6 +123,7 @@
 
     .task b {
       display: block;
+      font-weight: 700;
     }
 
     .task span {
@@ -192,7 +200,7 @@
       </div>
     </section>
 
-    <h2>Atau kerjakan sendiri</h2>
+    <h2 class="tasks-title">Atau kerjakan sendiri</h2>
     <div class="grid">
       <button type="button" class="task" data-tool="soal"><b>View Soal</b></button>
       <button type="button" class="task" data-tool="paket"><b>Atur Paket Tryout</b></button>
