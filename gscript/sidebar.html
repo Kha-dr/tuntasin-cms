@@ -691,7 +691,10 @@
         if (creds.configured && !creds.error) show("sync");
         else {
           show("setup");
-          if (creds.error) setStatus(`<p class="fail">${escapeHtml(creds.error)}</p>`);
+          if (creds.error) {
+            $("setup").querySelector("h2").textContent = "Database refused the connection";
+            setStatus(`<p class="fail">${escapeHtml(creds.error)}</p>`);
+          }
         }
       })
       .catch((e) => {

@@ -3,7 +3,7 @@
 
 <head>
   <base target="_top">
-  <title>Review soal baru</title>
+  <title>Soal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -86,17 +86,57 @@
       border-radius: var(--radius-sm);
     }
 
-    .layout { flex: 1; display: grid; grid-template-columns: minmax(240px, 320px) 1fr; min-height: 0; }
+    .layout { flex: 1; display: grid; grid-template-columns: auto 1fr; min-height: 0; }
+    /* List: compact (#id only) or full (category + opening text). Drag the corner to resize. */
+    .item .meta, .item .snippet { display: none; }
+    .list-full .list { grid-template-columns: 1fr; width: 320px; }
+    .list-full .item { align-items: flex-start; }
+    .list-full .item .num { font-size: 14px; }
+    .list-full .item .meta, .list-full .item .snippet { display: block; }
+    .list-full .item .snippet { display: -webkit-box; }
+    /* Responsive preview: content never pushes the column wider than the window. */
+    .layout > * { min-width: 0; }
+    .preview { width: 100%; }
+    .preview svg { max-width: 100%; height: auto; }
+    .markdown-body { overflow-wrap: anywhere; }
+    .markdown-body table, .markdown-body pre, .markdown-body .katex-display { display: block; max-width: 100%; overflow-x: auto; }
+    .r-row { flex-wrap: wrap; }
+    .r-opt, .t-text { min-width: 0; }
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+      .list, .list-full .list { width: auto; max-width: none; resize: none; max-height: 28vh; border-right: 0; border-bottom: 1px solid var(--line); }
+      .preview-wrap { padding: 12px 14px 32px; }
+      .t-question { font-size: 1.05rem; }
+      .r-card { padding: 1rem; }
+    }
     @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } .list { max-height: 40vh; } }
 
-    .list { overflow-y: auto; border-right: 1px solid var(--line); background: var(--surface); margin: 0; padding: 6px; list-style: none; }
-    .item { display: flex; gap: 8px; align-items: flex-start; padding: 8px; border-radius: var(--radius-sm); }
+    /* Status filters, per-question actions, bulk approve only for drafts. */
+    header.bar .tabs { margin: 0; }
+    header.bar .spacer { flex: 1; }
+    .tab .n { font-weight: 500; color: var(--muted); margin-left: 4px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .actions .meta { font-size: 12px; color: var(--muted); }
+    .actions .grow { flex: 1; }
+    .state-badge { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 10px; }
+    .state-draft { background: #fff7e6; color: #b45309; }
+    .state-aktif { background: var(--green-50); color: var(--green); }
+    .state-pensiun { background: var(--slate-100); color: var(--slate-600); }
+    .btn.sm { min-height: 34px; padding: 0 12px; }
+    .btn.danger { color: var(--red); }
+    .btn.danger:hover:not(:disabled) { border-color: var(--red); background: #fef2f2; }
+    .no-check .item input, .no-check #toggleAll, .no-check #approve, .no-check .hint { display: none; }
+
+    .list { overflow-y: auto; border-right: 1px solid var(--line); background: var(--surface); margin: 0; padding: 8px; list-style: none; display: grid; grid-template-columns: 1fr; gap: 6px; align-content: start; width: 96px; min-width: 72px; max-width: 60vw; resize: horizontal; }
+    .list .state { grid-column: 1 / -1; }
+    .item { display: flex; gap: 4px; align-items: center; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
     .item:hover { background: var(--bg); }
-    .item.current { background: var(--blue-soft); }
-    .item input { margin-top: 3px; width: 16px; height: 16px; cursor: pointer; accent-color: var(--blue); flex: none; }
+    .item.current { background: var(--blue-soft); border-color: var(--blue); }
+    .item input { margin: 0; width: 14px; height: 14px; cursor: pointer; accent-color: var(--blue); flex: none; }
+    .item .num { font-size: 15px; font-weight: 700; }
     .item button { all: unset; cursor: pointer; flex: 1; min-width: 0; border-radius: 4px; }
-    .item .meta { display: block; font-size: 11px; color: var(--muted); }
-    .item .snippet { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; }
+    .item .meta { font-size: 11px; color: var(--muted); }
+    .item .snippet { -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; }
 
     .item button:focus-visible, input:focus-visible, .btn:focus-visible, .tab:focus-visible {
       outline: 2px solid var(--blue);
@@ -107,7 +147,7 @@
     .tabs { display: inline-flex; gap: 4px; padding: 4px; background: var(--slate-100); border-radius: 10px; margin-bottom: 16px; }
     .tab { font: 600 13px "Plus Jakarta Sans", system-ui, sans-serif; border: 0; border-radius: 8px; padding: 0 14px; min-height: 36px; cursor: pointer; background: transparent; color: var(--slate-600); }
     .tab[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
-    .preview { max-width: 768px; }
+    .preview { max-width: none; }
 
     /* ---------- App styles, copied from tuntasin ---------- */
 
@@ -181,14 +221,16 @@
 
 <body>
   <header class="bar">
-    <h1>Soal menunggu review</h1>
-    <span class="count" id="count" aria-live="polite"></span>
-    <input type="search" id="search" placeholder="Cari kategori atau teks soal" aria-label="Cari soal">
+    <h1>Soal</h1>
+    <button type="button" class="btn sm" id="toggleList" aria-pressed="false" aria-controls="list">Daftar lengkap</button>
+    <div class="tabs" role="tablist" aria-label="Status soal" id="filters"></div>
+    <input type="search" id="search" placeholder="Cari id atau teks" aria-label="Cari soal">
   </header>
 
   <main class="layout" id="layout" hidden>
     <ul class="list" id="list" aria-label="Daftar soal"></ul>
     <section class="preview-wrap">
+      <div class="actions" id="actions"></div>
       <div class="tabs" role="tablist" aria-label="Tampilan">
         <button type="button" class="tab" role="tab" id="tab-review" aria-selected="true">Halaman review</button>
         <button type="button" class="tab" role="tab" id="tab-tryout" aria-selected="false">Halaman tryout</button>
@@ -232,6 +274,9 @@
       return parsed.length > 0 && parsed.every((n) => !Number.isNaN(n)) ? parsed : [5, 4, 3, 2, 1];
     }
 
+    const OPTS = <?!= opts ?>;
+    const STATES = [["draft", "Belum aktif"], ["aktif", "Aktif"], ["pensiun", "Arsip"], ["semua", "Semua"]];
+    let filter = OPTS.filter || "draft";
     let all = [];
     let rules = [];
     let shown = [];
@@ -246,7 +291,6 @@
     }
 
     function updateFooter() {
-      $("count").textContent = all.length ? `${all.length} soal` : "";
       $("approve").textContent = `Setujui ${picked.size} soal`;
       $("approve").disabled = picked.size === 0;
       $("toggleAll").disabled = shown.length === 0;
@@ -255,17 +299,26 @@
 
     function renderList() {
       const term = $("search").value.trim().toLowerCase();
-      shown = all.filter((q) => !term || `${q.kategori} ${plain(q.soal)}`.toLowerCase().includes(term));
+      const base = filter === "semua" ? all : all.filter((q) => q.state === filter);
+      shown = base.filter((q) => !term || String(q.id) === term || `${q.kategori} ${plain(q.soal)}`.toLowerCase().includes(term));
       updateFooter();
-      if (!all.length) return showState("Tidak ada soal yang menunggu review", "Semua soal di t_bank_soal sudah aktif.");
+      if (!all.length) return showState("Belum ada soal", "Minta AI agent menulis soal.");
+      if (!base.length) {
+        $("list").innerHTML = `<li class="state">${filter === "draft" ? "Semua soal sudah aktif." : "Tidak ada soal di sini."}</li>`;
+        $("state").hidden = true;
+        $("layout").hidden = false;
+        select(null, false);
+        return;
+      }
       $("state").hidden = true;
       $("layout").hidden = false;
       $("list").innerHTML = shown.length
         ? shown.map((q) => `
           <li class="item${String(q.id) === String(current) ? " current" : ""}" data-id="${esc(q.id)}">
             <input type="checkbox" aria-label="Setujui soal ${esc(q.id)}" ${picked.has(String(q.id)) ? "checked" : ""}>
-            <button type="button">
-              <span class="meta">#${esc(q.id)} · kesulitan ${esc(q.kesulitan)} · ${esc(q.kategori)}</span>
+            <button type="button" title="${esc(`${q.kategori} · kesulitan ${q.kesulitan}\n${plain(q.soal).slice(0, 160)}`)}">
+              <span class="num">#${esc(q.id)}</span>
+              <span class="meta">kesulitan ${esc(q.kesulitan)} · ${esc(q.kategori)}</span>
               <span class="snippet">${esc(plain(q.soal).slice(0, 160) || "(soal kosong)")}</span>
             </button>
           </li>`).join("")
@@ -307,10 +360,10 @@
             ${reason ? `<div class="r-reason">${md(reason)}</div>` : ""}
           </div>`;
       }).join("");
-      const ruleNote = rule ? `${isGradasi ? "GRADASI" : "MUTLAK"} · ${esc(rule.skoring)}` : "kategori tidak cocok dengan rule mana pun";
+      const ruleNote = rule ? `${isGradasi ? "GRADASI" : "MUTLAK"} · ${esc(rule.skoring)}` : "kategori tidak dipakai ujian mana pun";
       const explain = String(q.penjelasan_jawaban ?? "").trim()
         ? `<div class="r-explain"><h4>Pembahasan:</h4>${md(q.penjelasan_jawaban)}</div>`
-        : `<p class="warn-empty">Pembahasan kosong: halaman review siswa tidak akan menampilkan pembahasan.</p>`;
+        : `<p class="warn-empty">Pembahasan kosong. Pengguna tidak melihat pembahasan.</p>`;
       return `
         <div class="r-card">
           <div class="r-head">
@@ -326,7 +379,39 @@
     function renderPreview() {
       const q = all.find((x) => String(x.id) === String(current));
       $("preview").innerHTML = q ? (view === "review" ? reviewView(q) : tryoutView(q)) : "";
+      renderActions(q);
       $("preview").parentElement.scrollTop = 0;
+    }
+
+    function renderFilters() {
+      $("filters").innerHTML = STATES.map(([k, t]) => {
+        const n = k === "semua" ? all.length : all.filter((q) => q.state === k).length;
+        return `<button type="button" class="tab" role="tab" data-f="${k}" aria-selected="${k === filter}">${t}<span class="n">${n}</span></button>`;
+      }).join("");
+      document.body.classList.toggle("no-check", filter !== "draft");
+    }
+
+    // Buttons depend on the question's state: draft, active, or retired.
+    const ACTIONS = {
+      draft: [["approve", "Setujui", "primary"], ["retire", "Arsipkan", "danger"]],
+      aktif: [["retire", "Arsipkan", "danger"]],
+      pensiun: [["restore", "Aktifkan lagi", "primary"]],
+    };
+    const STATE_LABEL = { draft: "Belum aktif", aktif: "Aktif", pensiun: "Arsip" };
+
+    function renderActions(q) {
+      if (!q) { $("actions").innerHTML = ""; return; }
+      const buttons = (ACTIONS[q.state] || []).map(([a, t, c]) => `<button type="button" class="btn sm ${c}" data-act="${a}">${t}</button>`).join("");
+      $("actions").innerHTML = `<span class="state-badge state-${q.state}">${STATE_LABEL[q.state]}</span>
+        <span class="meta">baris ${esc(q._row)}</span><span class="grow"></span>${buttons}
+        <button type="button" class="btn sm" data-act="edit">Edit</button>
+        <button type="button" class="btn sm" data-act="prev" aria-label="Soal sebelumnya">‹</button>
+        <button type="button" class="btn sm" data-act="next" aria-label="Soal berikutnya">›</button>`;
+    }
+
+    function setStatus(text, cls = "") {
+      $("status").textContent = text;
+      $("status").className = cls;
     }
 
     function select(id, focus = true) {
@@ -391,9 +476,9 @@
       try {
         const done = await run("approveQuestions", ids);
         done.forEach((id) => picked.delete(String(id)));
-        all = all.filter((q) => !done.includes(String(q.id)));
-        $("status").textContent = `${done.length} soal disetujui. Export to D1 agar tampil ke siswa.`;
-        $("status").className = "ok";
+        all.forEach((q) => { if (done.includes(String(q.id))) q.state = "aktif"; });
+        setStatus(`${done.length} soal disetujui. Klik Kirim ke aplikasi.`, "ok");
+        renderFilters();
         renderList();
       } catch (e) {
         $("status").textContent = `Gagal: ${e.message}`;
@@ -402,8 +487,71 @@
       }
     });
 
-    run("getPendingQuestions")
-      .then((res) => { all = res.questions || []; rules = res.rules || []; renderList(); })
+    function setListFull(full) {
+      document.body.classList.toggle("list-full", full);
+      $("list").style.width = ""; // drop a width set by dragging, so the mode's width applies
+      $("toggleList").setAttribute("aria-pressed", String(full));
+      $("toggleList").textContent = full ? "Daftar ringkas" : "Daftar lengkap";
+      try { localStorage.setItem("tuntasin.listFull", full ? "1" : "0"); } catch (e) {}
+    }
+    try { if (localStorage.getItem("tuntasin.listFull") === "1") setListFull(true); } catch (e) {}
+    $("toggleList").addEventListener("click", () => setListFull(!document.body.classList.contains("list-full")));
+
+    $("filters").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-f]");
+      if (!b) return;
+      filter = b.dataset.f;
+      renderFilters();
+      renderList();
+    });
+
+    $("actions").addEventListener("click", async (e) => {
+      const b = e.target.closest("button[data-act]");
+      if (!b) return;
+      const act = b.dataset.act;
+      const q = all.find((x) => String(x.id) === String(current));
+      if (act === "prev") return move(-1);
+      if (act === "next") return move(1);
+      if (!q) return;
+      if (act === "edit") return run("showQuestionForm", q.id);
+      // Retiring asks once more, inline (no browser confirm in dialogs).
+      if (act === "retire" && b.dataset.sure !== "1") {
+        b.dataset.sure = "1";
+        b.textContent = "Yakin arsipkan?";
+        return;
+      }
+      const fn = { approve: "approveQuestions", retire: "retireQuestionIds", restore: "restoreQuestionIds" }[act];
+      const next = { approve: "aktif", retire: "pensiun", restore: "aktif" }[act];
+      const done = { approve: "disetujui", retire: "diarsipkan", restore: "diaktifkan lagi" }[act];
+      b.disabled = true;
+      setStatus("Menyimpan…");
+      try {
+        await run(fn, [String(q.id)]);
+        q.state = next;
+        picked.delete(String(q.id));
+        setStatus(`Soal ${q.id} ${done}. Klik Kirim ke aplikasi.`, "ok");
+        renderFilters();
+        renderList();
+      } catch (err) {
+        setStatus(`Gagal: ${err.message}`, "fail");
+        b.disabled = false;
+      }
+    });
+
+    run("getQuestions")
+      .then((res) => {
+        all = res.questions || [];
+        rules = res.rules || [];
+        if (filter === "auto") filter = all.some((q) => q.state === "draft") ? "draft" : "semua";
+        if (OPTS.focusId != null) {
+          const f = all.find((q) => String(q.id) === String(OPTS.focusId));
+          if (f && filter !== "semua" && f.state !== filter) filter = f.state;
+          current = OPTS.focusId;
+        }
+        renderFilters();
+        renderList();
+        if (OPTS.focusId != null) select(OPTS.focusId);
+      })
       .catch((e) => showState("Gagal memuat soal", e.message));
   </script>
 </body>

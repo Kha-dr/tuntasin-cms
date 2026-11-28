@@ -1,14 +1,14 @@
 /**
  * Daily health check: emails every sheet collaborator when something would
  * break the app for students. Sends nothing on a healthy day, so it never nags.
- * Menu: TuntasIn -> Cek kesehatan sekarang / Aktifkan cek harian.
+ * Menu: TuntasIn -> Cek kesehatan sekarang / Pengaturan -> Aktifkan cek harian.
  * Cost: none (Apps Script triggers and MailApp are free within daily quotas).
  */
 
 function findHealthIssues_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const read = (name) => {
-    const sh = ss.getSheetByName(name);
+    const sh = getTab_(ss, name);
     const last = lastDataRow_(sh);
     if (last < 2) return [];
     const values = sh.getRange(1, 1, last, sh.getLastColumn()).getDisplayValues();
@@ -28,12 +28,12 @@ function findHealthIssues_() {
   const issues = [];
   blueprints.forEach((bp) => {
     if (bp.rule_komposisi.charAt(0) === "#") {
-      issues.push(`t_blueprint_ujian baris ${bp._row} (${bp.id_jenis}): rule_komposisi menampilkan ${bp.rule_komposisi}. Export akan berhenti sampai ini diperbaiki.`);
+      issues.push(`Paket Tryout baris ${bp._row} (${bp.id_jenis}): rule_komposisi menampilkan ${bp.rule_komposisi}. Export akan berhenti sampai ini diperbaiki.`);
     }
     if (bp.status_aktif !== "1") return;
     const own = rules.filter((r) => r.id_jenis === bp.id_jenis);
     if (!own.length) {
-      issues.push(`Tryout AKTIF "${bp.id_jenis}" tidak punya aturan soal (rule_komposisi []). Siswa yang membukanya akan mendapat error.`);
+      issues.push(`Tryout AKTIF "${bp.id_jenis}" tidak punya aturan soal (rule_komposisi []). Pengguna yang membukanya akan mendapat error.`);
       return;
     }
     own.forEach((r) => {
@@ -55,11 +55,11 @@ function dailyHealthCheck() {
   const emails = healthRecipients_(ss);
   if (!emails.length) return;
   const body = [
-    `Cek harian TuntasIn menemukan ${result.issues.length} masalah yang berdampak ke siswa:`,
+    `Cek harian TuntasIn menemukan ${result.issues.length} masalah yang berdampak ke pengguna:`,
     "",
     ...result.issues.map((i, n) => `${n + 1}. ${i}`),
     "",
-    `Info: ${result.pending} soal berstatus 0 (menunggu review atau dipensiunkan). Buka TuntasIn -> Review soal baru untuk meninjau.`,
+    `Info: ${result.pending} soal berstatus 0 (belum aktif atau diarsipkan). Buka TuntasIn -> View Soal untuk meninjau.`,
     "",
     `Sheet: ${ss.getUrl()}`,
     "Email ini hanya dikirim jika ada masalah. Matikan lewat TuntasIn -> Matikan cek harian.",

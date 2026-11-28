@@ -35,6 +35,11 @@ const ID_HIGH_WATER_PROP = "T_BANK_SOAL_LAST_ID";
 const WEBHOOK_URL =
   "https://script.google.com/macros/s/AKfycbywOwX051eQ7bMsGxXczJXLjaPeb2pt4VxJ-c1XhuH4xAWkCObVf9vlnCD8BI9vh14j/exec";
 
+// For HtmlService templates: JSON that is safe inside <script> ("<" escaped).
+function jsonForHtml_(value) {
+  return JSON.stringify(value === undefined ? null : value).replace(/</g, "\\u003c");
+}
+
 function jsonOut_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(
     ContentService.MimeType.JSON,
@@ -64,7 +69,7 @@ function lastDataRow_(sheet) {
 }
 
 function readSheet_(ss, name) {
-  const sheet = ss.getSheetByName(name);
+  const sheet = getTab_(ss, name);
   if (!sheet) throw new Error(`Sheet not found: ${name}`);
   const last = lastDataRow_(sheet);
   const width = sheet.getLastColumn();
@@ -125,7 +130,7 @@ function doPost(e) {
 
     lock.waitLock(30000);
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheetByName(body.sheet);
+    const sheet = getTab_(ss, body.sheet);
     if (!sheet) throw new Error(`Sheet not found: ${body.sheet}`);
     const headers = sheet
       .getRange(1, 1, 1, sheet.getLastColumn())
@@ -153,18 +158,7 @@ function doPost(e) {
       sheet.insertRowsAfter(sheet.getMaxRows(), body.rows.length - spare + 50);
     }
 
-    let nextId = null;
-    if (body.sheet === "t_bank_soal") {
-      const idCol = headers.indexOf("id");
-      const ids = last > 1
-        ? sheet.getRange(2, idCol + 1, last - 1, 1).getValues().map((r) => Number(r[0]))
-        : [];
-      // Never reuse an id, even if rows were deleted from the sheet: D1 may
-      // still hold them, and past tryout reviews point at them by id.
-      const sheetMax = ids.reduce((m, v) => (isFinite(v) && v > m ? v : m), 0);
-      const seenMax = Number(PropertiesService.getScriptProperties().getProperty(ID_HIGH_WATER_PROP)) || 0;
-      nextId = Math.max(sheetMax, seenMax) + 1;
-    }
+    let nextId = body.sheet === "t_bank_soal" ? nextSoalId_(sheet, headers, last) : null;
 
     const assignedIds = [];
     const values = body.rows.map((row) =>
@@ -233,7 +227,7 @@ function updateRows_(body) {
   if (body.updates.length > WEBHOOK_MAX_ROWS) throw new Error(`Max ${WEBHOOK_MAX_ROWS} updates per request`);
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName(body.sheet);
+  const sheet = getTab_(ss, body.sheet);
   if (!sheet) throw new Error(`Sheet not found: ${body.sheet}`);
   const last = lastDataRow_(sheet);
   const values = sheet.getRange(1, 1, last, sheet.getLastColumn()).getValues();
@@ -286,10 +280,21 @@ function updateRows_(body) {
   return { ok: true, sheet: body.sheet, updated: plan.length, cells: logRows.length, backToReview: statusCol !== -1 };
 }
 
+// Never reuse an id, even if rows were deleted from the sheet: D1 may still
+// hold them, and past tryout reviews point at them by id. The caller stores
+// the last id it hands out in ID_HIGH_WATER_PROP.
+function nextSoalId_(sheet, headers, last) {
+  const idCol = headers.indexOf("id");
+  const ids = last > 1 ? sheet.getRange(2, idCol + 1, last - 1, 1).getValues().map((r) => Number(r[0])) : [];
+  const sheetMax = ids.reduce((m, v) => (isFinite(v) && v > m ? v : m), 0);
+  const seenMax = Number(PropertiesService.getScriptProperties().getProperty(ID_HIGH_WATER_PROP)) || 0;
+  return Math.max(sheetMax, seenMax) + 1;
+}
+
 function changeLogSheet_(ss) {
-  let log = ss.getSheetByName(CHANGE_LOG_SHEET);
+  let log = getTab_(ss, CHANGE_LOG_SHEET);
   if (!log) {
-    log = ss.insertSheet(CHANGE_LOG_SHEET);
+    log = ss.insertSheet(tabTitle_(CHANGE_LOG_SHEET));
     log.getRange(1, 1, 1, 6).setValues([["waktu", "sheet", "kunci", "kolom", "nilai_lama", "nilai_baru"]]).setFontWeight("bold");
     log.setFrozenRows(1);
     log.setTabColor("#e69138");

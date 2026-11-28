@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <base target="_top">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --text: #0f172a; --muted: #64748b; --line: #e2e8f0; --bg: #f8fafc; --surface: #fff; --blue: #0f5ed7; --blue-hover: #0c4ab6; --blue-soft: #eef4ff; --green: #15803d; --red: #dc2626; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 13px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; color: var(--text); background: var(--bg); height: 100vh; display: flex; flex-direction: column; }
+    header { display: flex; gap: 4px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+    .tab { font: 600 13px "Plus Jakarta Sans", system-ui, sans-serif; border: 0; border-radius: 8px; padding: 0 14px; min-height: 36px; cursor: pointer; background: transparent; color: #475569; }
+    .tab[aria-selected="true"] { background: var(--blue-soft); color: var(--blue); }
+    .body { flex: 1; display: grid; grid-template-columns: 220px 1fr; min-height: 0; }
+    .body.single { grid-template-columns: 1fr; }
+    .body.single aside { display: none; }
+    aside { border-right: 1px solid var(--line); background: var(--surface); overflow-y: auto; padding: 10px; }
+    aside button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
+    aside button:hover { background: var(--bg); }
+    aside button[aria-current="true"] { background: var(--blue-soft); color: var(--blue); font-weight: 600; }
+    aside .new { color: var(--blue); font-weight: 600; }
+    aside .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: #cbd5e1; vertical-align: middle; }
+    aside .dot.on { background: var(--green); }
+    main { overflow-y: auto; padding: 16px 20px; min-width: 0; }
+    footer { display: flex; gap: 8px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--surface); }
+    .spacer { flex: 1; }
+    h2 { font-size: 18px; margin: 0 0 8px; }
+    .desc { background: var(--blue-soft); border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.6; margin-bottom: 14px; }
+    dl { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: 6px 14px; margin: 0; }
+    dt { color: var(--muted); }
+    dd { margin: 0; white-space: pre-wrap; }
+    .field { margin-bottom: 12px; max-width: 520px; }
+    .field label { display: block; font-weight: 600; font-size: 12px; margin-bottom: 4px; }
+    .field .help { color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .field.check label { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+    input, select, textarea { font: inherit; width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); }
+    .field.check input { width: auto; }
+    textarea { min-height: 80px; resize: vertical; }
+    input:disabled { background: var(--bg); color: var(--muted); }
+    input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+    .btn { font: inherit; font-weight: 600; border-radius: 6px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+    .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn.primary:hover:not(:disabled) { background: var(--blue-hover); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .msg { font-size: 12px; white-space: pre-line; }
+    .msg.ok { color: var(--green); font-weight: 600; }
+    .msg.fail { color: var(--red); }
+    .empty { color: var(--muted); }
+  </style>
+</head>
+
+<body>
+  <header role="tablist" aria-label="Bagian">
+    <button type="button" class="tab" role="tab" data-kind="paket">Harga Paket</button>
+    <button type="button" class="tab" role="tab" data-kind="promo">Kode Promo</button>
+    <button type="button" class="tab" role="tab" data-kind="referral">Aturan Referral</button>
+  </header>
+  <div class="body" id="body">
+    <aside aria-label="Daftar" id="list"></aside>
+    <main id="main"><p class="empty">Memuat…</p></main>
+  </div>
+  <footer>
+    <span class="msg" id="msg" role="status" aria-live="polite"></span>
+    <span class="spacer"></span>
+    <button type="button" class="btn" id="close">Tutup</button>
+    <button type="button" class="btn" id="cancel" hidden>Batal</button>
+    <button type="button" class="btn primary" id="edit" hidden>Edit</button>
+    <button type="button" class="btn primary" id="save" hidden>Simpan</button>
+  </footer>
+
+  <script>
+    const OPTS = <?!= opts ?>;
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
+    const rupiah = (n) => (String(n).trim() === "" ? "" : "Rp" + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, "."));
+
+    // Field list per kind: [column, label, type]. Types: text, number, area, check, date, paket.
+    const FIELDS = {
+      paket: [["id_paket", "Kode paket", "text"], ["nama_paket", "Nama paket", "text"], ["harga", "Harga (Rp)", "number"], ["kuota", "Kuota tryout", "number"],
+        ["jangka_waktu_hari", "Masa langganan (hari)", "number"], ["jangka_waktu_jam", "Masa langganan (jam)", "number"], ["deskripsi", "Fitur (satu per baris)", "area"],
+        ["featured", "Featured", "check"], ["status_aktif", "Paket aktif", "check"]],
+      promo: [["kode_promo", "Kode promo", "text"], ["id_paket", "Berlaku untuk paket", "paket"], ["persen_diskon", "Potongan persen (%)", "number"],
+        ["nominal_diskon", "Potongan Rupiah", "number"], ["batas_waktu", "Berlaku sampai", "date"], ["status_aktif", "Aktif", "check"]],
+      referral: [["persen_diskon", "Potongan persen untuk teman (%)", "number"], ["nominal_diskon", "Potongan Rupiah untuk teman", "number"],
+        ["min_penggunaan", "Bonus setiap berapa kali kode dipakai", "number"], ["bonus_kuota", "Bonus kuota tryout", "number"],
+        ["bonus_hari", "Bonus hari langganan", "number"], ["status_aktif", "Program aktif", "check"]],
+    };
+    const KEY = { paket: "id_paket", promo: "id", referral: "id" };
+    const TABLE = { paket: "t_paket_ujian", promo: "t_promo", referral: "t_referral_config" };
+    const NEW = { paket: "＋ Paket baru", promo: "＋ Kode promo baru" };
+
+    let data = { paket: [], promo: [], referral: [] };
+    let help = {};
+    let kind = OPTS.kind || "paket";
+    let current = null; // the row shown
+    let editing = false;
+
+    const titleOf = (r) => (kind === "paket" ? r.nama_paket || r.id_paket : kind === "promo" ? r.kode_promo : "Aturan Referral");
+
+    function setMsg(t, cls = "") { $("msg").textContent = t; $("msg").className = `msg ${cls}`; }
+
+    function renderTabs() {
+      document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.kind === kind)));
+      $("body").classList.toggle("single", kind === "referral");
+    }
+
+    function renderList() {
+      const rows = data[kind];
+      const items = rows.map((r) => `<button type="button" data-row="${r._row}" aria-current="${current && current._row === r._row}"><span class="dot${String(r.status_aktif) === "1" ? " on" : ""}"></span>${esc(titleOf(r))}</button>`).join("");
+      $("list").innerHTML = `${NEW[kind] ? `<button type="button" class="new" data-new="1">${NEW[kind]}</button>` : ""}${items || `<p class="empty">Belum ada.</p>`}`;
+    }
+
+    // "30 hari", "1 hari 3 jam", "3 jam", or none: the subscription length as one total.
+    function masa(r) {
+      const d = Number(r.jangka_waktu_hari) || 0;
+      const h = Number(r.jangka_waktu_jam) || 0;
+      const parts = [d ? `${d} hari` : "", h ? `${h} jam` : ""].filter(Boolean);
+      return parts.length ? parts.join(" ") : "Tidak ada (bukan langganan)";
+    }
+
+    function shown(f, r) {
+      const [col, , type] = f;
+      const v = r[col];
+      if (type === "check") return String(v) === "1" ? "Ya" : "Tidak";
+      if (col === "harga" || col === "nominal_diskon") return rupiah(v) || "-";
+      if (type === "date") return v ? v.replace("T", " ") : "-";
+      if (col === "id_paket" && kind === "promo") return !v || v === "*" ? "Semua paket" : v;
+      return String(v ?? "").trim() || "-";
+    }
+
+    function renderView() {
+      editing = false;
+      if (!current) {
+        $("main").innerHTML = `<p class="empty">${kind === "referral" ? "Belum ada aturan referral. Klik Edit untuk membuatnya." : "Pilih di kiri, atau buat baru."}</p>`;
+      } else {
+        $("main").innerHTML = `<h2>${esc(titleOf(current))}</h2>
+          ${current._desc ? `<div class="desc">${esc(current._desc)}</div>` : ""}
+          <dl>${FIELDS[kind].map((f) => {
+            if (f[0] === "jangka_waktu_jam") return "";
+            if (f[0] === "jangka_waktu_hari") return `<dt>Masa langganan</dt><dd>${esc(masa(current))}</dd>`;
+            return `<dt>${esc(f[1])}</dt><dd>${esc(shown(f, current))}</dd>`;
+          }).join("")}</dl>`;
+      }
+      $("edit").hidden = !current && kind !== "referral";
+      $("save").hidden = true;
+      $("cancel").hidden = true;
+      renderList();
+    }
+
+    function input(f, r, isNew) {
+      const [col, label, type] = f;
+      const v = r[col] ?? "";
+      const id = `f_${col}`;
+      const note = (help[TABLE[kind]] || {})[col];
+      const hint = note ? `<div class="help">${esc(note[1])}</div>` : "";
+      if (type === "check") return `<div class="field check"><label><input type="checkbox" id="${id}"${String(v) === "1" ? " checked" : ""}> ${esc(label)}</label>${hint}</div>`;
+      let ctl;
+      if (type === "area") ctl = `<textarea id="${id}">${esc(v)}</textarea>`;
+      else if (type === "date") ctl = `<input type="datetime-local" id="${id}" value="${esc(v)}">`;
+      else if (type === "paket") {
+        const opts = [`<option value="*"${!v || v === "*" ? " selected" : ""}>Semua paket</option>`]
+          .concat(data.paket.map((p) => `<option value="${esc(p.id_paket)}"${p.id_paket === v ? " selected" : ""}>${esc(p.nama_paket || p.id_paket)}</option>`));
+        ctl = `<select id="${id}">${opts.join("")}</select>`;
+      } else {
+        const lock = col === KEY[kind] && !isNew;
+        ctl = `<input type="${type === "number" ? "number" : "text"}" ${type === "number" ? 'min="0" step="1"' : ""} id="${id}" value="${esc(v)}"${lock ? " disabled" : ""}>`;
+        if (lock) return `<div class="field"><label for="${id}">${esc(label)}</label>${ctl}<div class="help">Tidak bisa diubah: transaksi dan kode promo memakainya.</div></div>`;
+      }
+      return `<div class="field"><label for="${id}">${esc(label)}</label>${ctl}${hint}</div>`;
+    }
+
+    function renderForm(row) {
+      editing = true;
+      const isNew = !row._row;
+      $("main").innerHTML = `<h2>${isNew ? (kind === "paket" ? "Paket baru" : kind === "promo" ? "Kode promo baru" : "Aturan Referral") : `Edit ${esc(titleOf(row))}`}</h2>
+        ${FIELDS[kind].map((f) => input(f, row, isNew)).join("")}`;
+      if (kind === "paket") {
+        const total = document.createElement("div");
+        total.className = "help";
+        total.id = "masaTotal";
+        $("f_jangka_waktu_jam").closest(".field").appendChild(total);
+        const upd = () => (total.textContent = `Total masa langganan: ${masa({ jangka_waktu_hari: $("f_jangka_waktu_hari").value, jangka_waktu_jam: $("f_jangka_waktu_jam").value })}`);
+        ["f_jangka_waktu_hari", "f_jangka_waktu_jam"].forEach((id) => $(id).addEventListener("input", upd));
+        upd();
+      }
+      $("edit").hidden = true;
+      $("save").hidden = false;
+      $("cancel").hidden = false;
+      setMsg("");
+      const first = $("main").querySelector("input:not(:disabled), select, textarea");
+      if (first) first.focus();
+    }
+
+    function readForm() {
+      const row = { _row: current && editing && current._row ? current._row : null };
+      if (current && current._row) row[KEY[kind]] = current[KEY[kind]];
+      FIELDS[kind].forEach(([col, , type]) => {
+        const el = $(`f_${col}`);
+        if (!el || el.disabled) return;
+        row[col] = type === "check" ? (el.checked ? "1" : "0") : el.value;
+      });
+      return row;
+    }
+
+    function selectRow(rowNum) {
+      current = data[kind].find((r) => r._row === rowNum) || null;
+      renderView();
+    }
+
+    function switchKind(k, focus) {
+      kind = k;
+      renderTabs();
+      const rows = data[kind];
+      current = rows.find((r) => focus != null && String(r[KEY[kind]]) === String(focus)) || rows[0] || null;
+      setMsg("");
+      renderView();
+    }
+
+    document.querySelector("header").addEventListener("click", (e) => {
+      const b = e.target.closest(".tab");
+      if (b) switchKind(b.dataset.kind);
+    });
+    $("list").addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.new) { current = null; renderForm({ status_aktif: "1", id_paket: kind === "promo" ? "*" : "" }); return; }
+      selectRow(Number(b.dataset.row));
+    });
+    $("edit").addEventListener("click", () => renderForm(current ? { ...current } : { id: "1", status_aktif: "1" }));
+    $("cancel").addEventListener("click", () => { setMsg(""); renderView(); });
+    $("close").addEventListener("click", () => google.script.host.close());
+    $("save").addEventListener("click", async () => {
+      const row = readForm();
+      if (kind === "referral" && !row._row) row.id = "1";
+      $("save").disabled = true;
+      setMsg("Menyimpan…");
+      try {
+        const key = await run("saveSalesRow", kind, row);
+        data = await run("getSalesData");
+        current = data[kind].find((r) => String(r[KEY[kind]]) === String(key)) || null;
+        renderView();
+        setMsg("Tersimpan. Klik Kirim ke aplikasi agar berlaku.", "ok");
+      } catch (err) {
+        setMsg(String(err.message).replace(/^Error: /, ""), "fail");
+      } finally {
+        $("save").disabled = false;
+      }
+    });
+
+    Promise.all([run("getSalesData"), run("getColumnHelp")])
+      .then(([d, h]) => { data = d; help = h || {}; switchKind(kind, OPTS.focus); })
+      .catch((e) => { $("main").innerHTML = `<p class="msg fail">Gagal memuat: ${esc(e.message)}</p>`; });
+  </script>
+</body>
+
+</html>

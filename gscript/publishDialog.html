@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <base target="_top">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* TuntasIn brand, same tokens as the panel and the other dialogs. */
+    :root {
+      --text: #0f172a; --muted: #64748b; --line: #e2e8f0; --bg: #f8fafc; --surface: #fff;
+      --blue: #0f5ed7; --blue-hover: #0c4ab6; --blue-soft: #eef4ff; --green: #15803d; --red: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 13px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; color: var(--text); background: var(--bg); display: flex; flex-direction: column; height: 100vh; }
+    main { flex: 1; overflow-y: auto; padding: 16px; }
+    footer { display: flex; gap: 8px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--surface); }
+    .spacer { flex: 1; }
+    h2 { font-size: 13px; margin: 0 0 8px; }
+    .choose { display: grid; gap: 10px; }
+    .choice { text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; cursor: pointer; font: inherit; color: var(--text); }
+    .choice:hover:not(:disabled) { border-color: var(--blue); background: var(--blue-soft); }
+    .choice:disabled { opacity: .5; cursor: not-allowed; }
+    .choice b { display: block; }
+    .choice span { color: var(--muted); font-size: 12px; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
+    li.same { opacity: .6; }
+    li label { display: contents; cursor: pointer; }
+    li input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--blue); cursor: pointer; }
+    .mark { font-weight: 700; text-align: center; }
+    .mark.ok { color: var(--green); }
+    .mark.fail { color: var(--red); }
+    .label { font-weight: 600; }
+    .sub { color: var(--muted); font-size: 12px; }
+    .warn { color: var(--red); font-size: 12px; font-weight: 600; }
+    .state { color: var(--muted); padding: 24px 0; text-align: center; }
+    button { font: inherit; font-weight: 600; border-radius: 6px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+    button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    button.primary:hover:not(:disabled) { background: var(--blue-hover); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  </style>
+</head>
+
+<body>
+  <main>
+    <section id="start">
+      <h2>Bandingkan dulu dengan aplikasi</h2>
+      <div class="choose">
+        <button type="button" class="choice" id="cmpActive"><b>Bandingkan tab ini</b><span id="activeLabel"></span></button>
+        <button type="button" class="choice" id="cmpAll"><b>Bandingkan semua tab kecuali Bank Soal</b><span>Paket Tryout, Harga Paket, Kode Promo, Aturan Referral, Blog, Janji Layanan</span></button>
+      </div>
+      <p class="warn" style="margin-top:10px">Bank Soal tidak ikut di sini karena paling besar dan paling sering berubah. Kirim sendiri: buka tab Bank Soal, lalu pilih Bandingkan tab ini.</p>
+    </section>
+    <div class="state" id="state" role="status" hidden>Membandingkan dengan aplikasi…</div>
+    <section id="changes" hidden>
+      <h2 id="title"></h2>
+      <ul id="list"></ul>
+    </section>
+  </main>
+  <footer>
+    <span class="sub" id="hint"></span>
+    <span class="spacer"></span>
+    <button type="button" id="back" hidden>Bandingkan lagi</button>
+    <button type="button" id="close">Tutup</button>
+    <button type="button" class="primary" id="send" hidden>Kirim</button>
+  </footer>
+
+  <script>
+    const ACTIVE = <?!= active ?>;
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
+    let tabs = [];
+
+    if (ACTIVE) $("activeLabel").textContent = ACTIVE.label;
+    else {
+      $("cmpActive").disabled = true;
+      $("activeLabel").textContent = "Tab yang sedang dibuka tidak dikirim ke aplikasi.";
+    }
+
+    function counts(t) {
+      const parts = [];
+      if (t.added) parts.push(`${t.added} baru`);
+      if (t.changed) parts.push(`${t.changed} diubah`);
+      if (t.deleted) parts.push(`${t.deleted} dihapus`);
+      return parts.join(", ");
+    }
+
+    function show(view) {
+      $("start").hidden = view !== "start";
+      $("state").hidden = view !== "state";
+      $("changes").hidden = view !== "changes";
+      $("back").hidden = view !== "changes";
+    }
+
+    function picked() {
+      return [...document.querySelectorAll("#list input:checked")].map((i) => i.value);
+    }
+
+    function updateSend() {
+      const n = picked().length;
+      $("send").hidden = !tabs.some((t) => t.changes);
+      $("send").disabled = n === 0;
+      $("send").textContent = n ? `Kirim ${n} tab` : "Pilih tab yang dikirim";
+    }
+
+    // Changed tabs get a checkbox (ticked); blocked, failed and unchanged tabs are listed without one.
+    function showPreview(result) {
+      tabs = result;
+      const order = (t) => (t.changes ? 0 : t.blocked || t.error ? 1 : 2);
+      const rows = [...tabs].sort((a, b) => order(a) - order(b)).map((t) => {
+        if (t.error || t.blocked) {
+          return `<li><span class="mark fail" aria-hidden="true">!</span><div><div class="label">${esc(t.label)}</div><div class="sub">${esc(t.error || t.blocked)}</div></div></li>`;
+        }
+        if (!t.changes) {
+          return `<li class="same"><span class="mark ok" aria-hidden="true">✓</span><div><div class="label">${esc(t.label)}</div><div class="sub">Sudah sama dengan aplikasi</div></div></li>`;
+        }
+        const del = t.deleted ? `<div class="warn">${t.deleted} baris akan dihapus dari aplikasi (tidak ada di sheet).</div>` : "";
+        return `<li><label><input type="checkbox" value="${esc(t.id)}" checked>
+          <div><div class="label">${esc(t.label)}</div><div class="sub">${esc(counts(t))} · tampil di aplikasi ${esc(t.inApp)}</div>${del}</div></label></li>`;
+      }).join("");
+      const changed = tabs.filter((t) => t.changes).length;
+      $("title").textContent = changed ? `${changed} tab berubah. Pilih yang mau dikirim.` : "Semua sudah sama dengan aplikasi";
+      $("list").innerHTML = rows;
+      show("changes");
+      updateSend();
+    }
+
+    async function compare(ids) {
+      show("state");
+      $("send").hidden = true;
+      try {
+        showPreview(await run("getPublishPreview", ids));
+      } catch (e) {
+        $("state").textContent = `Gagal membandingkan: ${e.message}`;
+      }
+    }
+
+    function showResults(results) {
+      $("title").textContent = results.every((r) => r.ok) ? "Selesai. Aplikasi sudah sama dengan sheet." : "Selesai, tapi ada yang gagal";
+      $("list").innerHTML = results.map((r) => `<li><span class="mark ${r.ok ? "ok" : "fail"}" aria-hidden="true">${r.ok ? "✓" : "!"}</span><div><div class="label">${esc(r.label)}</div><div class="sub">${esc(r.text)}</div></div></li>`).join("");
+      $("send").hidden = true;
+      $("close").focus();
+    }
+
+    $("cmpActive").addEventListener("click", () => compare([ACTIVE.id]));
+    // Bank Soal is compared on its own (from its tab), never in "all".
+    const ALL_BUT_SOAL = ["t_blueprint_ujian", "t_paket_ujian", "t_promo", "t_referral_config", "t_blogs", "t_sla"];
+    $("cmpAll").addEventListener("click", () => compare(ALL_BUT_SOAL));
+    $("back").addEventListener("click", () => { show("start"); $("send").hidden = true; });
+    $("list").addEventListener("change", updateSend);
+    $("close").addEventListener("click", () => google.script.host.close());
+    $("send").addEventListener("click", async () => {
+      const ids = picked();
+      if (!ids.length) return;
+      $("send").disabled = $("close").disabled = $("back").disabled = true;
+      $("send").textContent = "Mengirim…";
+      $("hint").textContent = "Jangan tutup jendela ini.";
+      try {
+        showResults(await run("publishChanges", ids));
+      } catch (e) {
+        $("title").textContent = "Gagal mengirim";
+        $("list").innerHTML = `<li><span class="mark fail" aria-hidden="true">!</span><div><div class="label">Error</div><div class="sub">${esc(e.message)}</div></div></li>`;
+      } finally {
+        $("send").disabled = $("close").disabled = $("back").disabled = false;
+        $("hint").textContent = "";
+      }
+    });
+
+    (ACTIVE ? $("cmpActive") : $("cmpAll")).focus();
+  </script>
+</body>
+
+</html>

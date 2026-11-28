@@ -1,31 +1,33 @@
 /**
- * Creates a custom menu in Google Sheets when the spreadsheet opens.
+ * TuntasIn menu: the backup way in. The main way in is the side panel and the
+ * welcome pop-up (panel.js), which list the same tasks in the same order.
  */
 function onOpen() {
-  SpreadsheetApp.getUi()
-    .createMenu("TuntasIn")
-    .addItem("D1 Sync (Export / Import)", "showSidebar")
-    .addItem("Review soal baru", "showReviewDialog")
-    .addItem("Cek kesehatan sekarang", "runHealthCheckNow")
+  const ui = SpreadsheetApp.getUi();
+  ui.createMenu("TuntasIn")
+    .addItem("Buka panel TuntasIn", "showPanel")
+    .addItem("Minta bantuan AI", "showWelcome")
     .addSeparator()
-    .addItem("Setup / Format Sheets", "setupSheets")
-    .addItem("Aktifkan cek harian (email)", "enableDailyHealthCheck")
-    .addItem("Matikan cek harian", "disableDailyHealthCheck")
-    .addItem("Rotate Access Code", "rotateAccessCode")
+    .addItem("View Soal", "showQuestionSearch")
+    .addSeparator()
+    .addItem("Atur Paket Tryout", "showExamDialog")
+    .addItem("Penjualan & Promo", "showSalesDialog")
+    .addSeparator()
+    .addItem("Kirim ke aplikasi", "showPublishDialog")
+    .addSubMenu(ui.createMenu("Pengaturan")
+      .addItem("Setup / format sheet", "setupSheets")
+      .addItem("Sinkron manual per tab", "showSidebar")
+      .addItem("Cek kesehatan sekarang", "runHealthCheckNow")
+      .addItem("Aktifkan cek harian (email)", "enableDailyHealthCheck")
+      .addItem("Matikan cek harian", "disableDailyHealthCheck")
+      .addItem("Ganti kode akses AI", "rotateAccessCode"))
     .addToUi();
-  try {
-    refreshAgentPrompt_();
-  } catch (err) {
-    // Viewers can't write; the menu must still load.
-  }
 }
 
-/**
- * Opens the sidebar UI.
- */
+/** Opens the manual per-tab import/export sidebar. */
 function showSidebar() {
   const html = HtmlService.createHtmlOutputFromFile("sidebar")
-    .setTitle("TuntasIn D1 Sync")
+    .setTitle("Sinkron manual")
     .setWidth(300);
   SpreadsheetApp.getUi().showSidebar(html);
 }

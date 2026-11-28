@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <base target="_top">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --text: #0f172a; --muted: #64748b; --line: #e2e8f0; --bg: #f8fafc; --surface: #fff; --blue: #0f5ed7; --blue-hover: #0c4ab6; --blue-soft: #eef4ff; --green: #15803d; --red: #dc2626; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 13px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; color: var(--text); background: var(--bg); display: flex; flex-direction: column; height: 100vh; }
+    main { flex: 1; overflow-y: auto; padding: 16px 20px; }
+    footer { display: flex; gap: 8px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--surface); }
+    .spacer { flex: 1; }
+    .row { display: grid; grid-template-columns: 1fr 140px; gap: 12px; margin-bottom: 12px; }
+    label, .label { display: block; font-weight: 600; font-size: 12px; margin-bottom: 4px; }
+    .help { color: var(--muted); font-weight: 400; }
+    input, select, textarea { font: inherit; width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); }
+    textarea { resize: vertical; min-height: 40px; }
+    #soal { min-height: 110px; }
+    #penjelasan_jawaban { min-height: 70px; }
+    input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+    .opt { display: grid; grid-template-columns: 28px 1fr 1fr; gap: 8px; align-items: start; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); margin-bottom: 8px; }
+    .opt.key { border-color: var(--green); background: #f0fdf4; }
+    .opt .letter { font-weight: 700; text-align: center; padding-top: 6px; }
+    .opt .pick { display: flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; color: var(--green); margin-top: 4px; }
+    .opt .pick input { width: auto; }
+    .opt textarea { min-height: 34px; }
+    .head { display: grid; grid-template-columns: 28px 1fr 1fr; gap: 8px; font-size: 11px; color: var(--muted); font-weight: 600; padding: 0 8px; margin-bottom: 4px; }
+    #rankWrap { margin-bottom: 12px; }
+    .btn { font: inherit; font-weight: 600; border-radius: 6px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+    .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn.primary:hover { background: var(--blue-hover); }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .msg { font-size: 12px; white-space: pre-line; }
+    .msg.ok { color: var(--green); font-weight: 600; }
+    .msg.fail { color: var(--red); }
+  </style>
+</head>
+
+<body>
+  <main id="form" aria-busy="true"><p class="help">Memuat…</p></main>
+  <footer>
+    <span class="msg" id="msg" role="status" aria-live="polite"></span>
+    <span class="spacer"></span>
+    <button type="button" class="btn" id="back">Kembali</button>
+    <button type="button" class="btn" id="saveView">Simpan &amp; pratinjau</button>
+    <button type="button" class="btn primary" id="save">Simpan</button>
+  </footer>
+  <datalist id="cats"></datalist>
+
+  <script>
+    const ID = <?!= id ?>;
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
+    const L = ["a", "b", "c", "d", "e"];
+    let rules = [];
+    let savedId = ID;
+
+    // Most specific rule for the kategori (same walk-up as the app's scoring).
+    function isGradasi(kat) {
+      const parts = String(kat || "").split("/");
+      while (parts.length) {
+        const r = rules.find((x) => x.kategori === parts.join("/"));
+        if (r) return String(r.skoring).startsWith("GRADASI");
+        parts.pop();
+      }
+      return false;
+    }
+
+    function render(q) {
+      q = q || {};
+      const key = String(q.kunci_jawaban || "").trim().toUpperCase();
+      $("form").innerHTML = `
+        <div class="row">
+          <div><label for="kategori">Kategori <span class="help">(mis. SKD/TIU/Analitis)</span></label><input id="kategori" list="cats" value="${esc(q.kategori)}"></div>
+          <div><label for="kesulitan">Kesulitan <span class="help">(1 mudah, 10 sulit)</span></label>
+            <select id="kesulitan">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option${Number(q.kesulitan) === n ? " selected" : ""}>${n}</option>`).join("")}</select></div>
+        </div>
+        <div style="margin-bottom:12px"><label for="soal">Soal <span class="help">(Markdown, rumus $...$, SVG)</span></label><textarea id="soal">${esc(q.soal)}</textarea></div>
+        <div id="rankWrap" hidden><label for="rank">Urutan skor, tertinggi dulu <span class="help">(mis. B,A,E,C,D)</span></label><input id="rank" value="${esc(key.includes(",") ? key : "")}"></div>
+        <div class="head"><span></span><span>Pilihan jawaban</span><span>Alasan</span></div>
+        ${L.map((l) => `
+          <div class="opt${key === l.toUpperCase() ? " key" : ""}" data-l="${l}">
+            <div class="letter">${l.toUpperCase()}</div>
+            <div><textarea id="opsi_${l}" aria-label="Pilihan ${l.toUpperCase()}">${esc(q["opsi_" + l])}</textarea>
+              <label class="pick"><input type="radio" name="key" value="${l.toUpperCase()}"${key === l.toUpperCase() ? " checked" : ""}> Jawaban benar</label></div>
+            <textarea id="alasan_${l}" aria-label="Alasan ${l.toUpperCase()}">${esc(q["alasan_" + l])}</textarea>
+          </div>`).join("")}
+        <div style="margin-top:4px"><label for="penjelasan_jawaban">Pembahasan</label><textarea id="penjelasan_jawaban">${esc(q.penjelasan_jawaban)}</textarea></div>`;
+      $("form").removeAttribute("aria-busy");
+      updateKeyMode();
+    }
+
+    function updateKeyMode() {
+      const grad = isGradasi($("kategori").value.trim());
+      $("rankWrap").hidden = !grad;
+      document.querySelectorAll(".pick").forEach((p) => (p.hidden = grad));
+    }
+
+    function read() {
+      const q = { id: savedId, kategori: $("kategori").value.trim(), kesulitan: $("kesulitan").value, soal: $("soal").value, penjelasan_jawaban: $("penjelasan_jawaban").value };
+      L.forEach((l) => { q["opsi_" + l] = $("opsi_" + l).value; q["alasan_" + l] = $("alasan_" + l).value; });
+      const picked = document.querySelector('input[name="key"]:checked');
+      q.kunci_jawaban = isGradasi(q.kategori) ? $("rank").value.trim() : picked ? picked.value : "";
+      return q;
+    }
+
+    function setMsg(text, cls = "") { $("msg").textContent = text; $("msg").className = `msg ${cls}`; }
+
+    async function save(thenView) {
+      $("save").disabled = $("saveView").disabled = true;
+      setMsg("Menyimpan…");
+      try {
+        savedId = await run("saveQuestion", read());
+        if (thenView) return run("showQuestionBrowser", { filter: "semua", focusId: savedId });
+        setMsg(`Soal ${savedId} disimpan.`, "ok");
+      } catch (e) {
+        setMsg(String(e.message).replace(/^Error: /, ""), "fail");
+      } finally {
+        $("save").disabled = $("saveView").disabled = false;
+      }
+    }
+
+    $("form").addEventListener("input", (e) => { if (e.target.id === "kategori") updateKeyMode(); });
+    $("form").addEventListener("change", (e) => {
+      if (e.target.name === "key") document.querySelectorAll(".opt").forEach((o) => o.classList.toggle("key", o.dataset.l.toUpperCase() === e.target.value));
+    });
+    $("save").addEventListener("click", () => save(false));
+    $("saveView").addEventListener("click", () => save(true));
+    $("back").addEventListener("click", () => run("showQuestionBrowser", { filter: "semua", focusId: ID }));
+
+    run("getQuestionForm", ID)
+      .then((d) => {
+        rules = d.rules || [];
+        $("cats").innerHTML = d.categories.map((c) => `<option value="${esc(c)}">`).join("");
+        render(d.question);
+        $("soal").focus();
+      })
+      .catch((e) => { $("form").innerHTML = `<p class="msg fail">Gagal memuat: ${esc(e.message)}</p>`; });
+  </script>
+</body>
+
+</html>

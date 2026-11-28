@@ -46,7 +46,7 @@ function idList_(ids) {
 function agentTables_(tables) {
   const list = Array.isArray(tables) && tables.length ? tables : AGENT_EXPORT_TABLES;
   list.forEach((t) => {
-    if (!AGENT_EXPORT_TABLES.includes(t)) throw new Error(`The AI cannot export "${t}". Use TuntasIn → D1 Sync in the sheet.`);
+    if (!AGENT_EXPORT_TABLES.includes(t)) throw new Error(`The AI cannot export "${t}". Use Kirim ke aplikasi in the sheet.`);
   });
   return list;
 }
@@ -54,7 +54,7 @@ function agentTables_(tables) {
 /** Sets status_aktif on rows found by keyCol; returns the keys changed. */
 function setStatus_(sheetName, keyCol, keys, value, note, hide) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName(sheetName);
+  const sheet = getTab_(ss, sheetName);
   const last = lastDataRow_(sheet);
   const values = sheet.getRange(1, 1, last, sheet.getLastColumn()).getValues();
   const headers = values[0].map(String);
@@ -87,11 +87,20 @@ function setStatus_(sheetName, keyCol, keys, value, note, hide) {
 }
 
 // Retired questions stay in the sheet (past tryouts point to their id), hidden and inactive.
-function retireQuestions_(ids) {
-  return setStatus_("t_bank_soal", "id", ids, 0, "retired by AI", true);
+function retireQuestions_(ids, note) {
+  return setStatus_("t_bank_soal", "id", ids, 0, note || "retired by AI", true);
 }
 
 function setExamActive_(ids) {
+  // Same check as the Atur Paket Tryout form: nothing is switched on if any paket is short.
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const rules = readTable_(getTab_(ss, "rule_komposisi__t_blueprint_ujian")).rows;
+  const problems = [];
+  ids.forEach((id) => {
+    const sections = rules.filter((r) => String(r.id_jenis).trim() === id);
+    shortSections_(ss, sections).forEach((m) => problems.push(`${id}: ${m}`));
+  });
+  if (problems.length) throw new Error(`Cannot activate. ${problems.join("; ")}. Write and approve the missing questions first.`);
   return setStatus_("t_blueprint_ujian", "id_jenis", ids, 1, "activated by AI", false);
 }
 
@@ -113,14 +122,7 @@ function exportTable_(table) {
   const data = getSheetDataForExport(table);
   const blocked = exportBlockReason_(table, data);
   if (blocked) return { table: table, sent: 0, error: blocked };
-  // Questions go in chunks (insert = upsert); other tables are replaced in one D1 batch.
-  const upsert = table === "t_bank_soal";
-  const size = upsert ? EXPORT_CHUNK_SIZE : data.rows.length;
-  for (let i = 0; i < data.rows.length; i += size) {
-    exportToD1(upsert ? "insert" : "replace", table, data.headers, data.rows.slice(i, i + size), i === 0);
-  }
-  const log = changeLogSheet_(SpreadsheetApp.getActiveSpreadsheet());
-  log.appendRow([new Date(), table, "-", "export", "", `${data.rows.length} rows sent to the app by AI (${data.diff.added} new, ${data.diff.changed} changed)`]);
+  sendTable_(table, data, "oleh AI");
   return { table: table, sent: data.rows.length, diff: data.diff };
 }
 
@@ -132,8 +134,10 @@ function doctor_() {
     fetchWorker("/export", { table: "CHECK_AUTH" });
     out.worker.status = "ok";
   } catch (e) {
-    out.worker.status = e.message === "NOT_CONFIGURED" ? "not configured" : e.message === "AUTH_FAILED" ? "access rejected" : "ok";
-    if (out.worker.status === "ok") out.worker.note = e.message; // the Worker answered, so auth passed
+    const auth = e.message.indexOf("AUTH_FAILED") === 0;
+    out.worker.status = e.message === "NOT_CONFIGURED" ? "not configured" : auth ? "access rejected" : "ok";
+    if (auth) out.worker.help = authHelp_(e.message);
+    // Any other error came from the Worker itself, so auth passed.
   }
   try {
     out.health = findHealthIssues_();
@@ -149,6 +153,8 @@ function doctor_() {
       }
     });
   }
-  out.dailyCheck = ScriptApp.getProjectTriggers().some((t) => t.getHandlerFunction() === "dailyHealthCheck");
+  const triggers = ScriptApp.getProjectTriggers().map((t) => t.getHandlerFunction());
+  out.dailyCheck = triggers.indexOf("dailyHealthCheck") !== -1;
+  out.openPopup = triggers.indexOf("onOpenInstalled") !== -1;
   return out;
 }

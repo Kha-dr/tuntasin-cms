@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <base target="_top">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Same renderer and versions as the app's Markdown component (see reviewDialog.html). -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.17.0/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked@18.0.5/lib/marked.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.17.0/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked-katex-extension@5.1.10/lib/index.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.8/dist/purify.min.js"></script>
+  <style>
+    body { margin: 0; font: 15px/1.625 "Plus Jakarta Sans", system-ui, sans-serif; color: #0f172a; background: #fff; }
+    article { max-width: 720px; margin: 0 auto; padding: 24px; }
+    h1.title { font-size: 1.875rem; font-weight: 800; margin: 0 0 1.5rem; line-height: 1.2; }
+    /* .markdown-body (tuntasin src/routes/layout.css) */
+    .markdown-body h1 { margin: 0 0 1rem; font-size: 1.5rem; font-weight: 800; }
+    .markdown-body h2 { margin: 2rem 0 1rem; font-size: 1.25rem; font-weight: 700; }
+    .markdown-body h3 { margin: 1.5rem 0 .75rem; font-size: 1.125rem; font-weight: 700; }
+    .markdown-body p { margin: 0 0 1rem; }
+    .markdown-body ul { margin: 0 0 1rem; list-style: disc; padding-left: 1.5rem; }
+    .markdown-body ol { margin: 0 0 1rem; list-style: decimal; padding-left: 1.5rem; }
+    .markdown-body a { color: #0f5ed7; text-decoration: underline; }
+    .markdown-body blockquote { margin: 0 0 1rem; border-left: 4px solid #e2e8f0; padding-left: 1rem; color: #475569; }
+    .markdown-body img { max-width: 100%; height: auto; }
+    .markdown-body table { border-collapse: collapse; margin-bottom: 1rem; }
+    .markdown-body th, .markdown-body td { border: 1px solid #e2e8f0; padding: .5rem .75rem; }
+  </style>
+</head>
+
+<body>
+  <article>
+    <h1 class="title" id="title"></h1>
+    <div class="markdown-body" id="body"></div>
+  </article>
+  <script>
+    const POST = <?!= post ?>;
+    marked.use(markedKatex({ throwOnError: false, displayMode: false }));
+    document.getElementById("title").textContent = POST.judul || "(tanpa judul)";
+    document.getElementById("body").innerHTML = DOMPurify.sanitize(marked.parse(String(POST.konten || "")));
+  </script>
+</body>
+
+</html>

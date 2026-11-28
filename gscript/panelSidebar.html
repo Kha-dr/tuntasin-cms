@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <base target="_top">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --text: #0f172a; --muted: #64748b; --line: #e2e8f0; --bg: #f8fafc; --surface: #fff; --blue: #0f5ed7; --blue-hover: #0c4ab6; --blue-soft: #eef4ff; --teal: #18c9c8; --green: #15803d; --red: #dc2626; --amber: #b45309; }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin: 0; font: 13px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; color: var(--text); background: var(--bg); display: flex; flex-direction: column; }
+    header { padding: 14px 14px 10px; }
+    .wordmark { font-weight: 800; font-size: 16px; color: var(--blue); }
+    main { flex: 1; overflow-y: auto; padding: 0 12px 12px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+    .card h2 { font-size: 13px; margin: 0 0 6px; }
+    .sub { color: var(--muted); font-size: 12px; }
+    .about { color: var(--muted); font-size: 12px; margin: 0 0 8px; }
+    .col { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 6px 0 8px; font-size: 12.5px; }
+    .col b { display: block; font-family: ui-monospace, "Roboto Mono", monospace; font-size: 12px; margin-bottom: 2px; }
+    .col .k { color: var(--muted); font-weight: 600; }
+    .cols summary { font-weight: 600; font-size: 12px; cursor: pointer; color: var(--blue); margin-top: 4px; }
+    .cols dl { margin: 6px 0 0; font-size: 12px; }
+    .cols dt { font-family: ui-monospace, "Roboto Mono", monospace; font-weight: 700; margin-top: 6px; }
+    .cols dt.on { color: var(--blue); }
+    .cols dd { margin: 0; color: var(--text); }
+    .desc { background: var(--blue-soft); border-radius: 8px; padding: 8px 10px; margin: 6px 0 8px; font-size: 12.5px; }
+    .snippet { margin: 6px 0 8px; font-size: 12px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    ol { margin: 4px 0 0; padding-left: 18px; }
+    ol li { margin-bottom: 4px; }
+    .badge { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; }
+    .b-draft { background: #fff7e6; color: var(--amber); }
+    .b-aktif { background: #f0fdf4; color: var(--green); }
+    .b-pensiun { background: #f1f5f9; color: #475569; }
+    .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .tasks { display: grid; gap: 4px; }
+    .tasks button { text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: 6px; font: inherit; color: var(--text); cursor: pointer; }
+    .tasks button:hover { background: var(--bg); color: var(--blue); }
+    .tasks .ai { color: var(--blue); font-weight: 600; }
+    .btn { font: inherit; font-weight: 600; font-size: 12px; border-radius: 6px; padding: 6px 10px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--blue); }
+    .btn:hover:not(:disabled) { border-color: var(--blue); background: var(--blue-soft); }
+    .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn.primary:hover:not(:disabled) { background: var(--blue-hover); }
+    .btn.danger { color: var(--red); }
+    .btn.block { display: block; width: 100%; padding: 9px; font-size: 13px; }
+    .btn:disabled { opacity: .5; cursor: default; }
+    button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    .msg { font-size: 12px; margin-top: 6px; }
+    .msg.ok { color: var(--green); font-weight: 600; }
+    .msg.fail { color: var(--red); }
+    footer { position: relative; padding: 10px 12px 12px; border-top: 1px solid var(--line); background: var(--surface); display: grid; gap: 6px; }
+    /* Border line that fills in 1.5 s: the time until the panel checks the selected cell again. */
+    .pulse { position: absolute; top: -1px; left: 0; height: 2px; width: 0; background: var(--teal); }
+    .pulse.run { animation: pulse-fill 1.5s linear forwards; }
+    @keyframes pulse-fill { from { width: 0; } to { width: 100%; } }
+    @media (prefers-reduced-motion: reduce) { .pulse.run { animation: none; width: 100%; opacity: .4; } }
+    footer .row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .copy-src { position: absolute; left: -9999px; }
+    .prompts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .prompts li { display: flex; gap: 6px; align-items: flex-start; border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 12.5px; }
+    .prompts li span { flex: 1; }
+    /* Accordion: native <details>, so Enter/Space toggle it. */
+    .acc summary { font-weight: 700; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; border-radius: 6px; }
+    .acc summary::-webkit-details-marker { display: none; }
+    .acc summary::after { content: "+"; font-size: 16px; color: var(--muted); }
+    .acc[open] summary::after { content: "−"; }
+    .acc[open] summary { margin-bottom: 6px; }
+    .acc summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  </style>
+</head>
+
+<body>
+  <header><span class="wordmark">TuntasIn</span></header>
+  <main>
+    <section class="card" id="context" aria-live="polite"><p class="sub">Memuat…</p></section>
+    <details class="card acc" id="allTools">
+      <summary>Semua tools</summary>
+      <div class="tasks" id="tasks">
+        <button type="button" class="ai" data-tool="ai">Minta bantuan AI</button>
+        <button type="button" data-tool="soal">View Soal</button>
+        <button type="button" data-tool="paket">Atur Paket Tryout</button>
+        <button type="button" data-tool="sales">Penjualan &amp; Promo</button>
+      </div>
+      <div class="msg" id="taskMsg" role="status"></div>
+    </details>
+    <details class="card acc" id="promptBox">
+      <summary>Saran prompt AI</summary>
+      <p class="about">Salin, lalu tempel ke AI agent yang sudah memakai Install Skill AI.</p>
+      <ul class="prompts" id="prompts"></ul>
+    </details>
+  </main>
+  <footer>
+    <span class="pulse" id="pulse" aria-hidden="true"></span>
+    <button type="button" class="btn primary block" data-run="showPublishDialog">Kirim ke aplikasi</button>
+    <button type="button" class="btn block" id="copyAi">Install Skill AI</button>
+  </footer>
+  <textarea class="copy-src" id="copySrc" aria-hidden="true" tabindex="-1" readonly></textarea>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
+
+    const NOTE_TABS = ["Master Soal", "Timeline", "Website", "Marketing"];
+    const ABOUT = {
+      t_bank_soal: "Semua soal tryout. Satu baris = satu soal.",
+      t_blueprint_ujian: "Daftar paket tryout: durasi dan pengaturannya.",
+      rule_komposisi__t_blueprint_ujian: "Bagian soal tiap paket tryout: kategori, jumlah, kesulitan, penilaian.",
+      t_paket_ujian: "Paket yang dijual: harga, kuota tryout, masa akses.",
+      t_promo: "Kode promo yang bisa diketik pembeli saat bayar.",
+      t_referral_config: "Aturan program referral: potongan untuk teman, bonus untuk pemilik kode.",
+      t_blogs: "Tulisan blog di website.",
+      t_sla: "Janji layanan yang tampil di website.",
+      t_feedback_soal: "Laporan pengguna tentang soal yang salah atau membingungkan.",
+      rekap_pembayaran: "Ringkasan penjualan per hari.",
+      log_perubahan: "Catatan semua perubahan lewat menu dan AI.",
+      json_builder: "Rumus pembentuk aturan paket tryout.",
+    };
+    const about = (sheet) => (ABOUT[sheet] ? `<p class="about">${esc(ABOUT[sheet])}</p>` : "");
+    const desc = (c) => (c.item && c.item.desc ? `<div class="desc">${esc(c.item.desc)}</div>` : "");
+    // Column help: the selected cell's column first, then every column of the tab.
+    let HELP = {};
+    run("getColumnHelp").then((h) => { HELP = h || {}; lastKey = ""; });
+    function columns(c) {
+      const cols = HELP[c.sheet];
+      if (!cols) return "";
+      const cur = cols[c.col];
+      const card = cur ? `<div class="col"><b>${esc(c.col)}</b>${esc(cur[0])}<br><span class="k">Akibat:</span> ${esc(cur[1])}</div>` : "";
+      const list = Object.entries(cols).map(([k, [apa, akibat]]) => `<dt class="${k === c.col ? "on" : ""}">${esc(k)}</dt><dd>${esc(apa)} <span class="k">Akibat:</span> ${esc(akibat)}</dd>`).join("");
+      return `${card}<details class="cols"${colsOpen ? " open" : ""}><summary>Semua kolom</summary><dl>${list}</dl></details>`;
+    }
+    let colsOpen = false;
+    document.addEventListener("toggle", (e) => { if (e.target.classList && e.target.classList.contains("cols")) colsOpen = e.target.open; }, true);
+    // Short how-to per tab. Steps only; anything that changes data is a button.
+    const INFO = {
+      t_paket_ujian: { title: "Harga & kuota", note: "AI tidak bisa mengubah tab ini.", steps: [
+        "Ubah harga, kuota, atau masa aktif.",
+        "status_aktif: 1 dijual, 0 disembunyikan.",
+        "Klik Kirim ke aplikasi."] },
+      t_promo: { title: "Promo", steps: [
+        "Satu baris per kode.",
+        "id_paket: kode paket, atau * untuk semua.",
+        "Isi persen_diskon atau nominal_diskon.",
+        "batas_waktu: tanggal dan jam, mis. 2026-12-31 23:59:59.",
+        "Klik Kirim ke aplikasi."] },
+      t_referral_config: { title: "Referral", steps: [
+        "Hanya baris id 1.",
+        "persen_diskon / nominal_diskon: potongan untuk teman.",
+        "min_penggunaan: jumlah pemakaian sebelum pemilik kode dapat bonus.",
+        "Klik Kirim ke aplikasi."] },
+      t_blogs: { title: "Blog", steps: [
+        "Satu baris per tulisan. id_blog = alamat halaman (huruf kecil, pakai -).",
+        "Isi di konten_markdown.",
+        "Klik Kirim ke aplikasi."] },
+      t_sla: { title: "SLA", steps: [
+        "Satu baris per layanan. urutan = posisi.",
+        "status_aktif 0 = disembunyikan.",
+        "Klik Kirim ke aplikasi."] },
+      t_feedback_soal: { title: "Laporan pengguna", steps: [
+        "Data dari aplikasi. Jangan diubah.",
+        "Klik baris laporan, lalu Lihat soal."] },
+      rekap_pembayaran: { title: "Penjualan", steps: ["Penjualan per hari dari aplikasi. Hanya dibaca."] },
+      log_perubahan: { title: "Log perubahan", steps: ["Semua perubahan lewat menu dan AI.", "Jangan diubah."] },
+      json_builder: { title: "json_builder", steps: ["Rumus aturan ujian. Jangan diedit."] },
+    };
+    const STATE = { draft: ["Belum aktif", "b-draft"], aktif: ["Aktif", "b-aktif"], pensiun: ["Arsip", "b-pensiun"] };
+    const ACTIONS = {
+      draft: [["approve", "Setujui", "primary"], ["retire", "Arsipkan", "danger"]],
+      aktif: [["retire", "Arsipkan", "danger"]],
+      pensiun: [["restore", "Aktifkan lagi", "primary"]],
+    };
+
+    let ctx = null;
+    let lastKey = "";
+    let busy = false;
+
+    const btn = (attrs, label, cls = "") => `<button type="button" class="btn ${cls}" ${attrs}>${label}</button>`;
+    const steps = (list) => `<ol>${list.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`;
+
+    function soalCard(c) {
+      if (!c.item) return `<h2>Soal</h2>${about("t_bank_soal")}<p class="sub">Klik baris soal.</p><div class="btns">${btn('data-run="showQuestionSearch"', "View Soal", "primary")}</div>${columns(c)}`;
+      const it = c.item;
+      const [label, cls] = STATE[it.state];
+      const acts = ACTIONS[it.state].map(([a, t, k]) => btn(`data-act="${a}"`, t, k)).join("");
+      return `<h2>Soal ${esc(it.id)} <span class="badge ${cls}">${label}</span></h2>
+        <div class="sub">Baris ${c.row} · ${esc(it.kategori)}</div>
+        <div class="snippet">${esc(it.snippet || "(soal kosong)")}</div>
+        <div class="btns">${btn('data-act="preview"', "View Soal", "primary")}${btn('data-act="edit"', "Edit")}${acts}</div>
+        <div class="msg" id="ctxMsg" role="status"></div>${columns(c)}`;
+    }
+
+    // Requests a person can paste into the AI for the tab and row they are on.
+    // The AI can write and edit questions and paket; prices, promos, referral and blogs it can only explain.
+    function promptsFor(c) {
+      const it = c.item || {};
+      switch (c.sheet) {
+        // Bank Soal: formatting and getting each paket's question set ready.
+        case "t_bank_soal":
+          return it.id ? [
+            `Rapikan format soal ${it.id} sesuai standar format: baris soal, pilihan, alasan tiap pilihan, dan pembahasan.`,
+            `Rapikan format semua soal kategori ${it.kategori} supaya seragam, tunjukkan perubahannya dulu sebelum disimpan.`,
+            `Siapkan set soal ${it.kategori}: cek jumlah soal aktif per tingkat kesulitan dan sebaran kunci jawaban A sampai E, lalu lengkapi yang kurang.`,
+          ] : [
+            "Siapkan semua paket tryout aktif: setiap bagian harus punya cukup soal aktif dengan sebaran kesulitan yang diminta.",
+            "Rapikan format semua soal yang belum aktif, tunjukkan hasilnya, lalu setujui yang sudah benar.",
+            "Cek sebaran kunci jawaban di setiap kategori dan seimbangkan.",
+          ];
+        case "t_blueprint_ujian":
+        case "rule_komposisi__t_blueprint_ujian":
+          return it.id ? [
+            `Audit paket ${it.nama || it.id}: cek bagian soal, kecocokan kategori dengan Bank Soal, sebaran kesulitan, dan durasi. Laporkan dan usulkan perbaikannya.`,
+            `Apakah paket ${it.nama || it.id} punya cukup soal aktif? Tulis soal yang kurang.`,
+            `Jelaskan isi paket ${it.nama || it.id}: bagian soal, kesulitan, dan cara penilaiannya.`,
+          ] : [
+            "Audit semua paket tryout: cek bagian tanpa paket, kategori yang tidak cocok dengan Bank Soal, soal yang kurang, dan soal yang tidak terpakai. Laporkan per paket dan usulkan perbaikannya.",
+            "Buat paket tryout baru SKD lengkap: TWK, TIU, dan TKP, durasi 100 menit.",
+          ];
+        case "t_paket_ujian":
+          return [`Jelaskan apa yang didapat pembeli paket ${it.nama || "ini"} dan bandingkan dengan paket lain.`];
+        case "t_promo":
+          return [it.kode ? `Jelaskan promo ${it.kode}: potongannya berapa, untuk paket apa, sampai kapan.` : "Jelaskan semua kode promo yang masih aktif."];
+        case "t_referral_config":
+          return ["Jelaskan aturan referral sekarang dengan contoh: berapa potongan teman dan kapan pemilik kode dapat bonus."];
+        case "t_feedback_soal":
+          return it.id ? [`Baca laporan untuk soal ${it.id}. Kalau soalnya memang salah, perbaiki; kalau dobel, arsipkan.`] : ["Rangkum laporan soal terbaru dan perbaiki soal yang dilaporkan salah."];
+        case "t_blogs":
+          return ["Buat draf tulisan blog tentang strategi mengerjakan TIU. Saya akan menempelkannya sendiri ke tab Blog."];
+        default:
+          return ["Jelaskan kondisi sheet sekarang dan apa yang belum selesai."];
+      }
+    }
+    let currentPrompts = [];
+    function renderPrompts(c) {
+      currentPrompts = promptsFor(c);
+      $("prompts").innerHTML = currentPrompts.map((p, i) => `<li><span>${esc(p)}</span>${btn(`data-copy="${i}"`, "Salin")}</li>`).join("");
+    }
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (e) {
+        $("copySrc").value = text;
+        $("copySrc").select();
+        document.execCommand("copy");
+        $("copySrc").value = prompt;
+      }
+    }
+
+    function render(c) {
+      renderPrompts(c);
+      let html;
+      if (c.sheet === "t_bank_soal") html = soalCard(c);
+      else if (c.sheet === "t_blueprint_ujian" || c.sheet === "rule_komposisi__t_blueprint_ujian") {
+        html = `<h2>Paket tryout</h2>${about(c.sheet)}${c.item ? desc(c) : `<p class="sub">Klik baris paket. Ubah lewat form, bukan di tab ini.</p>`}
+          <div class="btns">${c.item ? btn(`data-exam="${esc(c.item.id)}"`, "Atur paket ini", "primary") : ""}${btn('data-exam="__new"', "Paket baru")}${btn('data-run="showExamDialog"', "Semua paket")}</div>${columns(c)}`;
+      } else if (NOTE_TABS.includes(c.sheet)) {
+        html = `<h2>${esc(c.sheet)}</h2><p class="sub">Catatan tim. Tidak dikirim ke aplikasi.</p>`;
+      } else if (INFO[c.sheet]) {
+        const info = INFO[c.sheet];
+        let extra = "";
+        if (c.sheet === "t_blogs" && c.item) extra = `<div class="btns">${btn('data-act="blog"', `Pratinjau "${esc(c.item.judul || c.item.id)}"`, "primary")}</div>`;
+        if (c.sheet === "t_feedback_soal") extra = `<div class="btns">${c.item ? btn('data-act="reported"', "Lihat soal", "primary") : ""}${btn('data-run="importReports" data-arg="t_feedback_soal" data-wait="1"', "Ambil laporan terbaru")}</div>`;
+        if (["t_paket_ujian", "t_promo", "t_referral_config"].includes(c.sheet)) extra = `<div class="btns">${btn('data-act="sales"', "Buka Penjualan & Promo", "primary")}</div>`;
+        if (c.sheet === "rekap_pembayaran") extra = `<div class="btns">${btn('data-run="importReports" data-arg="t_log_transaksi" data-wait="1"', "Ambil penjualan terbaru", "primary")}</div>`;
+        html = `<h2>${esc(info.title)}</h2>${about(c.sheet)}${info.note ? `<p class="sub">${esc(info.note)}</p>` : ""}${desc(c)}${extra}<div class="msg" id="ctxMsg" role="status"></div>${columns(c)}${steps(info.steps)}`;
+      } else {
+        html = `<h2>${esc(c.sheet)}</h2><p class="sub">Pilih tugas di bawah.</p>`;
+      }
+      $("context").innerHTML = html;
+    }
+
+    function restartPulse() {
+      const p = $("pulse");
+      p.classList.remove("run");
+      void p.offsetWidth; // restart the CSS animation
+      if (!document.hidden) p.classList.add("run");
+    }
+
+    async function tick() {
+      if (!document.hidden && !busy) {
+        try {
+          const c = await run("getPanelContext");
+          const key = JSON.stringify(c);
+          if (key !== lastKey) { lastKey = key; ctx = c; render(c); }
+        } catch (e) { /* the sheet may be busy; try again next tick */ }
+      }
+      restartPulse();
+      setTimeout(tick, 1500);
+    }
+
+    function say(id, text, cls = "") {
+      const el = $(id);
+      if (el) { el.textContent = text; el.className = `msg ${cls}`; }
+    }
+
+    // Buttons that open a dialog or run a task on the server.
+    document.addEventListener("click", async (e) => {
+      const b = e.target.closest("button");
+      if (!b || b.disabled) return;
+      const msgId = b.closest("#context") ? "ctxMsg" : "taskMsg";
+      try {
+        if (b.dataset.copy) {
+          await copyText(currentPrompts[+b.dataset.copy]);
+          b.textContent = "Tersalin ✓";
+          setTimeout(() => (b.textContent = "Salin"), 2000);
+          return;
+        }
+        if (b.dataset.tool) return await run("openTool", b.dataset.tool);
+        if (b.dataset.go) return await run("goToSheet", b.dataset.go);
+        if (b.dataset.exam) return await run("showExamDialogFor", b.dataset.exam === "__new" ? "__new" : b.dataset.exam);
+        if (b.dataset.run) {
+          if (b.dataset.wait) {
+            b.disabled = true;
+            say(msgId, "Mengambil…");
+            const res = await run(b.dataset.run, b.dataset.arg);
+            say(msgId, res.map((r) => `${r.ok ? "✓" : "✗"} ${r.label}: ${r.text}`).join(" · "), res.every((r) => r.ok) ? "ok" : "fail");
+            b.disabled = false;
+            return;
+          }
+          return await run(b.dataset.run);
+        }
+        const act = b.dataset.act;
+        if (!act || !ctx) return;
+        if (act === "preview") return await run("previewQuestionAtRow", ctx.row);
+        if (act === "edit") return await run("showQuestionForm", ctx.item.id);
+        if (act === "blog") return await run("previewBlogAtRow", ctx.row);
+        if (act === "sales") return await run("showSalesDialogAtRow", ctx.sheet, ctx.row);
+        if (act === "reported") return await run("showQuestionBrowser", { filter: "semua", focusId: ctx.item.id });
+        if (act === "retire" && b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Yakin arsipkan?"; return; }
+        busy = true;
+        b.disabled = true;
+        say("ctxMsg", "Menyimpan…");
+        await run("setQuestionStateAtRow", ctx.row, act);
+        lastKey = "";
+        busy = false;
+        say("ctxMsg", "Tersimpan. Klik Kirim ke aplikasi.", "ok");
+      } catch (err) {
+        busy = false;
+        b.disabled = false;
+        say(msgId, String(err.message).replace(/^Error: /, ""), "fail");
+      }
+    });
+
+    // Copy needs the text ready before the click (a fetch after it loses the gesture).
+    let prompt = "";
+    run("getAgentPromptText").then((p) => { prompt = p; $("copySrc").value = p; });
+    $("copyAi").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(prompt);
+      } catch (e) {
+        $("copySrc").select();
+        document.execCommand("copy");
+      }
+      $("copyAi").textContent = "Tersalin ✓";
+      setTimeout(() => ($("copyAi").textContent = "Install Skill AI"), 2000);
+    });
+
+    // Remember open/closed per browser; the panel works the same without it.
+    try {
+      if (localStorage.getItem("tuntasin.tools") === "1") $("allTools").open = true;
+      $("allTools").addEventListener("toggle", () => localStorage.setItem("tuntasin.tools", $("allTools").open ? "1" : "0"));
+      if (localStorage.getItem("tuntasin.prompts") === "1") $("promptBox").open = true;
+      $("promptBox").addEventListener("toggle", () => localStorage.setItem("tuntasin.prompts", $("promptBox").open ? "1" : "0"));
+    } catch (e) {}
+
+    tick();
+  </script>
+</body>
+
+</html>

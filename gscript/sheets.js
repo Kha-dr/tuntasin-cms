@@ -56,15 +56,15 @@ function readChunkFromD1ToSheet(tableName, offset, limit, isFirstChunk) {
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const spreadsheetId = ss.getId();
-  let sheet = ss.getSheetByName(sheetName);
+  let sheet = getTab_(ss, sheetName);
 
   if (!sheet) {
-    sheet = ss.insertSheet(sheetName);
+    sheet = ss.insertSheet(tabTitle_(sheetName));
   }
 
   if (isFirstChunk) {
     // Clear sheet using API
-    Sheets.Spreadsheets.Values.clear({}, spreadsheetId, sheetName);
+    Sheets.Spreadsheets.Values.clear({}, spreadsheetId, `'${sheet.getName()}'`);
   }
 
   const result = importFromD1(tableName, offset, limit);
@@ -81,12 +81,12 @@ function readChunkFromD1ToSheet(tableName, offset, limit, isFirstChunk) {
 
     if (isFirstChunk) {
       valuesToWrite = [headers, ...rows];
-      rangeToWrite = `${sheetName}!A1`;
+      rangeToWrite = `'${sheet.getName()}'!A1`;
     } else {
       valuesToWrite = rows;
       // Get last row to append
       const lastRow = sheet.getLastRow();
-      rangeToWrite = `${sheetName}!A${lastRow + 1}`;
+      rangeToWrite = `'${sheet.getName()}'!A${lastRow + 1}`;
     }
 
     // Date columns come back as real sheet dates in the sheet's timezone, so
@@ -127,7 +127,7 @@ function linkFeedbackToSoal_(ss, sheet) {
   const idCol = headers.indexOf("id_soal") + 1;
   if (!idCol) return;
 
-  const bank = ss.getSheetByName("t_bank_soal");
+  const bank = getTab_(ss, "t_bank_soal");
   const bankLast = lastDataRow_(bank);
   const bankHeaders = bank.getRange(1, 1, 1, bank.getLastColumn()).getValues()[0].map(String);
   const bankId = bankHeaders.indexOf("id") + 1;
@@ -180,13 +180,13 @@ function getSheetDataForExport(tableName) {
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const spreadsheetId = ss.getId();
-  const sheet = ss.getSheetByName(sheetName);
+  const sheet = getTab_(ss, sheetName);
 
   if (!sheet) throw new Error(`Sheet not found: ${sheetName}`);
 
   // Fetch row data (values) and metadata (visibility) using Sheets API
   const response = Sheets.Spreadsheets.get(spreadsheetId, {
-    ranges: [sheetName],
+    ranges: [`'${sheet.getName()}'`],
     fields:
       "sheets(data(rowData(values/userEnteredValue,values/effectiveValue,values/formattedValue,values/effectiveFormat/numberFormat),rowMetadata(hiddenByFilter,hiddenByUser)))",
   });
@@ -235,6 +235,8 @@ function getSheetDataForExport(tableName) {
   // makes "set status_aktif = 0, then hide the row" actually retire a question.
   // Other tables are replaced in D1, where a hidden row is left out on purpose.
   const sendHidden = tableName === "t_bank_soal";
+  // A question without a status is inactive: an empty cell is sent as 0.
+  const statusCol = headers.indexOf("status_aktif");
 
   // Start from index 1 (skip headers)
   for (let i = 1; i < allRowData.length; i++) {
@@ -249,8 +251,10 @@ function getSheetDataForExport(tableName) {
         rowValues[colIndex] !== undefined ? rowValues[colIndex] : "",
       );
 
-      // Only add if the row is not completely empty
+      // Only add if the row is not completely empty. The empty-status default
+      // runs after this check, so blank rows never turn into questions.
       if (paddedRow.some((val) => val !== "")) {
+        if (tableName === "t_bank_soal" && statusCol !== -1 && paddedRow[statusCol] === "") paddedRow[statusCol] = 0;
         visibleRows.push(paddedRow);
       }
     }

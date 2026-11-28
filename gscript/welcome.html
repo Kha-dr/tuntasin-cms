@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <base target="_top">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --bg: #f8fafc;
+      --surface: #fff;
+      --blue: #0f5ed7;
+      --blue-hover: #0c4ab6;
+      --blue-soft: #eef4ff;
+      --green: #15803d;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font: 13px/1.5 "Plus Jakarta Sans", system-ui, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 22px;
+    }
+
+    h1 {
+      font-size: 17px;
+      margin: 0 0 14px;
+    }
+
+    h2 {
+      font-size: 13px;
+      margin: 0 0 8px;
+    }
+
+    .ai {
+      background: var(--surface);
+      border: 2px solid var(--blue);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 18px;
+    }
+
+    .ai ol {
+      margin: 0 0 10px;
+      padding-left: 18px;
+    }
+
+    .copy-src {
+      position: absolute;
+      left: -9999px;
+    }
+
+    textarea {
+      width: 100%;
+      height: 72px;
+      font: 12px/1.4 "Roboto Mono", ui-monospace, monospace;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #f3f4f6;
+      color: var(--text);
+      resize: none;
+    }
+
+    .copyrow {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    .secret {
+      color: #b91c1c;
+      font-size: 12px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .task {
+      text-align: left;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      font: inherit;
+      color: var(--text);
+    }
+
+    .task:hover {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .task b {
+      display: block;
+    }
+
+    .task span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .btn {
+      font: inherit;
+      font-weight: 600;
+      border-radius: 6px;
+      padding: 8px 14px;
+      cursor: pointer;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .btn.primary {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+    }
+
+    .btn.primary:hover {
+      background: var(--blue-hover);
+    }
+
+    button:focus-visible,
+    textarea:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 22px;
+      border-top: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    footer label {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .spacer {
+      flex: 1;
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>Mau mengerjakan apa?</h1>
+
+    <section class="ai" aria-labelledby="aiTitle">
+      <h2 id="aiTitle">Minta AI mengerjakannya</h2>
+      <ol>
+        <li>Buka Claude Code, Codex, atau Gemini CLI di folder kosong.</li>
+        <li>Klik Install Skill AI, lalu tempel (Ctrl+V) di AI agent.</li>
+        <li>Tulis yang ingin dikerjakan, mis. "tambah 20 soal TIU Analitis", "Buatkan paket ujian".</li>
+      </ol>
+      <textarea id="prompt" class="copy-src" readonly aria-hidden="true" tabindex="-1"></textarea>
+      <div class="copyrow">
+        <button type="button" class="btn primary" id="copy">Install Skill AI</button>
+        <span class="secret">Berisi kode akses. Jangan bagikan ke luar tim.</span>
+      </div>
+    </section>
+
+    <h2>Atau kerjakan sendiri</h2>
+    <div class="grid">
+      <button type="button" class="task" data-tool="soal"><b>View Soal</b></button>
+      <button type="button" class="task" data-tool="paket"><b>Atur Paket Tryout</b></button>
+      <button type="button" class="task" data-tool="sales"><b>Penjualan &amp; Promo</b></button>
+    </div>
+  </main>
+  <footer>
+    <label><input type="checkbox" id="hide"> Jangan tampilkan lagi</label>
+    <span class="spacer"></span>
+    <button type="button" class="btn" id="close">Tutup</button>
+  </footer>
+
+  <script>
+    const AUTO = <?!= auto ?>;
+    const $ = (id) => document.getElementById(id);
+    const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
+
+    // Opened automatically on sheet open: respect this person's "don't show" choice.
+    run("welcomeHidden").then((hidden) => {
+      $("hide").checked = hidden;
+      if (AUTO && hidden) google.script.host.close();
+    });
+    run("getAgentPromptText").then((p) => ($("prompt").value = p)).catch((e) => ($("prompt").value = e.message));
+
+    $("copy").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText($("prompt").value);
+      } catch (e) {
+        $("prompt").select();
+        document.execCommand("copy");
+      }
+      $("copy").textContent = "Tersalin ✓";
+      setTimeout(() => ($("copy").textContent = "Install Skill AI"), 2000);
+    });
+    $("hide").addEventListener("change", () => run("setWelcomeHidden", $("hide").checked));
+    $("close").addEventListener("click", () => google.script.host.close());
+    // Opening another dialog replaces this one; the panel stays open behind it.
+    document.querySelector(".grid").addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      // A tool with a dialog replaces this pop-up; one without (Harga) just closes it.
+      run("openTool", b.dataset.tool).then((opened) => { if (!opened) google.script.host.close(); });
+    });
+  </script>
+</body>
+
+</html>

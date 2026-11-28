@@ -17,8 +17,16 @@ function workerAuthError_() {
     return "";
   } catch (e) {
     // Any answer from the Worker itself (e.g. "Invalid table name") means auth passed.
-    return e.message === "AUTH_FAILED" ? "Cloudflare Access rejected the service token. Check the Client ID/Secret and that the Access policy allows it." : "";
+    return e.message.indexOf("AUTH_FAILED") === 0 ? authHelp_(e.message) : "";
   }
+}
+
+// Where the request was stopped, in words the owner can act on.
+function authHelp_(message) {
+  if (message.indexOf("AUTH_FAILED: access") === 0) {
+    return "Cloudflare Access did not accept the service token (redirected to the login page). In Zero Trust, the Worker's Access application needs a policy with Action \"Service Auth\" that includes this token, and ACCESS_CLIENT_ID / ACCESS_CLIENT_SECRET must be that token's values.";
+  }
+  return `Access let the request through, but the Worker rejected it (${message.replace("AUTH_FAILED: worker: ", "")}). Check ACCESS_AUD and ACCESS_TEAM_DOMAIN in worker/wrangler.toml.`;
 }
 
 function fetchWorker(path, payload) {
@@ -43,13 +51,18 @@ function fetchWorker(path, payload) {
   });
   const code = response.getResponseCode();
   const text = response.getContentText();
-  if (code === 302 || code === 401 || code === 403 || text.trim().startsWith("<")) {
-    throw new Error("AUTH_FAILED");
-  }
+  // 302 or an HTML page: Cloudflare Access stopped it before the Worker ran.
+  if (code === 302 || text.trim().startsWith("<")) throw new Error(`AUTH_FAILED: access (HTTP ${code})`);
 
-  const json = JSON.parse(text);
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch (e) {
+    throw new Error(`Worker answered HTTP ${code} with: ${text.slice(0, 200)}`);
+  }
   if (!json.success) {
-    if (json.error === "Unauthorized") throw new Error("AUTH_FAILED");
+    // The Worker's own JWT check (worker/src/access.js) answers 403 with a reason.
+    if (json.error === "Unauthorized") throw new Error(`AUTH_FAILED: worker: ${json.reason || "no reason given"}`);
     throw new Error(`Worker Request Failed: ${json.error}`);
   }
   return json;

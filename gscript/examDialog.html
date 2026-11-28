@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <base target="_top">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --text: #0f172a; --muted: #64748b; --line: #e2e8f0; --bg: #f8fafc; --surface: #fff;
+      --blue: #0f5ed7; --blue-hover: #0c4ab6; --blue-soft: #eef4ff; --green: #15803d; --red: #dc2626; --amber: #b45309;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 13px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; color: var(--text); background: var(--bg); height: 100vh; display: grid; grid-template-columns: 220px 1fr; }
+    aside { border-right: 1px solid var(--line); background: var(--surface); overflow-y: auto; padding: 10px; }
+    aside h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 10px 4px 6px; }
+    aside button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
+    aside button:hover { background: var(--bg); }
+    aside button[aria-current="true"] { background: var(--blue-soft); color: var(--blue); font-weight: 600; }
+    aside .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: #cbd5e1; vertical-align: middle; }
+    aside .dot.on { background: var(--green); }
+    aside .new { color: var(--blue); font-weight: 600; }
+    .orphan { color: var(--amber); }
+    .wrap { display: flex; flex-direction: column; min-height: 0; }
+    main { flex: 1; overflow-y: auto; padding: 16px 20px; }
+    footer { display: flex; gap: 8px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--surface); }
+    .spacer { flex: 1; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr 120px; gap: 12px; }
+    label { display: block; font-weight: 600; font-size: 12px; margin-bottom: 4px; }
+    .help { color: var(--muted); font-size: 12px; font-weight: 400; }
+    input, select, textarea { font: inherit; width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); }
+    input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+    textarea { min-height: 52px; resize: vertical; }
+    .checks { display: flex; gap: 18px; margin: 12px 0 4px; flex-wrap: wrap; }
+    .checks label { display: flex; gap: 6px; align-items: center; font-weight: 500; margin: 0; }
+    .checks input { width: auto; }
+    h3 { font-size: 13px; margin: 20px 0 8px; }
+    table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+    th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+    td { padding: 6px 8px; vertical-align: top; border-bottom: 1px solid var(--line); }
+    tr:last-child td { border-bottom: 0; }
+    td.num input { width: 64px; }
+    .custom { margin-top: 4px; }
+    .avail { font-size: 12px; min-width: 120px; }
+    .ok { color: var(--green); font-weight: 600; }
+    .short { color: var(--red); font-weight: 600; }
+    .band { color: var(--amber); display: block; }
+    .total { color: var(--muted); margin-top: 8px; }
+    .x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; padding: 4px; }
+    .x:hover { color: var(--red); }
+    button.btn { font: inherit; font-weight: 600; border-radius: 6px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+    button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    button.primary:hover { background: var(--blue-hover); }
+    button:disabled { opacity: .5; cursor: default; }
+    .add { margin-top: 8px; }
+    .msg { white-space: pre-line; font-size: 12px; }
+    .msg.fail { color: var(--red); }
+    .msg.ok { color: var(--green); font-weight: 600; }
+    /* Read view: the paket described in plain language. */
+    .view { max-width: 720px; }
+    .view h2 { font-size: 20px; margin: 0 0 6px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .badge { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 10px; background: #f1f5f9; color: #475569; }
+    .badge.on { background: #f0fdf4; color: var(--green); }
+    .badge.flag { background: var(--blue-soft); color: var(--blue); }
+    .lead { font-size: 14px; line-height: 1.6; margin: 0 0 10px; }
+    .view h3 { font-size: 13px; margin: 18px 0 8px; }
+    .secs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .secs li { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+    .secs .kat { font-weight: 700; }
+    .secs .avail { margin-top: 4px; display: block; }
+    .desk { white-space: pre-wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+    .warnbox { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 8px; padding: 8px 12px; margin: 10px 0; font-size: 13px; }
+    .note { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 8px 10px; font-size: 12px; margin-bottom: 12px; }
+  </style>
+</head>
+
+<body>
+  <aside aria-label="Daftar paket tryout">
+    <button type="button" class="new" id="newExam">＋ Paket tryout baru</button>
+    <h2>Paket tryout</h2>
+    <div id="examList"></div>
+    <div id="orphanWrap" hidden>
+      <h2>Aturan tanpa ujian</h2>
+      <div id="orphanList"></div>
+    </div>
+  </aside>
+
+  <div class="wrap">
+    <main id="form">
+      <p class="help">Memuat…</p>
+    </main>
+    <footer>
+      <span class="msg" id="msg" role="status" aria-live="polite"></span>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="close">Tutup</button>
+      <button type="button" class="btn primary" id="edit" hidden>Edit</button>
+      <button type="button" class="btn primary" id="save" disabled>Simpan</button>
+    </footer>
+  </div>
+
+  <datalist id="kategoriList"></datalist>
+
+  <script>
+    const FOCUS = <?!= focus ?>;
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
+
+    // Plain-language presets for the two coded columns. "Lainnya" keeps any custom value.
+    const KESULITAN = [
+      { v: "100%:1-10", t: "Campur semua tingkat" },
+      { v: "70%:1-4,30%:5-7", t: "Mudah" },
+      { v: "30%:1-4,40%:5-7,30%:8-10", t: "Seimbang" },
+      { v: "30%:4-7,70%:8-10", t: "Sulit" },
+    ];
+    const SKORING = [
+      { v: "MUTLAK:5:0", t: "Benar 5, salah 0 (TWK, TIU)" },
+      { v: "MUTLAK:5:-5", t: "Benar 5, salah −5" },
+      { v: "GRADASI:5:4:3:2:1", t: "Bertingkat 5 sampai 1 (TKP)" },
+    ];
+    const SKORING_ALIAS = { MUTLAK: "MUTLAK:5:0", GRADASI: "GRADASI:5:4:3:2:1" };
+    const CUSTOM = "__custom";
+
+    let data = { exams: [], questions: [], orphans: [] };
+    let current = null; // the exam being edited (a copy)
+
+    function parseKesulitan(text) {
+      const bands = [];
+      for (const part of String(text).split(",").map((p) => p.trim())) {
+        const m = part.match(/^(\d+)%:(.+)$/);
+        if (!m) return null;
+        const c = m[2].trim();
+        let test;
+        if (/^<\d+$/.test(c)) { const n = +c.slice(1); test = (k) => k < n; }
+        else if (/^>\d+$/.test(c)) { const n = +c.slice(1); test = (k) => k > n; }
+        else if (/^\d+-\d+$/.test(c)) { const [a, b] = c.split("-").map(Number); test = (k) => k >= a && k <= b; }
+        else if (/^\d+$/.test(c)) { const n = +c; test = (k) => k === n; }
+        else return null;
+        bands.push({ pct: +m[1], cond: c, test });
+      }
+      return bands.reduce((a, b) => a + b.pct, 0) === 100 ? bands : null;
+    }
+
+    const matches = (kat, rule) => kat === rule || kat.startsWith(rule + "/");
+
+    function availability(sec) {
+      const kat = String(sec.kategori || "").trim();
+      if (!kat) return "";
+      const inCat = data.questions.filter((q) => matches(q[0], kat));
+      const active = inCat.filter((q) => q[2]);
+      const pending = inCat.length - active.length;
+      const need = Number(sec.jumlah) || 0;
+      const pend = pending ? ` <span class="help">(+${pending} belum aktif)</span>` : "";
+      if (!inCat.length) return `<span class="short">Belum ada soal</span>`;
+      if (active.length < need) return `<span class="short">${active.length} aktif, kurang ${need - active.length}</span>${pend}`;
+      const bands = parseKesulitan(sec.kesulitan) || [];
+      const shortBands = bands.map((b) => {
+        const want = Math.round((b.pct / 100) * need);
+        const have = active.filter((q) => b.test(q[1])).length;
+        return have < want ? `<span class="band">Kesulitan ${esc(b.cond)}: perlu ${want}, ada ${have} (diisi tingkat lain)</span>` : "";
+      }).join("");
+      return `<span class="ok">${active.length} aktif ✓</span>${pend}${shortBands}`;
+    }
+
+    function presetSelect(list, value, cls) {
+      const v = SKORING_ALIAS[value] || value;
+      const known = list.some((p) => p.v === v);
+      const opts = list.map((p) => `<option value="${esc(p.v)}"${p.v === v ? " selected" : ""}>${esc(p.t)}</option>`).join("");
+      return `<select class="${cls}">${opts}<option value="${CUSTOM}"${known ? "" : " selected"}>Lainnya…</option></select>
+        <input class="${cls}-custom custom" value="${esc(known ? "" : value)}" placeholder="${cls === "kes" ? "mis. 70%:<8,30%:8-10" : "mis. MUTLAK:4:-1"}"${known ? " hidden" : ""} aria-label="Nilai lainnya">`;
+    }
+
+    function sectionRow(sec, i) {
+      return `<tr data-i="${i}">
+        <td><input class="kat" list="kategoriList" value="${esc(sec.kategori)}" placeholder="mis. SKD/TWK/Nasionalisme" aria-label="Kategori bagian ${i + 1}"></td>
+        <td class="num"><input class="jml" type="number" min="1" step="1" value="${esc(sec.jumlah || "")}" aria-label="Jumlah soal"></td>
+        <td>${presetSelect(KESULITAN, sec.kesulitan || "100%:1-10", "kes")}</td>
+        <td>${presetSelect(SKORING, sec.skoring || "MUTLAK:5:0", "sko")}</td>
+        <td class="avail" aria-live="polite">${availability(sec)}</td>
+        <td><button type="button" class="x" title="Hapus bagian" aria-label="Hapus bagian ${i + 1}">×</button></td>
+      </tr>`;
+    }
+
+    function renderList() {
+      $("examList").innerHTML = data.exams.map((e) =>
+        `<button type="button" data-id="${esc(e.id_jenis)}" aria-current="${current && current.original_id === e.id_jenis}"><span class="dot${e.status_aktif ? " on" : ""}"></span>${esc(e.nama_ujian || e.id_jenis)}</button>`).join("") || `<p class="help">Belum ada ujian.</p>`;
+      $("orphanWrap").hidden = !data.orphans.length;
+      $("orphanList").innerHTML = data.orphans.map((o) =>
+        `<button type="button" class="orphan" data-orphan="${esc(o.id_jenis)}" title="Ada aturan soal, tapi ujiannya belum dibuat">${esc(o.id_jenis)} · buat ujiannya</button>`).join("");
+    }
+
+    function totals() {
+      const n = current.sections.reduce((a, s) => a + (Number(s.jumlah) || 0), 0);
+      const menit = Number(current.durasi_menit) || 0;
+      const per = n && menit ? Math.floor((menit * 60) / n) : 0;
+      return n ? `Total ${n} soal${per ? ` · ±${per} detik per soal` : ""}` : "";
+    }
+
+    function renderForm() {
+      const e = current;
+      const isNew = !e.original_id;
+      $("form").innerHTML = `
+        ${e.fromOrphan ? `<div class="note">Aturan untuk <b>${esc(e.id_jenis)}</b> sudah ada. Isi nama dan durasi, lalu Simpan.</div>` : ""}
+        <div class="grid">
+          <div><label for="nama">Nama ujian</label><input id="nama" value="${esc(e.nama_ujian)}" placeholder="mis. SKD CPNS Lengkap"></div>
+          <div><label for="kode">Kode ujian <span class="help">${isNew ? "(otomatis dari nama)" : "(tetap)"}</span></label>
+            <input id="kode" value="${esc(e.id_jenis)}"${isNew ? "" : " disabled"}></div>
+          <div><label for="durasi">Durasi (menit)</label><input id="durasi" type="number" min="1" step="1" value="${esc(e.durasi_menit || "")}"></div>
+        </div>
+        <div style="margin-top:12px"><label for="desk">Deskripsi <span class="help">(tampil di aplikasi, Markdown)</span></label><textarea id="desk">${esc(e.deskripsi)}</textarea></div>
+        <div class="checks">
+          <label><input type="checkbox" id="aktif"${e.status_aktif ? " checked" : ""}> Aktif</label>
+          <label><input type="checkbox" id="trial"${e.free_trial ? " checked" : ""}> Gratis dicoba</label>
+          <label><input type="checkbox" id="featured"${e.featured ? " checked" : ""}> Ditonjolkan</label>
+          <label><input type="checkbox" id="subs"${e.subscriber_only ? " checked" : ""}> Khusus pelanggan</label>
+        </div>
+        <h3>Bagian soal</h3>
+        <table>
+          <thead><tr><th>Kategori</th><th>Jumlah</th><th>Tingkat kesulitan</th><th>Penilaian</th><th>Tersedia</th><th></th></tr></thead>
+          <tbody id="sections">${e.sections.map(sectionRow).join("")}</tbody>
+        </table>
+        <button type="button" class="btn add" id="addSection">＋ Tambah bagian</button>
+        <div class="total" id="total">${totals()}</div>`;
+      $("save").disabled = false;
+      $("save").hidden = false;
+      $("edit").hidden = true;
+      $("msg").textContent = "";
+      $("msg").className = "msg";
+      renderList();
+    }
+
+    // Read the form back into `current` (inputs are the source of truth while editing).
+    function readForm() {
+      const e = current;
+      e.nama_ujian = $("nama").value;
+      if (!e.original_id) e.id_jenis = $("kode").value;
+      e.durasi_menit = $("durasi").value;
+      e.deskripsi = $("desk").value;
+      e.status_aktif = $("aktif").checked;
+      e.free_trial = $("trial").checked;
+      e.featured = $("featured").checked;
+      e.subscriber_only = $("subs").checked;
+      e.sections = [...document.querySelectorAll("#sections tr")].map((tr) => {
+        const pick = (cls) => {
+          const sel = tr.querySelector(`select.${cls}`).value;
+          return sel === CUSTOM ? tr.querySelector(`.${cls}-custom`).value.trim() : sel;
+        };
+        return {
+          kategori: tr.querySelector(".kat").value.trim(),
+          jumlah: tr.querySelector(".jml").value,
+          kesulitan: pick("kes"),
+          skoring: pick("sko"),
+          budget_detik: (current.sections[+tr.dataset.i] || {}).budget_detik || "",
+        };
+      });
+    }
+
+    const slug = (s) => String(s).toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "");
+
+    // Same wording as the panel (describe.js).
+    function kesulitanText(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return "kesulitan belum diisi";
+      if (/^100%:(1-10|0-10|<11|>0)$/.test(s)) return "semua tingkat kesulitan";
+      return s.split(",").map((part) => {
+        const m = part.trim().match(/^(\d+)%:(.+)$/);
+        if (!m) return part.trim();
+        const c = m[2].trim();
+        return `${m[1]}% kesulitan ${/^<\d+$/.test(c) ? `di bawah ${c.slice(1)}` : /^>\d+$/.test(c) ? `di atas ${c.slice(1)}` : c}`;
+      }).join(", ");
+    }
+    function skoringText(raw) {
+      const s = String(raw || "").trim();
+      if (/^MUTLAK/.test(s)) { const p = s.split(":"); return `jawaban benar ${p[1] || 5}, salah ${p[2] || 0}`; }
+      if (/^GRADASI/.test(s)) { const p = s.split(":").slice(1); return `bertingkat ${(p.length ? p : [5, 4, 3, 2, 1]).join(", ")} (TKP)`; }
+      return s || "penilaian belum diisi";
+    }
+
+    function renderView() {
+      const e = current;
+      const n = e.sections.reduce((a, x) => a + (Number(x.jumlah) || 0), 0);
+      const menit = Number(e.durasi_menit) || 0;
+      const per = n && menit ? Math.floor((menit * 60) / n) : 0;
+      const badges = [
+        `<span class="badge${e.status_aktif ? " on" : ""}">${e.status_aktif ? "Paket aktif" : "Paket nonaktif"}</span>`,
+        e.free_trial ? `<span class="badge flag">Free trial</span>` : "",
+        e.subscriber_only ? `<span class="badge flag">Subscriber only</span>` : "",
+        e.featured ? `<span class="badge flag">Featured</span>` : "",
+      ].join("");
+      const isi = e.sections.length
+        ? `Paket ini berisi <b>${n} soal</b> dalam <b>${e.sections.length} bagian</b>, dikerjakan dalam <b>${menit} menit</b>${per ? ` (sekitar ${per} detik per soal)` : ""}.`
+        : `Paket ini belum punya bagian soal, jadi belum bisa dikerjakan. Klik Edit untuk menambah bagian.`;
+      const short = e.sections.filter((x) => {
+        const kat = String(x.kategori || "").trim();
+        return data.questions.filter((q) => q[2] && matches(q[0], kat)).length < (Number(x.jumlah) || 0);
+      });
+      const warn = e.status_aktif && short.length
+        ? `<div class="warnbox">Soal aktif kurang di ${short.length} bagian, jadi tryout pengguna lebih pendek dari ${n} soal.</div>` : "";
+      const secs = e.sections.map((x, i) => `
+        <li><span class="kat">${i + 1}. ${esc(x.kategori)}</span><br>
+          ${esc(x.jumlah)} soal, ${esc(kesulitanText(x.kesulitan))}, penilaian ${esc(skoringText(x.skoring))}.
+          <span class="avail">${availability(x)}</span></li>`).join("");
+      $("form").innerHTML = `<div class="view">
+        <h2>${esc(e.nama_ujian || e.id_jenis)}</h2>
+        <div class="badges">${badges}</div>
+        <p class="lead">${isi}</p>
+        ${warn}
+        ${e.sections.length ? `<h3>Bagian soal</h3><ul class="secs">${secs}</ul>` : ""}
+        ${e.deskripsi ? `<h3>Deskripsi di aplikasi</h3><div class="desk">${esc(e.deskripsi)}</div>` : ""}
+        <p class="help" style="margin-top:14px">Kode paket: ${esc(e.id_jenis)}</p>
+      </div>`;
+      $("save").hidden = true;
+      $("edit").hidden = false;
+      renderList();
+    }
+
+    // Existing paket open in the read view; new ones (and rules without a paket) go straight to the form.
+    function open(exam, mode) {
+      current = JSON.parse(JSON.stringify(exam));
+      if (mode !== "edit" && current.original_id && !current.fromOrphan) renderView();
+      else renderForm();
+    }
+
+    function blank(id = "", sections) {
+      return { original_id: null, id_jenis: id, nama_ujian: "", durasi_menit: "", deskripsi: "", status_aktif: false,
+        free_trial: false, featured: false, subscriber_only: false,
+        sections: sections && sections.length ? sections : [{ kategori: "", jumlah: "", kesulitan: "100%:1-10", skoring: "MUTLAK:5:0", budget_detik: "" }] };
+    }
+
+    $("newExam").addEventListener("click", () => open(blank()));
+    $("examList").addEventListener("click", (ev) => {
+      const b = ev.target.closest("button[data-id]");
+      if (!b) return;
+      const e = data.exams.find((x) => x.id_jenis === b.dataset.id);
+      open({ ...e, original_id: e.id_jenis });
+    });
+    $("orphanList").addEventListener("click", (ev) => {
+      const b = ev.target.closest("button[data-orphan]");
+      if (!b) return;
+      const o = data.orphans.find((x) => x.id_jenis === b.dataset.orphan);
+      open({ ...blank(o.id_jenis, o.sections), fromOrphan: true });
+    });
+
+    $("form").addEventListener("input", (ev) => {
+      if (!current) return;
+      if (ev.target.id === "nama" && !current.original_id && !current.kodeTouched) $("kode").value = slug(ev.target.value);
+      if (ev.target.id === "kode") current.kodeTouched = true;
+      const tr = ev.target.closest("#sections tr");
+      readForm();
+      if (tr) tr.querySelector(".avail").innerHTML = availability(current.sections[+tr.dataset.i]);
+      $("total").textContent = totals();
+    });
+    $("form").addEventListener("change", (ev) => {
+      if (ev.target.matches("select.kes, select.sko")) {
+        const cls = ev.target.classList.contains("kes") ? "kes" : "sko";
+        const custom = ev.target.closest("td").querySelector(`.${cls}-custom`);
+        custom.hidden = ev.target.value !== CUSTOM;
+        if (!custom.hidden) custom.focus();
+        readForm();
+        const tr = ev.target.closest("tr");
+        tr.querySelector(".avail").innerHTML = availability(current.sections[+tr.dataset.i]);
+      }
+    });
+    $("form").addEventListener("click", (ev) => {
+      if (ev.target.id === "addSection") {
+        readForm();
+        current.sections.push({ kategori: "", jumlah: "", kesulitan: "100%:1-10", skoring: "MUTLAK:5:0", budget_detik: "" });
+        renderForm();
+        document.querySelector("#sections tr:last-child .kat").focus();
+      }
+      if (ev.target.matches(".x")) {
+        readForm();
+        current.sections.splice(+ev.target.closest("tr").dataset.i, 1);
+        renderForm();
+      }
+    });
+
+    $("close").addEventListener("click", () => google.script.host.close());
+    $("edit").addEventListener("click", () => open({ ...current }, "edit"));
+    $("save").addEventListener("click", async () => {
+      readForm();
+      $("save").disabled = true;
+      $("msg").className = "msg";
+      $("msg").textContent = "Menyimpan…";
+      try {
+        const id = await run("saveExam", current);
+        data = await run("getExamBuilderData");
+        fillCategories();
+        const saved = data.exams.find((x) => x.id_jenis === id);
+        open({ ...saved, original_id: id });
+        $("msg").className = "msg ok";
+        $("msg").textContent = "Tersimpan. Klik Kirim ke aplikasi.";
+      } catch (e) {
+        $("msg").className = "msg fail";
+        $("msg").textContent = String(e.message).replace(/^Error: /, "");
+        $("save").disabled = false;
+      }
+    });
+
+    function fillCategories() {
+      const set = new Set();
+      data.questions.forEach(([k]) => {
+        const parts = k.split("/");
+        for (let i = 1; i <= parts.length; i++) set.add(parts.slice(0, i).join("/"));
+      });
+      data.exams.concat(data.orphans).forEach((e) => e.sections.forEach((s) => set.add(s.kategori)));
+      $("kategoriList").innerHTML = [...set].filter(Boolean).sort().map((k) => `<option value="${esc(k)}">`).join("");
+    }
+
+    run("getExamBuilderData")
+      .then((d) => {
+        data = d;
+        fillCategories();
+        renderList();
+        const pick = data.exams.find((e) => e.id_jenis === FOCUS) || data.exams[0];
+        const orphan = data.orphans.find((o) => o.id_jenis === FOCUS);
+        if (FOCUS === "__new") open(blank());
+        else if (orphan && !data.exams.some((e) => e.id_jenis === FOCUS)) open({ ...blank(orphan.id_jenis, orphan.sections), fromOrphan: true });
+        else if (pick) open({ ...pick, original_id: pick.id_jenis });
+        else open(blank());
+      })
+      .catch((e) => { $("form").innerHTML = `<p class="msg fail">Gagal memuat: ${esc(e.message)}</p>`; });
+  </script>
+</body>
+
+</html>

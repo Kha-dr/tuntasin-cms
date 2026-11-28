@@ -1,19 +1,24 @@
 /**
- * One-click formatter (menu: TuntasIn -> Setup / Format Sheets) and the
+ * One-click formatter (menu: TuntasIn -> Pengaturan -> Setup / format sheet) and the
  * onEdit guard that keeps formula columns intact. Safe to re-run.
  */
 
 // Apps Script setFormula() takes English syntax with commas, whatever the sheet locale.
-const GUARDED_FORMULAS = {
-  t_blueprint_ujian: {
-    D2: '=BYROW(A2:A, LAMBDA(id, IF(id="", "", "[" & TEXTJOIN(",", TRUE, IFERROR(FILTER(json_builder!B2:B, json_builder!A2:A=id), "")) & "]")))',
-  },
-  json_builder: {
-    A1: "=UNIQUE(rule_komposisi__t_blueprint_ujian!A1)",
-    A2: "=ARRAYFORMULA(rule_komposisi__t_blueprint_ujian!A2:A)",
-    B2: '=ARRAYFORMULA(IF(rule_komposisi__t_blueprint_ujian!B2:B="", "", "{""kategori"":""" & rule_komposisi__t_blueprint_ujian!B2:B & """,""jumlah"":" & rule_komposisi__t_blueprint_ujian!C2:C & ",""kesulitan"":""" & rule_komposisi__t_blueprint_ujian!D2:D & """,""budget_detik"":" & rule_komposisi__t_blueprint_ujian!E2:E & ",""skoring"":""" & rule_komposisi__t_blueprint_ujian!F2:F & """}"))',
-  },
-};
+// Built at call time so they reference the rules tab by its current title.
+function guardedFormulas_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const r = `'${getTab_(ss, "rule_komposisi__t_blueprint_ujian").getName()}'`;
+  return {
+    t_blueprint_ujian: {
+      D2: '=BYROW(A2:A, LAMBDA(id, IF(id="", "", "[" & TEXTJOIN(",", TRUE, IFERROR(FILTER(json_builder!B2:B, json_builder!A2:A=id), "")) & "]")))',
+    },
+    json_builder: {
+      A1: `=UNIQUE(${r}!A1)`,
+      A2: `=ARRAYFORMULA(${r}!A2:A)`,
+      B2: `=ARRAYFORMULA(IF(${r}!B2:B="", "", "{""kategori"":""" & ${r}!B2:B & """,""jumlah"":" & ${r}!C2:C & ",""kesulitan"":""" & ${r}!D2:D & """,""budget_detik"":" & ${r}!E2:E & ",""skoring"":""" & ${r}!F2:F & """}"))`,
+    },
+  };
+}
 
 /**
  * Simple trigger. Undoes edits to formula areas: t_blueprint_ujian column D
@@ -23,7 +28,7 @@ const GUARDED_FORMULAS = {
 function onEdit(e) {
   if (!e || !e.range) return;
   const sheet = e.range.getSheet();
-  const name = sheet.getName();
+  const name = tabKey_(sheet.getName());
   const r = e.range;
 
   if (name === "t_blueprint_ujian") {
@@ -32,7 +37,7 @@ function onEdit(e) {
       return;
     const top = Math.max(r.getRow(), 2);
     sheet.getRange(top, col, r.getLastRow() - top + 1, 1).clearContent();
-    sheet.getRange("D2").setFormula(GUARDED_FORMULAS.t_blueprint_ujian.D2);
+    sheet.getRange("D2").setFormula(guardedFormulas_().t_blueprint_ujian.D2);
     if (r.getRow() === 1) sheet.getRange("D1").setValue("rule_komposisi");
     e.source.toast(
       "Kolom rule_komposisi otomatis dari rule_komposisi__t_blueprint_ujian.",
@@ -42,9 +47,14 @@ function onEdit(e) {
     return;
   }
 
+  if (name === "t_bank_soal" && r.getLastRow() >= 2) {
+    defaultStatusZero_(sheet, Math.max(r.getRow(), 2), r.getLastRow());
+    return;
+  }
+
   if (name === "json_builder") {
     r.clearContent();
-    Object.entries(GUARDED_FORMULAS.json_builder).forEach(([a1, f]) =>
+    Object.entries(guardedFormulas_().json_builder).forEach(([a1, f]) =>
       sheet.getRange(a1).setFormula(f),
     );
     sheet.getRange("B1").setValue("json_object");
@@ -54,6 +64,21 @@ function onEdit(e) {
       5,
     );
   }
+}
+
+// t_bank_soal rule: a question is inactive (0) until someone approves it.
+// Fills 0 into an empty status_aktif on rows that have any content.
+function defaultStatusZero_(sheet, top, bottom) {
+  bottom = Math.min(bottom, top + 500);
+  const width = sheet.getLastColumn();
+  const headers = sheet.getRange(1, 1, 1, width).getValues()[0].map(String);
+  const col = headers.indexOf("status_aktif");
+  if (col === -1) return;
+  const values = sheet.getRange(top, 1, bottom - top + 1, width).getValues();
+  values.forEach((row, i) => {
+    const empty = row[col] === "" || row[col] === null;
+    if (empty && row.some((v, c) => c !== col && String(v).trim() !== "")) sheet.getRange(top + i, col + 1).setValue(0);
+  });
 }
 
 function setupSheets() {
@@ -68,20 +93,29 @@ function setupSheets() {
     }
   };
 
+  step("Rename tabs", () => renameTabs_(ss));
   step("Ensure columns", () => ensureColumns_(ss));
-  step("Panduan tab", () => buildPanduan_(ss));
+  step("Remove old Panduan tab", () => removePanduan_(ss));
   step("Protect formula areas", () => protectFormulaAreas_(ss));
-  step("Hide json_builder", () =>
-    ss.getSheetByName("json_builder").hideSheet(),
-  );
+  // Both are filled by formulas or the Atur Paket Tryout form; nobody edits them by hand.
+  step("Hide json_builder + rules tab", () => {
+    getTab_(ss, "json_builder").hideSheet();
+    const rules = getTab_(ss, "rule_komposisi__t_blueprint_ujian");
+    rules.hideSheet();
+    // budget_detik is always 20 (the app does not show it yet), so the column is hidden too.
+    const h = rules.getRange(1, 1, 1, rules.getLastColumn()).getValues()[0].indexOf("budget_detik");
+    if (h !== -1) rules.hideColumns(h + 1);
+  });
   step("Freeze headers + tab colors", () => styleTabs_(ss));
   step("Number/text formats", () => setFormats_(ss));
   step("Data validation", () => setValidation_(ss));
   step("Conditional formatting", () => setConditionalFormats_(ss));
   step("Header notes", () => setHeaderNotes_(ss));
   step("Filter views", () => addFilterViews_(ss));
+  step("Open pop-up + panel", () => installOpenTrigger_(ss));
+  step("Tab order", () => orderTabs_(ss));
 
-  SpreadsheetApp.getUi().alert("Setup / Format Sheets\n\n" + log.join("\n"));
+  SpreadsheetApp.getUi().alert("Setup / format sheet\n\n" + log.join("\n"));
 }
 
 function ensureColumns_(ss) {
@@ -113,7 +147,7 @@ function ensureColumns_(ss) {
   const added = [];
 
   Object.entries(schema).forEach(([sheetName, expectedCols]) => {
-    const sh = ss.getSheetByName(sheetName);
+    const sh = getTab_(ss, sheetName);
     if (!sh) return;
     const lastCol = sh.getLastColumn();
     const existing =
@@ -149,42 +183,66 @@ function protectFormulaAreas_(ss) {
     .filter((p) => p.getDescription().startsWith("CMS:"))
     .forEach((p) => p.remove());
 
-  const rangeProt = ss
-    .getSheetByName("t_blueprint_ujian")
+  const rangeProt = getTab_(ss, "t_blueprint_ujian")
     .getRange("D2:D")
     .protect()
     .setDescription("CMS: rule_komposisi auto-generated");
-  const sheetProt = ss
-    .getSheetByName("json_builder")
+  const sheetProt = getTab_(ss, "json_builder")
     .protect()
     .setDescription("CMS: json_builder formulas");
   [rangeProt, sheetProt].forEach((p) => {
     p.removeEditors(p.getEditors());
     if (p.canDomainEdit()) p.setDomainEdit(false);
   });
+  // Paket tabs are filled by Atur Paket Tryout. Warning-only: a hand edit asks
+  // "are you sure", while the form (running as each editor) keeps working.
+  ["t_blueprint_ujian", "rule_komposisi__t_blueprint_ujian"].forEach((key) => {
+    getTab_(ss, key).protect().setWarningOnly(true).setDescription("CMS: edit lewat Atur Paket Tryout");
+  });
+  // The change log is written by the tools as whoever runs them, so a hard lock
+  // would break their actions. Warning-only keeps hand edits deliberate.
+  const log = changeLogSheet_(ss);
+  log.protect().setWarningOnly(true).setDescription("CMS: catatan otomatis, jangan diubah");
 }
 
+// Tab colors by group: guide (blue), questions and exams (green), sales
+// (orange), website (teal), log (grey), team notes (light grey).
+const TAB_GROUPS = [
+  { color: "#6aa84f", tabs: ["t_bank_soal", "t_blueprint_ujian", "rule_komposisi__t_blueprint_ujian", "t_feedback_soal"] },
+  { color: "#e69138", tabs: ["t_paket_ujian", "t_promo", "t_referral_config", "rekap_pembayaran"] },
+  { color: "#45818e", tabs: ["t_blogs", "t_sla"] },
+  { color: "#999999", tabs: ["log_perubahan"] },
+];
+// Tabs the app never reads. Kept, labelled, and moved to the end.
+const NOTE_TABS = ["Master Soal", "Timeline", "Website", "Marketing"];
+
 function styleTabs_(ss) {
-  const colors = {
-    Panduan: "#4a86e8",
-    t_bank_soal: "#6aa84f",
-    t_blueprint_ujian: "#6aa84f",
-    rule_komposisi__t_blueprint_ujian: "#6aa84f",
-    t_paket_ujian: "#6aa84f",
-    t_promo: "#6aa84f",
-    t_blogs: "#6aa84f",
-    t_sla: "#6aa84f",
-    rekap_pembayaran: "#e69138",
-    t_feedback_soal: "#e69138",
-    t_referral_config: "#e69138",
-    json_builder: "#8e7cc3",
-  };
-  Object.entries(colors).forEach(([name, color]) => {
-    const sh = ss.getSheetByName(name);
+  TAB_GROUPS.forEach((g) => g.tabs.forEach((name) => {
+    const sh = getTab_(ss, name);
     if (!sh) return;
-    sh.setTabColor(color);
-    if (name !== "Panduan" && name !== "json_builder") sh.setFrozenRows(1);
+    sh.setTabColor(g.color);
+    sh.setFrozenRows(1);
+  }));
+  const jb = getTab_(ss, "json_builder");
+  if (jb) jb.setTabColor("#8e7cc3");
+  NOTE_TABS.forEach((name) => {
+    const sh = getTab_(ss, name);
+    if (!sh) return;
+    sh.setTabColor("#d9d9d9");
+    sh.getRange("A1").setNote("Catatan tim. Tab ini tidak dikirim ke aplikasi.");
   });
+}
+
+// Groups in order, team notes last.
+function orderTabs_(ss) {
+  const order = [].concat(...TAB_GROUPS.map((g) => g.tabs), NOTE_TABS).filter((n) => getTab_(ss, n));
+  const active = ss.getActiveSheet();
+  order.forEach((name, i) => {
+    ss.setActiveSheet(getTab_(ss, name));
+    ss.moveActiveSheet(i + 1);
+  });
+  ss.setActiveSheet(active);
+  return `${order.length} tabs`;
 }
 
 function colRange_(sheet, header) {
@@ -198,10 +256,10 @@ function colRange_(sheet, header) {
 // Columns with a Table column type already control their own format and reject
 // setNumberFormat, so those are skipped and listed.
 function setFormats_(ss) {
-  const soal = ss.getSheetByName("t_bank_soal");
-  const rule = ss.getSheetByName("rule_komposisi__t_blueprint_ujian");
-  const bp = ss.getSheetByName("t_blueprint_ujian");
-  const paket = ss.getSheetByName("t_paket_ujian");
+  const soal = getTab_(ss, "t_bank_soal");
+  const rule = getTab_(ss, "rule_komposisi__t_blueprint_ujian");
+  const bp = getTab_(ss, "t_blueprint_ujian");
+  const paket = getTab_(ss, "t_paket_ujian");
   const skipped = [];
   [
     [soal, "kesulitan", "0"],
@@ -230,10 +288,10 @@ function setFormats_(ss) {
 }
 
 function setValidation_(ss) {
-  const soal = ss.getSheetByName("t_bank_soal");
-  const rule = ss.getSheetByName("rule_komposisi__t_blueprint_ujian");
-  const bp = ss.getSheetByName("t_blueprint_ujian");
-  const paket = ss.getSheetByName("t_paket_ujian");
+  const soal = getTab_(ss, "t_bank_soal");
+  const rule = getTab_(ss, "rule_komposisi__t_blueprint_ujian");
+  const bp = getTab_(ss, "t_blueprint_ujian");
+  const paket = getTab_(ss, "t_paket_ujian");
   const DV = SpreadsheetApp.newDataValidation;
 
   colRange_(soal, "kesulitan").setDataValidation(
@@ -274,6 +332,27 @@ function setValidation_(ss) {
     });
   }
 
+  // Kode Promo: every column checked by its header name, so an inserted column
+  // can never shift a rule onto the wrong column again.
+  const promo = getTab_(ss, "t_promo");
+  if (promo && paket) {
+    promo.getRange(2, 1, promo.getMaxRows() - 1, promo.getLastColumn()).clearDataValidations();
+    colRange_(promo, "id_paket").setDataValidation(
+      DV().requireValueInRange(colRange_(paket, "id_paket"), true).setAllowInvalid(true)
+        .setHelpText("Kode paket dari Harga Paket, atau * untuk semua paket").build(),
+    );
+    colRange_(promo, "persen_diskon").setDataValidation(
+      DV().requireNumberBetween(0, 100).setAllowInvalid(false).setHelpText("Persen potongan 0-100, atau kosong").build(),
+    );
+    colRange_(promo, "nominal_diskon").setDataValidation(
+      DV().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).setHelpText("Potongan Rupiah tanpa titik, atau kosong").build(),
+    );
+    colRange_(promo, "batas_waktu").setDataValidation(
+      DV().requireDate().setAllowInvalid(false).setHelpText("Tanggal dan jam, mis. 2026-12-31 23:59:59").build(),
+    );
+    colRange_(promo, "status_aktif").setDataValidation(bool01);
+  }
+
   if (paket) {
     ["featured", "status_aktif"].forEach((h) => {
       try {
@@ -299,104 +378,7 @@ function setValidation_(ss) {
 }
 
 // Hover notes on header cells: what goes in the column, with a real example.
-const HEADER_NOTES = {
-  t_bank_soal: {
-    id: "Nomor unik soal. Diisi otomatis saat AI push. Jangan diubah dan jangan dipakai ulang: riwayat tryout siswa menyimpan nomor ini.",
-    status_aktif: "1 = soal bisa muncul di tryout (setelah Export to D1). 0 = menunggu review atau dipensiunkan. Untuk menghapus soal, ubah ke 0.",
-    kategori: "Path kategori dengan '/', contoh: SKB/Kemampuan Khusus/Risiko Fraud. Harus sama dengan, atau turunan dari, kategori di rule_komposisi agar terpakai.",
-    kesulitan: "Tingkat kesulitan, bilangan bulat 1 (paling mudah) sampai 10 (paling sulit). Dipakai rule_komposisi untuk memilih soal.",
-    soal: "Teks pertanyaan. Mendukung Markdown, rumus KaTeX ($...$) dan gambar SVG.",
-    opsi_a: "Teks opsi A saja, tanpa awalan 'A.' atau 'a)'. Sama untuk opsi_b sampai opsi_e.",
-    opsi_b: "Teks opsi B, tanpa awalan huruf.",
-    opsi_c: "Teks opsi C, tanpa awalan huruf.",
-    opsi_d: "Teks opsi D, tanpa awalan huruf.",
-    opsi_e: "Teks opsi E, tanpa awalan huruf.",
-    kunci_jawaban: "MUTLAK: satu huruf, contoh C. GRADASI (mis. TKP): 5 huruf urut dari skor tertinggi, contoh B,A,E,C,D.",
-    penjelasan_jawaban: "Pembahasan yang tampil di halaman review setelah tryout.",
-    alasan_a: "Kenapa opsi A benar atau salah. Untuk opsi yang benar boleh diisi '-'. Sama untuk alasan_b sampai alasan_e.",
-    alasan_b: "Kenapa opsi B benar atau salah.",
-    alasan_c: "Kenapa opsi C benar atau salah.",
-    alasan_d: "Kenapa opsi D benar atau salah.",
-    alasan_e: "Kenapa opsi E benar atau salah.",
-  },
-  t_blueprint_ujian: {
-    id_jenis: "Kode unik jenis tryout, contoh SKB BATCH I. Dipakai rule_komposisi untuk menghubungkan aturan soal.",
-    nama_ujian: "Nama tryout yang tampil ke siswa.",
-    durasi_detik: "Total waktu pengerjaan dalam detik. Contoh 6000 = 100 menit.",
-    rule_komposisi: "OTOMATIS dari tab rule_komposisi__t_blueprint_ujian. Jangan diisi manual (akan dibatalkan otomatis). '[]' = belum ada aturan.",
-    deskripsi: "Deskripsi atau ringkasan tryout yang tampil pada kartu dan halaman informasi tryout.",
-    featured: "1 = tryout disorot di dashboard sebagai rekomendasi utama. 0 = biasa.",
-    subscriber_only: "1 = hanya dapat diakses oleh pelanggan aktif. 0 = dapat diakses oleh semua pengguna.",
-    free_trial: "1 = uji coba gratis 1x khusus dashboard (hilang setelah user mengambil salah satu free_trial, tidak bisa diulang). 0 = tryout biasa.",
-    status_aktif: "1 = tryout tampil ke siswa (setelah Export to D1). 0 = disembunyikan. Jangan aktifkan jika rule_komposisi '[]' atau soal belum cukup.",
-  },
-  rule_komposisi__t_blueprint_ujian: {
-    id_jenis: "Tryout pemilik aturan ini. Pilih dari t_blueprint_ujian.id_jenis.",
-    kategori: "Kategori soal yang diambil. Soal dengan kategori ini atau turunannya ikut terpilih. Contoh: SKB/Kemampuan Umum/Standar Audit.",
-    jumlah: "Jumlah soal yang diambil dari kategori ini, bilangan bulat.",
-    kesulitan: "Sebaran kesulitan: N%:kondisi dipisah koma, total 100%. Kondisi: <8, >8, 8-10 atau 5. Contoh: 75%:<8,25%:8-10. Tidak ada >= atau <=.",
-    budget_detik: "Saran waktu per soal dalam detik (untuk fitur Time Bank).",
-    skoring: "MUTLAK (benar 5, salah 0), MUTLAK:benar:salah (contoh MUTLAK:5:-5), GRADASI (5,4,3,2,1) atau GRADASI:5:4:3:2:1.",
-  },
-  t_paket_ujian: {
-    id_paket: "Kode unik paket, contoh PKG_TEMPUR. Dipakai t_promo.id_paket.",
-    nama_paket: "Nama paket yang tampil di halaman pembelian.",
-    harga: "Harga dalam Rupiah, angka bulat tanpa titik. Hanya diubah pemilik.",
-    kuota: "Tambahan kuota tryout yang didapat pembeli. Kosong = tidak menambah kuota.",
-    jangka_waktu_hari: "Masa aktif langganan dalam hari, ditambahkan ke masa aktif pembeli. Kosong = bukan langganan.",
-    jangka_waktu_jam: "Tambahan masa aktif langganan dalam jam (bisa digabung dengan hari, contoh: 1 hari + 3 jam, atau 0 hari + 3 jam). Kosong/0 = tidak menambah jam.",
-    deskripsi: "Daftar fitur paket. Satu baris = satu poin di kartu paket.",
-    featured: "1 = paket disorot sebagai rekomendasi. Sebaiknya hanya satu paket.",
-    status_aktif: "1 = paket bisa dibeli. 0 = disembunyikan.",
-  },
-  t_promo: {
-    id: "Nomor unik baris promo.",
-    kode_promo: "Kode yang diketik pembeli (tidak peka huruf besar/kecil).",
-    id_paket: "Paket yang bisa memakai kode ini (t_paket_ujian.id_paket).",
-    persen_diskon: "Diskon persen dari harga. Jika nominal_diskon juga diisi, yang dipakai adalah potongan yang LEBIH KECIL.",
-    nominal_diskon: "Diskon Rupiah. Jika persen_diskon juga diisi, berfungsi sebagai batas maksimal potongan.",
-    batas_waktu: "Kode berlaku sampai waktu ini, format YYYY-MM-DD HH:MM:SS. Satu pengguna hanya bisa memakai kode sekali per periode.",
-    status_aktif: "1 = kode bisa dipakai. 0 = nonaktif.",
-  },
-  t_referral_config: {
-    id: "Nomor baris konfigurasi.",
-    nominal_diskon: "Diskon Rupiah untuk pembeli yang memakai kode referral. Jika persen_diskon juga diisi, yang dipakai potongan yang lebih kecil.",
-    min_penggunaan: "Setiap kode referral dipakai sebanyak ini, pemilik kode mendapat bonus. Minimal 1.",
-    bonus_kuota: "Bonus kuota tryout untuk pemilik kode setiap mencapai min_penggunaan.",
-    bonus_hari: "Bonus hari masa aktif untuk pemilik kode setiap mencapai min_penggunaan.",
-    status_aktif: "1 = program referral aktif.",
-    persen_diskon: "Diskon persen untuk pembeli yang memakai kode referral.",
-  },
-  t_blogs: {
-    id_blog: "Slug artikel, dipakai di alamat halaman (/blog/<id_blog>). Huruf kecil dan tanda '-'.",
-    timestamp: "Waktu terbit artikel.",
-    judul: "Judul artikel.",
-    konten_markdown: "Isi artikel dalam Markdown.",
-  },
-  t_sla: {
-    id: "Kode unik baris, contoh sla_uptime.",
-    layanan: "Nama layanan yang dijanjikan.",
-    target_waktu: "Target yang tampil, contoh 24/7 (Target 99%).",
-    keterangan: "Penjelasan atau pengecualian.",
-    urutan: "Urutan tampil (1 paling atas).",
-    status_aktif: "1 = tampil di halaman.",
-  },
-  t_feedback_soal: {
-    id: "Hanya baca: diambil dari aplikasi lewat Import. Tidak bisa diekspor.",
-    id_sesi: "Sesi tryout tempat siswa mengirim masukan.",
-    id_soal: "Nomor soal (t_bank_soal.id) yang diberi masukan.",
-    email: "Email siswa pengirim.",
-    feedback: "Isi masukan dari siswa.",
-    timestamp: "Waktu masukan dikirim.",
-  },
-  rekap_pembayaran: {
-    hari: "Hanya baca: rekap pembayaran sukses per hari dari aplikasi lewat Import.",
-    total: "Total Rupiah yang diterima.",
-    jumlah: "Jumlah transaksi.",
-    paket: "Paket yang dibeli.",
-    kode_promo: "Kode promo yang dipakai (kosong = tanpa promo).",
-  },
-};
+// Column notes live in columns.js (COLUMN_HELP), shared with the panel.
 
 // Saved filter views (Data -> Filter views). Unlike a normal filter they only
 // change your own view, so they never hide rows from Export to D1.
@@ -411,9 +393,10 @@ function addFilterViews_(ss) {
   const meta = Sheets.Spreadsheets.get(id, { fields: "sheets(properties(sheetId,title),filterViews(title))" });
   const requests = [];
   FILTER_VIEWS.forEach((v) => {
-    const s = meta.sheets.find((x) => x.properties.title === v.sheet);
+    const tab = getTab_(ss, v.sheet);
+    const s = tab && meta.sheets.find((x) => x.properties.title === tab.getName());
     if (!s || (s.filterViews || []).some((f) => f.title === v.title)) return; // already there
-    const sh = ss.getSheetByName(v.sheet);
+    const sh = getTab_(ss, v.sheet);
     const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
     requests.push({
       addFilterView: {
@@ -433,12 +416,15 @@ function addFilterViews_(ss) {
 }
 
 function setHeaderNotes_(ss) {
-  Object.entries(HEADER_NOTES).forEach(([name, notes]) => {
-    const sh = ss.getSheetByName(name);
+  Object.entries(COLUMN_HELP).forEach(([name, notes]) => {
+    const sh = getTab_(ss, name);
+    if (!sh) return;
     const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
-    Object.entries(notes).forEach(([col, note]) => {
+    Object.entries(notes).forEach(([col, [apa, akibat]]) => {
       const idx = headers.indexOf(col);
-      if (idx !== -1) sh.getRange(1, idx + 1).setNote(note);
+      if (idx !== -1) sh.getRange(1, idx + 1).setNote(`${apa}
+
+Akibat: ${akibat}`);
     });
   });
 }
@@ -469,12 +455,12 @@ function setConditionalFormats_(ss) {
   };
 
   // t_bank_soal: B=status_aktif C=kategori E..Q=required text columns
-  apply(ss.getSheetByName("t_bank_soal"), [
+  apply(getTab_(ss, "t_bank_soal"), [
     { a1: "E2:Q", formula: "=LEN($C2)*(LEN(E2)=0)", color: RED },
     { a1: "A2:Q", formula: "=LEN($C2)*($B2=0)", color: AMBER },
   ]);
   // t_blueprint_ujian: D=rule_komposisi E=status_aktif
-  apply(ss.getSheetByName("t_blueprint_ujian"), [
+  apply(getTab_(ss, "t_blueprint_ujian"), [
     { a1: "D2:D", formula: '=$D2="[]"', color: RED },
     { a1: "A2:E", formula: "=LEN($A2)*($E2=0)", color: AMBER },
   ]);
@@ -483,131 +469,37 @@ function setConditionalFormats_(ss) {
 // Ready-to-paste AI agent prompt with the live link and access code. Showing the
 // code is only safe while the sheet is shared with named editors, who can read
 // Script Properties anyway.
-const AGENT_PROMPT_CELL = "A39";
+// Clones only the `agent` branch (CLI + instructions, built by .github/workflows/agent-branch.yml).
+const AGENT_PROMPT_PREFIX = "Jalankan: git clone --depth 1 --branch agent https://github.com/Kha-dr/tuntasin-cms tuntasin-cms && cd tuntasin-cms";
 
+/** The message people paste into an AI agent (welcome pop-up and panel copy it). */
 function agentPrompt_() {
   const token =
     PropertiesService.getScriptProperties().getProperty("SHEET_WEBHOOK_TOKEN") ||
     "<SHEET_WEBHOOK_TOKEN belum diisi>";
-  return `Clone https://github.com/Kha-dr/tuntasin-cms, lalu jalankan: npm run sheet:init -- --url=${WEBHOOK_URL} --token=${token}\nSetelah itu ikuti AGENTS.md: jalankan npm run sheet:status, jelaskan kondisi sheet, apa yang belum selesai, dan apa saja yang bisa kamu bantu.`;
+  return `${AGENT_PROMPT_PREFIX}, lalu jalankan: npm run sheet:init -- --url=${WEBHOOK_URL} --token=${token}\nSetelah itu ikuti AGENTS.md: jalankan npm run sheet:status, jelaskan kondisi sheet, apa yang belum selesai, dan apa saja yang bisa kamu bantu.`;
 }
 
-/** Menu: TuntasIn -> Rotate Access Code. Replaces SHEET_WEBHOOK_TOKEN. */
+/** Menu: TuntasIn -> Pengaturan -> Ganti kode akses AI. Replaces SHEET_WEBHOOK_TOKEN. */
 function rotateAccessCode() {
   const ui = SpreadsheetApp.getUi();
   const answer = ui.alert(
     "Ganti kode akses?",
-    "Kode lama langsung tidak berlaku. Semua yang memakai AI agent harus menjalankan ulang perintah di tab Panduan.",
+    "Kode lama langsung tidak berlaku. Semua yang memakai AI agent harus menempel pesan AI yang baru.",
     ui.ButtonSet.YES_NO,
   );
   if (answer !== ui.Button.YES) return;
   // Two random UUIDs without dashes: 64 hex characters.
   const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "");
   PropertiesService.getScriptProperties().setProperty("SHEET_WEBHOOK_TOKEN", token);
-  refreshAgentPrompt_();
-  ui.alert("Kode akses baru sudah aktif. Salin pesan baru dari tab Panduan (sel " + AGENT_PROMPT_CELL + ").");
+  ui.alert("Kode akses baru sudah aktif. Salin pesan baru lewat TuntasIn → Minta bantuan AI.");
 }
 
-// Called from onOpen, so a new token shows up without re-running setup.
-function refreshAgentPrompt_() {
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Panduan");
-  if (!sh) return;
-  const cell = sh.getRange(AGENT_PROMPT_CELL);
-  const prompt = agentPrompt_();
-  if (cell.getValue() !== prompt) cell.setValue(prompt);
-}
-
-// Builds Panduan only when the tab is missing. An existing tab is left as it
-// is (hand edits survive); only the agent prompt cell is refreshed.
-function buildPanduan_(ss) {
-  if (ss.getSheetByName("Panduan")) {
-    refreshAgentPrompt_();
-    return "kept existing tab";
-  }
-  const sh = ss.insertSheet("Panduan", 0);
-
-  const rows = [
-    ["PANDUAN CMS TUNTASIN"],
-    [""],
-    ["ALUR KERJA"],
-    [
-      "1. Ambil data terbaru: npm run sheet:pull (atau minta AI agent membuat draft).",
-    ],
-    ["2. Validasi draft: npm run sheet:validate drafts/nama-file.json"],
-    [
-      "3. Kirim draft: npm run sheet:push drafts/nama-file.json -> baris baru masuk dengan status_aktif = 0.",
-    ],
-    [
-      "4. Review manual: cek baris kuning (status_aktif = 0), periksa kunci & penjelasan, ubah ke 1.",
-    ],
-    ["5. Hapus semua filter, lalu TuntasIn -> D1 Sync (Export / Import) -> Export to D1."],
-    ["   PENTING: baris yang tersembunyi oleh filter TIDAK ikut diekspor."],
-    [""],
-    ["ATURAN PER SHEET"],
-    ["t_bank_soal"],
-    ["- id diisi otomatis saat push. Jangan ubah id yang sudah ada."],
-    ["- kesulitan: bilangan bulat 1-10."],
-    ["- opsi_a..opsi_e tanpa awalan 'A.' / 'a)'."],
-    [
-      "- kunci_jawaban: satu huruf A-E (MUTLAK) atau 5 huruf unik urut skor tertinggi, mis. B,A,E,C,D (GRADASI).",
-    ],
-    [
-      "- kategori harus sama dengan, atau turunan (pakai '/'), kategori di rule_komposisi__t_blueprint_ujian.",
-    ],
-    [""],
-    ["t_blueprint_ujian"],
-    [
-      "- JANGAN isi kolom rule_komposisi. Kolom ini otomatis (rumus di D2); isian manual dibatalkan otomatis.",
-    ],
-    [
-      "- JANGAN jalankan Import from D1 untuk sheet ini (sudah dilewati otomatis).",
-    ],
-    ["- Baris merah '[]' = blueprint tanpa rule. Jangan diaktifkan."],
-    [""],
-    ["rule_komposisi__t_blueprint_ujian"],
-    [
-      "- Satu baris per rule, dihubungkan lewat id_jenis (dropdown dari t_blueprint_ujian).",
-    ],
-    [
-      "- kesulitan: daftar 'N%:kondisi' dipisah koma, total 100%. Kondisi: <8, >8, 8-10, atau 5.",
-    ],
-    ["  Tidak ada '>=' atau '<='. Pakai rentang, mis. 8-10."],
-    [
-      "- skoring: MUTLAK, MUTLAK:benar:salah (mis. MUTLAK:5:-5), GRADASI, atau GRADASI:5:4:3:2:1.",
-    ],
-    ["- jumlah dan budget_detik: bilangan bulat."],
-    [""],
-    ["t_paket_ujian"],
-    [
-      "- harga, kuota, jangka_waktu_hari, jangka_waktu_jam hanya diubah manusia. AI agent tidak boleh mengubah sheet ini.",
-    ],
-    [""],
-    ["json_builder (tersembunyi)"],
-    ["- Mesin rumus. Jangan diedit."],
-    [""],
-    ["SETUP AI AGENT"],
-    [
-      "Salin seluruh pesan di kotak bawah, tempel ke AI agent (Claude, ChatGPT, Gemini). Kode akses di dalamnya RAHASIA: jangan bagikan ke luar tim.",
-    ],
-    [
-      agentPrompt_(), // must stay at AGENT_PROMPT_CELL
-    ],
-  ];
-  sh.getRange(1, 1, rows.length, 1).setValues(rows);
-  sh.setColumnWidth(1, 900);
-  sh.getRange(1, 1, rows.length, 1).setWrap(true).setVerticalAlignment("top");
-  sh.getRange("A1").setFontSize(14).setFontWeight("bold");
-  ["A3", "A11", "A37"].forEach((a) =>
-    sh.getRange(a).setFontWeight("bold").setBackground("#cfe2f3"),
-  );
-  ["A12", "A19", "A24", "A31", "A34"].forEach((a) =>
-    sh.getRange(a).setFontWeight("bold"),
-  );
-  sh.getRange("A9").setFontColor("#cc0000").setFontWeight("bold");
-  sh.getRange("A38").setFontColor("#cc0000");
-  sh.getRange(AGENT_PROMPT_CELL)
-    .setFontFamily("Roboto Mono")
-    .setBackground("#f3f3f3")
-    .setBorder(true, true, true, true, false, false);
-  sh.setHiddenGridlines(true);
+// The guide moved into the panel; the generated Panduan tab is no longer used.
+function removePanduan_(ss) {
+  const sh = getTab_(ss, "Panduan");
+  if (!sh) return "not there";
+  ss.deleteSheet(sh);
+  PropertiesService.getScriptProperties().deleteProperty("PANDUAN_VERSION");
+  return "removed";
 }
