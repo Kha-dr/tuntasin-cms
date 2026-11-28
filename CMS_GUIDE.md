@@ -4,9 +4,10 @@ Content for the TuntasIn tryout app lives in a Google Sheet and is exported to C
 
 **Agents: what you may and may not do**
 
-- You may only **append new rows** to `t_bank_soal`, `t_blueprint_ujian` and `rule_komposisi__t_blueprint_ujian`, and only through `npm run sheet:push`.
-- New rows always land with `status_aktif = 0`. A human reviews them and activates them. Never tell the user a row is live.
-- You cannot edit or delete existing rows, touch `t_paket_ujian` (prices), or write formula columns. The webhook refuses all of these. Ask the human to do them in the sheet.
+- You may **append new rows** and **edit existing rows** in `t_bank_soal`, `t_blueprint_ujian` and `rule_komposisi__t_blueprint_ujian`, only through `npm run sheet:push`.
+- New and edited questions/exams always end up with `status_aktif = 0`. A human reviews and activates them. Never tell the user a row is live.
+- Every edit is recorded in the `log_perubahan` tab (time, row key, column, old value, new value).
+- You cannot delete rows, change `id`, `status_aktif`, `rule_komposisi` or a row's key columns, or touch `t_paket_ujian` (prices). The webhook refuses all of these. To retire a question, ask the human to set `status_aktif = 0`.
 - Never print or commit `.env`.
 
 ## Setup
@@ -51,6 +52,37 @@ One JSON object; each key is a sheet name holding an array of new rows. Include 
 ```
 
 Do not send `id`, `status_aktif` or `rule_komposisi`: the sheet sets them. They are dropped with a warning if present.
+
+### Editing existing rows
+
+Add an `updates` object to the same file. Each entry names the row by its key columns and lists only the columns to change:
+
+```json
+{
+  "updates": {
+    "t_bank_soal": [
+      { "id": 12, "set": { "opsi_b": "Teks opsi yang sudah diperbaiki", "kesulitan": 6 } }
+    ],
+    "t_blueprint_ujian": [
+      { "id_jenis": "SKB BATCH I", "set": { "durasi_detik": 5400 } }
+    ],
+    "rule_komposisi__t_blueprint_ujian": [
+      { "id_jenis": "SKB BATCH I", "kategori": "SKB/Kemampuan Khusus/Risiko Fraud", "set": { "jumlah": 8 } }
+    ]
+  }
+}
+```
+
+| Sheet | Key columns |
+|---|---|
+| `t_bank_soal` | `id` |
+| `t_blueprint_ujian` | `id_jenis` |
+| `rule_komposisi__t_blueprint_ujian` | `id_jenis` + `kategori` |
+
+- The validator applies your changes to the current snapshot and checks the **resulting** row with every rule a new row gets (including duplicates). One invalid edit blocks the whole file.
+- The webhook finds every row before writing; if any key matches no row or several rows, nothing is changed.
+- Edited questions and exams go back to `status_aktif = 0`. Tell the human which ids to re-check.
+- Ids are never reused: new questions always get a number above any id ever handed out, even if rows were deleted.
 
 ## Sheets
 

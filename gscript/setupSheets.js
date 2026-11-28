@@ -77,6 +77,8 @@ function setupSheets() {
   step("Number/text formats", () => setFormats_(ss));
   step("Data validation", () => setValidation_(ss));
   step("Conditional formatting", () => setConditionalFormats_(ss));
+  step("Header notes", () => setHeaderNotes_(ss));
+  step("Filter views", () => addFilterViews_(ss));
 
   SpreadsheetApp.getUi().alert("Setup / Format Sheets\n\n" + log.join("\n"));
 }
@@ -194,6 +196,72 @@ function setValidation_(ss) {
     [soal, "status_aktif"],
     [bp, "status_aktif"],
   ].forEach(([sh, h]) => colRange_(sh, h).setDataValidation(bool01));
+}
+
+// Hover notes on header cells: what goes in the column, with a real example.
+const HEADER_NOTES = {
+  t_bank_soal: {
+    id: "Diisi otomatis saat push. Jangan diubah, jangan dipakai ulang.",
+    status_aktif: "0 = menunggu review / nonaktif, 1 = tampil ke siswa (setelah Export).",
+    kategori: "Path dengan '/', contoh: SKB/Kemampuan Khusus/Risiko Fraud. Harus cocok dengan kategori di rule_komposisi (sama persis atau turunannya).",
+    kesulitan: "Bilangan bulat 1-10.",
+    opsi_a: "Teks opsi saja, tanpa awalan 'A.' atau 'a)'.",
+    kunci_jawaban: "MUTLAK: satu huruf, contoh C. GRADASI: 5 huruf urut skor tertinggi, contoh B,A,E,C,D.",
+    alasan_a: "Alasan opsi benar/salah. Untuk opsi yang benar boleh '-'.",
+  },
+  rule_komposisi__t_blueprint_ujian: {
+    id_jenis: "Pilih dari t_blueprint_ujian.id_jenis.",
+    kategori: "Kategori atau induknya, contoh SKB/Kemampuan Umum/Standar Audit.",
+    jumlah: "Jumlah soal yang diambil, bilangan bulat.",
+    kesulitan: "N%:kondisi dipisah koma, total 100%. Kondisi: <8, >8, 8-10, atau 5. Contoh: 75%:<8,25%:8-10. Tidak ada >= atau <=.",
+    budget_detik: "Saran detik per soal, bilangan bulat.",
+    skoring: "MUTLAK, MUTLAK:5:-5, GRADASI, atau GRADASI:5:4:3:2:1.",
+  },
+};
+
+// Saved filter views (Data -> Filter views). Unlike a normal filter they only
+// change your own view, so they never hide rows from Export to D1.
+const FILTER_VIEWS = [
+  { sheet: "t_bank_soal", title: "Menunggu review (status_aktif = 0)", col: "status_aktif", value: "0" },
+  { sheet: "t_bank_soal", title: "Aktif (status_aktif = 1)", col: "status_aktif", value: "1" },
+  { sheet: "t_blueprint_ujian", title: "Menunggu review (status_aktif = 0)", col: "status_aktif", value: "0" },
+];
+
+function addFilterViews_(ss) {
+  const id = ss.getId();
+  const meta = Sheets.Spreadsheets.get(id, { fields: "sheets(properties(sheetId,title),filterViews(title))" });
+  const requests = [];
+  FILTER_VIEWS.forEach((v) => {
+    const s = meta.sheets.find((x) => x.properties.title === v.sheet);
+    if (!s || (s.filterViews || []).some((f) => f.title === v.title)) return; // already there
+    const sh = ss.getSheetByName(v.sheet);
+    const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+    requests.push({
+      addFilterView: {
+        filter: {
+          title: v.title,
+          range: { sheetId: s.properties.sheetId, startRowIndex: 0, startColumnIndex: 0, endColumnIndex: headers.length },
+          filterSpecs: [{
+            columnIndex: headers.indexOf(v.col),
+            filterCriteria: { condition: { type: "NUMBER_EQ", values: [{ userEnteredValue: v.value }] } },
+          }],
+        },
+      },
+    });
+  });
+  if (requests.length) Sheets.Spreadsheets.batchUpdate({ requests }, id);
+  return requests.length ? `added ${requests.length}` : "already there";
+}
+
+function setHeaderNotes_(ss) {
+  Object.entries(HEADER_NOTES).forEach(([name, notes]) => {
+    const sh = ss.getSheetByName(name);
+    const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+    Object.entries(notes).forEach(([col, note]) => {
+      const idx = headers.indexOf(col);
+      if (idx !== -1) sh.getRange(1, idx + 1).setNote(note);
+    });
+  });
 }
 
 function setConditionalFormats_(ss) {

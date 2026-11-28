@@ -78,6 +78,7 @@ async function cmdValidate(file) {
 
 async function cmdPush(file) {
   if (!file) fail("Usage: npm run sheet:push <drafts.json>");
+  // Validation runs on the merged result, so an invalid edit blocks the whole file.
   const drafts = loadDrafts(file);
   console.log("Pulling fresh snapshot...");
   const snapshot = await pull({ quiet: true });
@@ -97,6 +98,20 @@ async function cmdPush(file) {
     if (!data.ok) fail(`push ${sheet}: ${data.error} (sheets before it in [${PUSH_ORDER.join(", ")}] were already appended)`);
     const ids = data.ids?.length ? `, ids ${data.ids[0]}-${data.ids[data.ids.length - 1]}` : "";
     console.log(`✓ ${sheet}: appended ${data.appended} row(s) from row ${data.firstRow}${ids} with status_aktif = 0`);
+  }
+
+  for (const sheet of PUSH_ORDER) {
+    const updates = result.updates[sheet];
+    if (!updates?.length) continue;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ token, action: "update", sheet, updates }),
+    });
+    const data = await readJson(res);
+    if (!data.ok) fail(`update ${sheet}: ${data.error} (new rows above were already appended; no edits were applied to ${sheet})`);
+    const review = data.backToReview ? ", set back to status_aktif = 0 for review" : "";
+    console.log(`✓ ${sheet}: edited ${data.updated} row(s), ${data.cells} cell(s)${review}. Logged in log_perubahan.`);
   }
   await pull({ quiet: true });
   console.log("\nNext: review the amber rows in the sheet, set status_aktif = 1, then export to D1.");

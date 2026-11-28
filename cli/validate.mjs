@@ -1,6 +1,6 @@
 // Deterministic checks for the sheet CMS. Rules mirror the tuntasin app:
 //   kesulitan parsing: tuntasin/src/lib/server/services/sessionService.ts (generateSession)
-//   skoring parsing:   tuntasin/src/routes/review/[id]/+page.svelte (getScoringInfo)
+//   skoring parsing:   tuntasin/src/lib/scoring.ts (getScoringInfo, parseGradasiPoints)
 
 export const SOAL = "t_bank_soal";
 export const BLUEPRINT = "t_blueprint_ujian";
@@ -12,6 +12,13 @@ export const SERVER_COLUMNS = {
   [SOAL]: ["id", "status_aktif"],
   [BLUEPRINT]: ["rule_komposisi", "status_aktif"],
   [RULE]: [],
+};
+
+// Columns that identify a row for an update. They cannot be changed by one.
+export const KEY_COLUMNS = {
+  [SOAL]: ["id"],
+  [BLUEPRINT]: ["id_jenis"],
+  [RULE]: ["id_jenis", "kategori"],
 };
 
 const SOAL_REQUIRED = [
@@ -85,19 +92,63 @@ function keyType(raw) {
 
 /**
  * snapshot: { sheets: { name: { headers, rows } } } from the webhook.
- * drafts: null to audit the snapshot itself, or { sheetName: [rowObjects] } of new rows.
- * Returns { errors, warnings, drafts } where drafts has option prefixes stripped.
+ * drafts: null to audit the snapshot itself, or { sheetName: [rowObjects] } of new
+ *   rows, plus optional "updates": { sheetName: [{ <key columns>, set: {...} }] }.
+ * Returns { errors, warnings, drafts, updates } with option prefixes stripped.
  */
 export function validate(snapshot, drafts = null) {
   const errors = [];
   const warnings = [];
   const draftMode = drafts !== null;
-  const sheets = snapshot.sheets;
+  // Copy row lists: updates swap an existing row for its edited version.
+  const sheets = Object.fromEntries(
+    Object.entries(snapshot.sheets).map(([n, s]) => [n, { ...s, rows: [...(s.rows ?? [])] }]),
+  );
   const existing = (name) => (sheets[name]?.rows ?? []).filter((r) => str(r[sheets[name].headers[0]]) !== "");
 
   const clean = {};
+
+  // ---- updates: edited existing rows are checked exactly like new drafts
+  const updatesIn = draftMode ? drafts.updates : undefined;
+  if (updatesIn !== undefined && (typeof updatesIn !== "object" || Array.isArray(updatesIn))) {
+    errors.push(`updates: must be an object of { sheetName: [ ... ] }`);
+  } else if (updatesIn) {
+    for (const [name, list] of Object.entries(updatesIn)) {
+      if (!(name in KEY_COLUMNS)) {
+        errors.push(`updates.${name}: editing this sheet is not allowed`);
+        continue;
+      }
+      if (!Array.isArray(list)) {
+        errors.push(`updates.${name}: must be an array`);
+        continue;
+      }
+      const keys = KEY_COLUMNS[name];
+      const headers = sheets[name]?.headers ?? [];
+      const blocked = keys.concat(SERVER_COLUMNS[name]);
+      list.forEach((u, i) => {
+        const where = `updates.${name}[${i}]`;
+        const missingKey = keys.filter((k) => str(u?.[k]) === "");
+        if (missingKey.length) return errors.push(`${where}: needs ${missingKey.join(" and ")} to find the row`);
+        if (!u.set || typeof u.set !== "object" || !Object.keys(u.set).length) return errors.push(`${where}: "set" must list the columns to change`);
+        const keyDesc = keys.map((k) => `${k}=${str(u[k])}`).join(", ");
+        const bad = Object.keys(u.set).filter((c) => !headers.includes(c) || blocked.includes(c));
+        if (bad.length) return errors.push(`${where} (${keyDesc}): cannot change ${bad.map((c) => `"${c}"`).join(", ")}`);
+        const rows = sheets[name].rows;
+        const matches = rows.filter((r) => keys.every((k) => str(r[k]) === str(u[k])));
+        if (matches.length !== 1) return errors.push(`${where} (${keyDesc}): ${matches.length ? "matches several rows" : "no such row"}`);
+        const orig = matches[0];
+        rows.splice(rows.indexOf(orig), 1);
+        const merged = { ...orig, ...u.set, _label: `${name} update (${keyDesc})`, _draft: true, _update: true, _setCols: Object.keys(u.set), _key: Object.fromEntries(keys.map((k) => [k, orig[k]])) };
+        // The webhook sends edited questions and exams back to review.
+        if (headers.includes("status_aktif")) merged.status_aktif = 0;
+        (clean[name] ||= []).push(merged);
+      });
+    }
+  }
+
   if (draftMode) {
     for (const name of Object.keys(drafts)) {
+      if (name === "updates") continue;
       if (!(name in SERVER_COLUMNS)) {
         errors.push(`${name}: drafts for this sheet are not allowed (allowed: ${Object.keys(SERVER_COLUMNS).join(", ")})`);
         continue;
@@ -106,7 +157,7 @@ export function validate(snapshot, drafts = null) {
         errors.push(`${name}: must be an array of row objects`);
         continue;
       }
-      clean[name] = drafts[name].map((r, i) => ({ ...r, _label: `${name} draft #${i + 1}`, _draft: true }));
+      (clean[name] ||= []).push(...drafts[name].map((r, i) => ({ ...r, _label: `${name} draft #${i + 1}`, _draft: true })));
     }
   }
 
@@ -120,6 +171,7 @@ export function validate(snapshot, drafts = null) {
   for (const name of Object.keys(clean)) {
     const headers = sheets[name]?.headers ?? [];
     clean[name].forEach((r) => {
+      if (r._update) return; // columns already checked against "set"
       for (const k of Object.keys(r)) {
         if (k.startsWith("_")) continue;
         if (!headers.includes(k)) errors.push(`${r._label}: unknown column "${k}"`);
@@ -270,8 +322,13 @@ export function validate(snapshot, drafts = null) {
   }
 
   const out = {};
+  const updates = {};
   for (const [name, rows] of Object.entries(clean)) {
-    out[name] = rows.map(({ _label, _draft, ...rest }) => rest);
+    const added = rows.filter((r) => !r._update).map(({ _label, _draft, ...rest }) => rest);
+    if (added.length) out[name] = added;
+    // Send only the requested columns, after clean-up (e.g. stripped prefixes).
+    const edited = rows.filter((r) => r._update).map((r) => ({ key: r._key, set: Object.fromEntries(r._setCols.map((c) => [c, r[c]])) }));
+    if (edited.length) updates[name] = edited;
   }
-  return { errors, warnings, drafts: out };
+  return { errors, warnings, drafts: out, updates };
 }

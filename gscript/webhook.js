@@ -21,6 +21,16 @@ const WEBHOOK_APPEND_RULES = {
 
 const WEBHOOK_MAX_ROWS = 500;
 
+// Columns that identify a row for an edit (kept in sync with KEY_COLUMNS in cli/validate.mjs).
+const WEBHOOK_UPDATE_KEYS = {
+  t_bank_soal: ["id"],
+  t_blueprint_ujian: ["id_jenis"],
+  rule_komposisi__t_blueprint_ujian: ["id_jenis", "kategori"],
+};
+const CHANGE_LOG_SHEET = "log_perubahan";
+// Highest t_bank_soal id ever handed out, so deleted ids are never reused.
+const ID_HIGH_WATER_PROP = "T_BANK_SOAL_LAST_ID";
+
 // The "sheet-webhook" deployment that CI keeps updating (see deploy.yml).
 const WEBHOOK_URL =
   "https://script.google.com/macros/s/AKfycbywOwX051eQ7bMsGxXczJXLjaPeb2pt4VxJ-c1XhuH4xAWkCObVf9vlnCD8BI9vh14j/exec";
@@ -93,6 +103,11 @@ function doPost(e) {
     const body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     checkWebhookToken_(body.token);
 
+    if (body.action === "update") {
+      lock.waitLock(30000);
+      return jsonOut_(updateRows_(body));
+    }
+
     const rule = WEBHOOK_APPEND_RULES[body.sheet];
     if (!rule) throw new Error(`Appending to "${body.sheet}" is not allowed`);
     if (!Array.isArray(body.rows) || body.rows.length === 0) {
@@ -138,7 +153,11 @@ function doPost(e) {
       const ids = last > 1
         ? sheet.getRange(2, idCol + 1, last - 1, 1).getValues().map((r) => Number(r[0]))
         : [];
-      nextId = ids.reduce((m, v) => (isFinite(v) && v > m ? v : m), 0) + 1;
+      // Never reuse an id, even if rows were deleted from the sheet: D1 may
+      // still hold them, and past tryout reviews point at them by id.
+      const sheetMax = ids.reduce((m, v) => (isFinite(v) && v > m ? v : m), 0);
+      const seenMax = Number(PropertiesService.getScriptProperties().getProperty(ID_HIGH_WATER_PROP)) || 0;
+      nextId = Math.max(sheetMax, seenMax) + 1;
     }
 
     const assignedIds = [];
@@ -171,6 +190,12 @@ function doPost(e) {
       }
     });
     SpreadsheetApp.flush();
+    if (assignedIds.length) {
+      PropertiesService.getScriptProperties().setProperty(
+        ID_HIGH_WATER_PROP,
+        String(assignedIds[assignedIds.length - 1]),
+      );
+    }
 
     return jsonOut_({
       ok: true,
@@ -184,4 +209,84 @@ function doPost(e) {
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
+}
+
+/**
+ * Body: {"action": "update", "sheet": ..., "updates": [{"key": {...}, "set": {...}}]}
+ * Edits existing rows found by their key columns. All rows are located and
+ * checked before anything is written, so a bad entry changes nothing. Every
+ * changed cell is recorded in the log_perubahan tab, and an edited question or
+ * exam goes back to status_aktif = 0 for review.
+ */
+function updateRows_(body) {
+  const keys = WEBHOOK_UPDATE_KEYS[body.sheet];
+  if (!keys) throw new Error(`Editing "${body.sheet}" is not allowed`);
+  if (!Array.isArray(body.updates) || body.updates.length === 0) {
+    throw new Error("updates must be a non-empty array");
+  }
+  if (body.updates.length > WEBHOOK_MAX_ROWS) throw new Error(`Max ${WEBHOOK_MAX_ROWS} updates per request`);
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(body.sheet);
+  if (!sheet) throw new Error(`Sheet not found: ${body.sheet}`);
+  const last = lastDataRow_(sheet);
+  const values = sheet.getRange(1, 1, last, sheet.getLastColumn()).getValues();
+  const headers = values[0].map(String);
+  const blocked = keys.concat(WEBHOOK_APPEND_RULES[body.sheet].blocked, ["status_aktif"]);
+  const statusCol = headers.indexOf("status_aktif");
+  const same = (a, b) => String(a).trim() === String(b).trim();
+
+  // Locate and check everything first.
+  const plan = body.updates.map((u, i) => {
+    if (!u || typeof u.key !== "object" || typeof u.set !== "object") {
+      throw new Error(`updates[${i}] needs "key" and "set" objects`);
+    }
+    keys.forEach((k) => {
+      if (u.key[k] === undefined || u.key[k] === "") throw new Error(`updates[${i}]: key needs "${k}"`);
+    });
+    const cols = Object.keys(u.set);
+    if (!cols.length) throw new Error(`updates[${i}]: nothing to set`);
+    cols.forEach((c) => {
+      if (!headers.includes(c)) throw new Error(`updates[${i}]: unknown column "${c}"`);
+      if (blocked.includes(c)) throw new Error(`updates[${i}]: column "${c}" is not editable`);
+    });
+    const hits = [];
+    for (let r = 1; r < values.length; r++) {
+      if (keys.every((k) => same(values[r][headers.indexOf(k)], u.key[k]))) hits.push(r);
+    }
+    if (hits.length !== 1) {
+      throw new Error(`updates[${i}] ${JSON.stringify(u.key)}: ${hits.length ? "matches several rows" : "no such row"}`);
+    }
+    return { row: hits[0], key: u.key, set: u.set };
+  });
+
+  const log = changeLogSheet_(ss);
+  const now = new Date();
+  const logRows = [];
+  plan.forEach(({ row, key, set }) => {
+    Object.keys(set).forEach((c) => {
+      const col = headers.indexOf(c);
+      const before = values[row][col];
+      const after = set[c] === null || set[c] === undefined ? "" : set[c];
+      if (same(before, after)) return;
+      sheet.getRange(row + 1, col + 1).setValue(after);
+      logRows.push([now, body.sheet, JSON.stringify(key), c, String(before), String(after)]);
+    });
+    if (statusCol !== -1) sheet.getRange(row + 1, statusCol + 1).setValue(0);
+  });
+  if (logRows.length) log.getRange(log.getLastRow() + 1, 1, logRows.length, logRows[0].length).setValues(logRows);
+  SpreadsheetApp.flush();
+
+  return { ok: true, sheet: body.sheet, updated: plan.length, cells: logRows.length, backToReview: statusCol !== -1 };
+}
+
+function changeLogSheet_(ss) {
+  let log = ss.getSheetByName(CHANGE_LOG_SHEET);
+  if (!log) {
+    log = ss.insertSheet(CHANGE_LOG_SHEET);
+    log.getRange(1, 1, 1, 6).setValues([["waktu", "sheet", "kunci", "kolom", "nilai_lama", "nilai_baru"]]).setFontWeight("bold");
+    log.setFrozenRows(1);
+    log.setTabColor("#e69138");
+  }
+  return log;
 }
