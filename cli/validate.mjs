@@ -273,7 +273,17 @@ export function validate(snapshot, drafts = null) {
     const kat = str(r.kategori);
     const rules = parsedRules.filter((p) => p.kategori && matchesKategori(kat, p.kategori));
     const types = new Set(rules.map((p) => p.type).filter(Boolean));
-    if (kat && rules.length === 0) warnings.push(`${L}: kategori "${kat}" is not used by any rule`);
+    if (kat && rules.length === 0) {
+      // A new question no rule picks up never reaches a student: block it and suggest the closest used kategori.
+      const near = parsedRules.map((p) => p.kategori).find((k) => k && k.toLowerCase().replace(/\s+/g, "") === kat.toLowerCase().replace(/\s+/g, ""));
+      const msg = `${L}: kategori "${kat}" is not used by any rule${near ? ` (did you mean "${near}"?)` : ""}`;
+      (r._draft && !r._update ? errors : warnings).push(msg);
+    }
+    if (r._draft) {
+      const opts = OPTION_COLS.map((c) => str(r[c]).toLowerCase().replace(/\s+/g, " "));
+      const dup = opts.findIndex((o, i) => o && opts.indexOf(o) !== i);
+      if (dup >= 0) errors.push(`${L}: ${OPTION_COLS[dup]} has the same text as ${OPTION_COLS[opts.indexOf(opts[dup])]}`);
+    }
     if (types.size > 1) warnings.push(`${L}: kategori "${kat}" is scored MUTLAK by some rules and GRADASI by others`);
     if (kt && types.size === 1 && !types.has(kt)) {
       errors.push(`${L}: kunci_jawaban is ${kt} style but kategori "${kat}" is scored ${[...types][0]}`);

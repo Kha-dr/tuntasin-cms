@@ -33,16 +33,19 @@ All the content of the TuntasIn tryout app (questions, exams, packages, promos, 
 
 Ask the sheet owner for two things: the **web app link** and the **access code**. Then give your AI assistant (Claude, ChatGPT, Gemini…) this message:
 
-> Clone `https://github.com/Kha-dr/tuntasin-cms`, run `npm run sheet:init` with this link `<web app link>` and this code `<access code>`, read `CMS_GUIDE.md`, then help me add questions to the tryout sheet.
+> Clone `https://github.com/Kha-dr/tuntasin-cms`, run `npm run sheet:init` with this link `<web app link>` and this code `<access code>`, then follow `AGENTS.md`.
 
-After that, just tell it what you want, for example: *"Add 10 medium questions about Risiko Fraud."* The AI checks its work before adding anything, and everything it adds still waits for your review.
+After that, just tell it what you want, for example: *"Add 10 medium questions about Risiko Fraud."* The AI starts by telling you what the sheet needs, checks its own work, and shows you every question before adding it. When you say yes, it can also approve the questions and send them to the app, then confirms the app matches the sheet. If something breaks, ask it *"cek ada masalah apa"*: it checks the database connection, the sheet, and the app for you.
 
-Keep the access code private. Anyone with it can add rows to the sheet.
+The AI can never change prices, promos or blogs, delete rows, or remove anything from the app.
+
+Keep the access code private. Anyone with it can add, approve and send questions.
 
 ---
 
 ## For the developer
 
+- **What the AI does when your friend opens it:** [`AGENTS.md`](AGENTS.md) (shows the sheet status and a menu first)
 - **Content rules and the AI workflow:** [`CMS_GUIDE.md`](CMS_GUIDE.md)
 - **`gscript/`:** Apps Script for the sheet. Pushing to `main` uploads it and updates the web app automatically (`.github/workflows/deploy.yml`, needs the `CLASSP_CONFIG` secret from `clasp login` of the sheet owner).
 - **`worker/`:** Cloudflare Worker that writes to the D1 database (`npx wrangler deploy`).
@@ -58,3 +61,17 @@ Keep the access code private. Anyone with it can add rows to the sheet.
   1. Add the access code as `SHEET_WEBHOOK_TOKEN` in Apps Script → Project Settings → Script Properties. Make it with `openssl rand -hex 32`, or in PowerShell 7: `[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLower()`.
   2. Push to `main`. The web app link appears in the GitHub Actions run summary.
   3. In the sheet, click **TuntasIn → Setup / Format Sheets** once and accept the permission prompt.
+  4. **Connect the database (no login needed afterwards).** In Cloudflare Zero Trust:
+     1. **Access controls → Service credentials → Service Tokens → Create Service Token**, name it `tuntasin-sheet`, duration *Non-expiring*. Copy the **Client ID** and **Client Secret** (the secret is shown only once).
+     2. **Access controls → Applications →** the `tuntasin-cms` Worker app **→ Policies → Add a policy**: Action **Service Auth**, Include **Service Token** = `tuntasin-sheet`. Save it and make sure the app uses it.
+     3. In the sheet: **Extensions → Apps Script → Project Settings → Script Properties**, add:
+
+        | Property | Value |
+        |---|---|
+        | `WORKER_URL` | `https://tuntasin-cms.khadjahel.workers.dev` |
+        | `ACCESS_CLIENT_ID` | the Client ID (ends in `.access`) |
+        | `ACCESS_CLIENT_SECRET` | the Client Secret |
+
+        You can delete the old `TOKEN_KEY` property.
+
+     To revoke access, delete the service token in Cloudflare. To replace it, update the two `ACCESS_CLIENT_*` values.

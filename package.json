@@ -1,5 +1,5 @@
 {
-  "name": "tryout-sheet-d1",
+  "name": "tuntasin-cms",
   "private": true,
   "type": "module",
   "engines": {
@@ -7,9 +7,15 @@
   },
   "scripts": {
     "sheet:init": "node cli/sheet.mjs init",
+    "sheet:status": "node cli/sheet.mjs status",
     "sheet:pull": "node cli/sheet.mjs pull",
     "sheet:validate": "node cli/sheet.mjs validate",
     "sheet:push": "node cli/sheet.mjs push",
-    "sheet:coverage": "node cli/sheet.mjs coverage"
+    "sheet:coverage": "node cli/sheet.mjs coverage",
+    "sheet:approve": "node cli/sheet.mjs approve",
+    "sheet:retire": "node cli/sheet.mjs retire",
+    "sheet:activate-exam": "node cli/sheet.mjs activate-exam",
+    "sheet:export": "node cli/sheet.mjs export",
+    "sheet:doctor": "node cli/sheet.mjs doctor"
   }
 }

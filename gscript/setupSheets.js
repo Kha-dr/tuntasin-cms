@@ -489,7 +489,7 @@ function agentPrompt_() {
   const token =
     PropertiesService.getScriptProperties().getProperty("SHEET_WEBHOOK_TOKEN") ||
     "<SHEET_WEBHOOK_TOKEN belum diisi>";
-  return `Clone https://github.com/Kha-dr/tuntasin-cms, lalu jalankan: npm run sheet:init -- --url=${WEBHOOK_URL} --token=${token}\nSetelah itu baca CMS_GUIDE.md dan bantu saya mengelola t_bank_soal dan t_blueprint_ujian.`;
+  return `Clone https://github.com/Kha-dr/tuntasin-cms, lalu jalankan: npm run sheet:init -- --url=${WEBHOOK_URL} --token=${token}\nSetelah itu ikuti AGENTS.md: jalankan npm run sheet:status, jelaskan kondisi sheet, apa yang belum selesai, dan apa saja yang bisa kamu bantu.`;
 }
 
 /** Menu: TuntasIn -> Rotate Access Code. Replaces SHEET_WEBHOOK_TOKEN. */

@@ -4,10 +4,10 @@ Content for the TuntasIn tryout app lives in a Google Sheet and is exported to C
 
 **Agents: what you may and may not do**
 
-- You may **append new rows** and **edit existing rows** in `t_bank_soal`, `t_blueprint_ujian` and `rule_komposisi__t_blueprint_ujian`, only through `npm run sheet:push`.
-- New and edited questions/exams always end up with `status_aktif = 0`. A human reviews and activates them. Never tell the user a row is live.
-- Every edit is recorded in the `log_perubahan` tab (time, row key, column, old value, new value).
-- You cannot delete rows, change `id`, `status_aktif`, `rule_komposisi` or a row's key columns, or touch `t_paket_ujian` (prices). The webhook refuses all of these. To retire a question, ask the human to set `status_aktif = 0`.
+- You may **append** and **edit** rows in `t_bank_soal`, `t_blueprint_ujian` and `rule_komposisi__t_blueprint_ujian` through `npm run sheet:push`. New and edited rows land with `status_aktif = 0`.
+- After the user has seen the questions and said yes, you may **approve** them (`sheet:approve`), **activate an exam** (`sheet:activate-exam`), **retire** questions (`sheet:retire`), and **send** `t_bank_soal` / `t_blueprint_ujian` to the app (`sheet:export --yes`).
+- Every change is recorded in the `log_perubahan` tab.
+- You cannot delete rows, change `id`, `rule_komposisi` or key columns, export any other tab (prices, promos, blogs…), or remove rows from the app. The webhook refuses all of these.
 - Never print or commit `.env`.
 
 ## Setup
@@ -21,11 +21,21 @@ This writes `.env` (gitignored) and runs a test pull. Requires Node 20.12+. No `
 
 ## Workflow
 
+0. `npm run sheet:status`: setup check, fresh pull, problems, coverage, and a TO DO list (questions waiting for approval, sheet vs app). Run it at the start of every session.
 1. `npm run sheet:pull`: saves the current sheet to `.cache/snapshot.json`. Read it to learn existing categories, difficulty spread and wording style before drafting.
 2. Write new rows to a drafts file, e.g. `drafts/2026-11-28-skb-kka.json` (format below).
 3. `npm run sheet:validate drafts/<file>.json`: fix every `✗` error. Warnings (`⚠`) are informational.
-4. `npm run sheet:push drafts/<file>.json`: re-pulls, re-validates, aborts on any error, then appends.
-5. A human reviews the amber rows in the sheet, sets `status_aktif = 1`, clears all filters, and runs **TuntasIn → D1 Sync (Export / Import) → Export to D1**. Rows hidden by a filter are **not** exported, except in `t_bank_soal`, which always sends every row (hidden rows there are retired questions with `status_aktif = 0`, and the review dialog skips them).
+4. `npm run sheet:push drafts/<file>.json`: re-pulls, re-validates, aborts on any error, appends, then reads the sheet back to verify every new id landed.
+5. `npm run sheet:approve -- 141 142 143`: sets `status_aktif = 1`. Refuses any id that fails validation.
+6. `npm run sheet:export -- t_bank_soal`: shows new/changed counts versus the app. Add `--yes` to send; it then re-checks that the app matches. Exam changes need `t_blueprint_ujian` (this also carries the rules).
+
+Other commands:
+
+- `npm run sheet:activate-exam -- SKD_TWK`: sets an exam's `status_aktif = 1`.
+- `npm run sheet:retire -- 115 119`: sets `status_aktif = 0` and hides the row. Export `t_bank_soal` afterwards.
+- `npm run sheet:doctor`: database connection, health issues, sheet vs app, daily email check. Use it first when anything fails.
+
+Export of `t_blueprint_ujian` is refused when it would delete exams from the app (rows only in the app, or rows hidden by a filter). A human must do that from the sheet.
 
 `npm run sheet:validate` with no file audits the whole snapshot (existing rows, prices, capacity).
 
@@ -102,6 +112,8 @@ Add an `updates` object to the same file. Each entry names the row by its key co
   - GRADASI category: all 5 letters ordered from highest to lowest score, e.g. `B,A,E,C,D` (B gets 5 points, A 4, …).
 - `alasan_x`: why option x is right or wrong. The existing convention is `-` for the correct option.
 - All text fields are required. Duplicate `soal` text (case and punctuation ignored) is an error.
+- A new question whose `kategori` no rule uses is an error (it would never reach a student); the validator suggests the matching kategori when only case or spaces differ. Two options with the same text is an error.
+- After pushing, `sheet:push` reads the sheet back and fails if any new question id is missing.
 
 ### `t_blueprint_ujian` (exam types)
 
@@ -143,7 +155,8 @@ Pending (`status_aktif = 0`) questions are shown as `(+N pending review)` but do
 
 ## Maintainer notes
 
-- Apps Script files live in `gscript/` and are pasted into the sheet's Apps Script project manually (no clasp).
-- `gscript/webhook.js`: `doGet` (pull) and `doPost` (append). Auth is the `SHEET_WEBHOOK_TOKEN` script property. After editing it, use **Deploy → Manage deployments → Edit → New version**, or the URL keeps serving old code.
+- Apps Script files live in `gscript/`. Every push to `main` deploys them with clasp (`.github/workflows/deploy.yml`) and updates the `sheet-webhook` deployment, so the web app URL stays the same.
+- `worker/` deploys through Cloudflare Workers Builds (root directory `/worker/`).
+- `gscript/webhook.js`: `doGet` (pull) and `doPost` (append, `action: "update"`). Auth is the `SHEET_WEBHOOK_TOKEN` script property.
 - `gscript/setupSheets.js`: **TuntasIn → Setup / Format Sheets** (Panduan tab, protections, validation, colors) plus the `onEdit` guard for formula areas. Safe to re-run.
-- The validator's parsing rules are copied from `tuntasin/src/lib/server/services/sessionService.ts` (kesulitan) and `tuntasin/src/routes/review/[id]/+page.svelte` (skoring). If either changes, update `cli/validate.mjs`.
+- The validator's parsing rules are copied from the app repo one level up: `../src/lib/server/services/sessionService.ts` (kesulitan) and `../src/lib/scoring.ts` (skoring). If either changes, update `cli/validate.mjs`.

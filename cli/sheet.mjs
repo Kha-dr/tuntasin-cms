@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sheet CMS CLI. Usage: node cli/sheet.mjs <init|pull|validate|push|coverage> [file]
+// Sheet CMS CLI. Usage: node cli/sheet.mjs <command> [args]; see CMS_GUIDE.md.
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -86,6 +86,7 @@ async function cmdPush(file) {
   if (!report(result)) fail("Validation failed. Nothing was pushed.");
 
   const { url, token } = loadEnv();
+  const pushedIds = [];
   for (const sheet of PUSH_ORDER) {
     const rows = result.drafts[sheet];
     if (!rows?.length) continue;
@@ -96,6 +97,7 @@ async function cmdPush(file) {
     });
     const data = await readJson(res);
     if (!data.ok) fail(`push ${sheet}: ${data.error} (sheets before it in [${PUSH_ORDER.join(", ")}] were already appended)`);
+    if (sheet === SOAL) pushedIds.push(...(data.ids || []));
     const ids = data.ids?.length ? `, ids ${data.ids[0]}-${data.ids[data.ids.length - 1]}` : "";
     console.log(`✓ ${sheet}: appended ${data.appended} row(s) from row ${data.firstRow}${ids} with status_aktif = 0`);
   }
@@ -113,8 +115,13 @@ async function cmdPush(file) {
     const review = data.backToReview ? ", set back to status_aktif = 0 for review" : "";
     console.log(`✓ ${sheet}: edited ${data.updated} row(s), ${data.cells} cell(s)${review}. Logged in log_perubahan.`);
   }
-  await pull({ quiet: true });
-  console.log("\nNext: review the amber rows in the sheet, set status_aktif = 1, then export to D1.");
+  // Read back what landed so a silent webhook problem can't pass as success.
+  const after = await pull({ quiet: true });
+  const byId = new Map(after.sheets[SOAL].rows.map((r) => [String(r.id), r]));
+  const missing = pushedIds.filter((id) => String(byId.get(String(id))?.status_aktif ?? "") !== "0");
+  if (missing.length) fail(`Question id ${missing.join(", ")} not found in the sheet after push (or not waiting for review). Check the sheet before pushing again.`);
+  if (pushedIds.length) console.log(`✓ Verified: ${pushedIds.length} new question(s) are in the sheet, waiting for review`);
+  console.log("\nNext: show the user the questions, then npm run sheet:approve -- <ids> and npm run sheet:export -- t_bank_soal.");
 }
 
 // What each exam needs per difficulty band versus what the bank has, so an AI
@@ -158,6 +165,53 @@ function cmdCoverage() {
   console.log("Gaps count active questions only. Pending ones count once a human sets status_aktif = 1.");
 }
 
+// Start-of-session overview for agents: setup state, what is waiting, what is missing.
+async function cmdStatus() {
+  if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
+  if (!process.env.SHEET_WEBHOOK_URL || !process.env.SHEET_WEBHOOK_TOKEN) {
+    console.log("SETUP: not connected. Ask the sheet owner for the link and access code, then run: npm run sheet:init");
+    return;
+  }
+  const { sheets, pulledAt } = await pull({ quiet: true });
+  const s = (v) => String(v ?? "").trim();
+  const soal = sheets[SOAL].rows.filter((r) => s(r.id));
+  const pending = soal.filter((r) => s(r.status_aktif) !== "1");
+  const exams = sheets[BLUEPRINT].rows.filter((r) => s(r.id_jenis));
+  const activeExams = exams.filter((r) => s(r.status_aktif) === "1");
+  console.log(`SETUP: connected (snapshot ${pulledAt})`);
+  console.log(`QUESTIONS: ${soal.length} total, ${soal.length - pending.length} active, ${pending.length} waiting for review or retired`);
+  console.log(`EXAMS: ${exams.length} total, ${activeExams.length} active (${activeExams.map((r) => s(r.id_jenis)).join(", ") || "none"})`);
+  const { errors, warnings } = validate({ sheets, pulledAt }, null);
+  console.log(`PROBLEMS: ${errors.length} error(s), ${warnings.length} warning(s)`);
+  // Same message on many rows → one line with the row list.
+  const groups = new Map();
+  for (const [mark, msg] of [...errors.map((e) => ["✗", e]), ...warnings.map((w) => ["⚠", w])]) {
+    const m = msg.match(/^(\S+) row (\d+): (.*)$/);
+    const key = m ? `${mark} ${m[1]}: ${m[3]}` : `${mark} ${msg}`;
+    if (!groups.has(key)) groups.set(key, []);
+    if (m) groups.get(key).push(m[2]);
+  }
+  for (const [key, rows] of groups) console.log(`  ${key}${rows.length ? ` (row ${rows.join(", ")})` : ""}`);
+  console.log("\nCOVERAGE");
+  cmdCoverage();
+
+  // What is left to do: waiting questions, and anything not yet in the app.
+  console.log("\nTO DO");
+  const waiting = pending.map((r) => s(r.id));
+  console.log(`  Waiting for approval: ${waiting.length ? waiting.join(", ") : "none"} (retired questions are also status 0; check before approving)`);
+  try {
+    const { url, token } = loadEnv();
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ token, action: "doctor" }) });
+    const d = JSON.parse(await res.text());
+    if (!d.ok) throw new Error(d.error);
+    console.log(`  Database connection: ${d.worker.status}`);
+    if (d.tables) printTables(d.tables);
+    if (!d.dailyCheck) console.log("  Daily email check is off (TuntasIn → Aktifkan cek harian)");
+  } catch (e) {
+    console.log(`  Could not compare with the app: ${e.message}. Run npm run sheet:doctor.`);
+  }
+}
+
 async function cmdInit() {
   const args = Object.fromEntries(
     process.argv.slice(3).map((a) => a.match(/^--?([^=]+)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]),
@@ -187,7 +241,109 @@ async function cmdInit() {
   console.log("\nReady. Read CMS_GUIDE.md for the workflow.");
 }
 
+async function post(body) {
+  const { url, token } = loadEnv();
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ token, ...body }),
+  });
+  const data = await readJson(res);
+  if (!data.ok) fail(`${body.action}: ${data.error}`);
+  return data;
+}
+
+const ARGS = process.argv.slice(3);
+const ids = () => {
+  const list = ARGS.filter((a) => !a.startsWith("--")).flatMap((a) => a.split(",")).map((a) => a.trim()).filter(Boolean);
+  if (!list.length) fail("Give one or more ids, e.g. 101 102 103");
+  return list;
+};
+const TABLE_ARGS = () => ARGS.filter((a) => a.startsWith("t_"));
+
+// Activate questions, but only ones that pass every validator check.
+async function cmdApprove() {
+  const wanted = ids();
+  const snapshot = await pull({ quiet: true });
+  const rows = new Map(snapshot.sheets[SOAL].rows.map((r) => [String(r.id).trim(), r]));
+  const { errors } = validate(snapshot, null);
+  const bad = [];
+  for (const id of wanted) {
+    const r = rows.get(id);
+    if (!r) { bad.push(`id ${id}: no such question`); continue; }
+    errors.filter((e) => e.startsWith(`${SOAL} row ${r._row}:`)).forEach((e) => bad.push(`id ${id}: ${e.split(": ").slice(1).join(": ")}`));
+  }
+  if (bad.length) { bad.forEach((b) => console.log(`  ✗ ${b}`)); fail("Nothing was approved. Fix these first."); }
+  const data = await post({ action: "approve", ids: wanted });
+  const skipped = wanted.filter((id) => !data.approved.includes(id));
+  console.log(`✓ Approved ${data.approved.length} question(s)${data.approved.length ? `: ${data.approved.join(", ")}` : ""}`);
+  if (skipped.length) console.log(`  (already active: ${skipped.join(", ")})`);
+  console.log("Next: npm run sheet:export -- t_bank_soal  (shows what changes, then add --yes to send)");
+}
+
+async function cmdRetire() {
+  const data = await post({ action: "retire", ids: ids() });
+  console.log(`✓ Retired (status_aktif = 0, row hidden): ${data.retired.join(", ") || "none changed"}`);
+  console.log("Next: npm run sheet:export -- t_bank_soal --yes, so the app stops using them.");
+}
+
+async function cmdActivateExam() {
+  const data = await post({ action: "activateExam", ids: ids() });
+  console.log(`✓ Activated exam(s): ${data.activated.join(", ") || "none changed"}`);
+  console.log("Next: npm run sheet:export -- t_blueprint_ujian --yes");
+}
+
+function printTables(tables) {
+  for (const t of tables) {
+    if (t.error) { console.log(`  ✗ ${t.table}: ${t.error}`); continue; }
+    const d = t.diff || {};
+    const counts = `${d.added ?? 0} new, ${d.changed ?? 0} changed, ${d.unchanged ?? 0} unchanged${d.onlyInD1 ? `, ${d.onlyInD1} only in the app` : ""}`;
+    if (t.blocked) console.log(`  ✗ ${t.table}: ${counts}. Cannot send: ${t.blocked}`);
+    else if ("sent" in t) console.log(`  ✓ ${t.table}: sent ${t.sent} rows (${counts})`);
+    else console.log(`  ${d.added || d.changed ? "•" : "✓"} ${t.table}: ${d.added || d.changed ? counts : "app already matches the sheet"}`);
+  }
+}
+
+// Preview by default; --yes sends, then re-checks that the app matches.
+async function cmdExport() {
+  const tables = TABLE_ARGS();
+  const preview = await post({ action: "preview", tables });
+  console.log("Sheet vs app:");
+  printTables(preview.tables);
+  if (!ARGS.includes("--yes")) {
+    console.log("\nNothing sent. Run again with --yes to send.");
+    return;
+  }
+  const sendable = preview.tables.filter((t) => !t.blocked && !t.error && (t.diff.added || t.diff.changed)).map((t) => t.table);
+  if (!sendable.length) { console.log("\nNothing to send."); return; }
+  console.log(`\nSending ${sendable.join(", ")}…`);
+  const sent = await post({ action: "export", tables: sendable });
+  printTables(sent.tables);
+  const after = await post({ action: "preview", tables: sendable });
+  const off = after.tables.filter((t) => t.diff && (t.diff.added || t.diff.changed));
+  if (off.length) fail(`After export the app still differs for ${off.map((t) => t.table).join(", ")}. Run npm run sheet:doctor.`);
+  console.log("✓ Verified: the app now matches the sheet. Questions show immediately; exam changes within 1 hour.");
+}
+
+async function cmdDoctor() {
+  const d = await post({ action: "doctor" });
+  const w = d.worker;
+  console.log(`WORKER: ${w.status}${w.url ? ` (${w.url})` : ""}`);
+  if (w.status === "not configured") console.log("  → Owner: add WORKER_URL, ACCESS_CLIENT_ID, ACCESS_CLIENT_SECRET in Apps Script → Project Settings → Script Properties (README: Connect the database).");
+  if (w.status === "access rejected") console.log("  → Owner: the service token was revoked/expired or the Access policy no longer includes it. Create a new one and update ACCESS_CLIENT_ID / ACCESS_CLIENT_SECRET in Script Properties.");
+  if (d.health?.error) console.log(`HEALTH: check failed: ${d.health.error}`);
+  else {
+    console.log(`HEALTH: ${d.health.issues.length} problem(s), ${d.health.pending} question(s) with status_aktif = 0`);
+    d.health.issues.forEach((i) => console.log(`  ✗ ${i}`));
+  }
+  if (d.tables) { console.log("SHEET VS APP:"); printTables(d.tables); }
+  console.log(`DAILY EMAIL CHECK: ${d.dailyCheck ? "on" : "off (TuntasIn → Aktifkan cek harian)"}`);
+}
+
 const [cmd, file] = process.argv.slice(2);
-const commands = { init: cmdInit, pull: () => pull(), validate: () => cmdValidate(file), push: () => cmdPush(file), coverage: cmdCoverage };
-if (!commands[cmd]) fail("Usage: node cli/sheet.mjs <init|pull|validate|push|coverage> [file]");
+const commands = {
+  init: cmdInit, status: cmdStatus, pull: () => pull(), validate: () => cmdValidate(file), push: () => cmdPush(file), coverage: cmdCoverage,
+  approve: cmdApprove, retire: cmdRetire, "activate-exam": cmdActivateExam, export: cmdExport, doctor: cmdDoctor,
+};
+if (!commands[cmd]) fail(`Usage: node cli/sheet.mjs <${Object.keys(commands).join("|")}> [args]`);
 await commands[cmd]();
