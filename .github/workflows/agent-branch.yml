@@ -1,0 +1,43 @@
+name: Build agent branch
+
+# The AI only needs the CLI and its instructions. This keeps an `agent` branch
+# with just those files (one commit, history replaced each time), so the
+# prompt can clone it with --depth 1 --branch agent and never sees gscript/
+# or worker/.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "cli/**"
+      - "package.json"
+      - "AGENTS.md"
+      - "CLAUDE.md"
+      - "GEMINI.md"
+      - "CMS_GUIDE.md"
+      - ".gitignore"
+      - ".github/workflows/agent-branch.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  agent-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v5
+
+      - name: Publish the agent files to the agent branch
+        run: |
+          set -euo pipefail
+          FILES="cli package.json AGENTS.md CLAUDE.md GEMINI.md CMS_GUIDE.md .gitignore"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan agent-tmp
+          git rm -rq --cached .
+          git add $FILES
+          git commit -qm "Agent files from main@${GITHUB_SHA::7}"
+          git push -f origin HEAD:agent
+          echo "Agent branch updated from ${GITHUB_SHA::7}: $FILES" >> "$GITHUB_STEP_SUMMARY"
