@@ -11,6 +11,8 @@ All the content of the TuntasIn tryout app (questions, exams, packages, promos, 
 
 > Before step 4, remove any filters in the sheet. Rows hidden by a filter are **not** sent.
 
+**Retiring a question:** set its `status_aktif` to `0`, then hide the row if you want it out of the way (right-click → Hide row). Hidden questions drop out of **Review soal baru**, and Export still sends them, so the `0` reaches the app. Never delete a question row: students' past tryouts point to its `id`.
+
 ## Rules that keep the app working
 
 - **Do not type in the `rule_komposisi` column** of `t_blueprint_ujian`. It fills itself. If you type there, your change is undone automatically.

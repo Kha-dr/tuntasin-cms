@@ -25,7 +25,7 @@ This writes `.env` (gitignored) and runs a test pull. Requires Node 20.12+. No `
 2. Write new rows to a drafts file, e.g. `drafts/2026-11-28-skb-kka.json` (format below).
 3. `npm run sheet:validate drafts/<file>.json`: fix every `✗` error. Warnings (`⚠`) are informational.
 4. `npm run sheet:push drafts/<file>.json`: re-pulls, re-validates, aborts on any error, then appends.
-5. A human reviews the amber rows in the sheet, sets `status_aktif = 1`, clears all filters, and runs **TuntasIn → D1 Sync (Export / Import) → Export to D1**. Rows hidden by a filter are **not** exported.
+5. A human reviews the amber rows in the sheet, sets `status_aktif = 1`, clears all filters, and runs **TuntasIn → D1 Sync (Export / Import) → Export to D1**. Rows hidden by a filter are **not** exported, except in `t_bank_soal`, which always sends every row (hidden rows there are retired questions with `status_aktif = 0`, and the review dialog skips them).
 
 `npm run sheet:validate` with no file audits the whole snapshot (existing rows, prices, capacity).
 

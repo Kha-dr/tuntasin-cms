@@ -37,8 +37,10 @@ function pendingRows_(sheet) {
   const headers = values[0].map(String);
   const col = (h) => headers.indexOf(h);
   const statusCol = col("status_aktif");
+  const hidden = hiddenRows_(sheet, last);
   return values
     .slice(1)
+    .filter((r, i) => !hidden[i + 1])
     .filter((r) => String(r[col("id")]).trim() !== "" && String(r[statusCol]).trim() !== "1")
     .map((r) => {
       const q = {};
@@ -48,6 +50,20 @@ function pendingRows_(sheet) {
       });
       return q;
     });
+}
+
+/**
+ * Rows hidden by hand (right-click -> Hide row) are treated as retired and left
+ * out of the review list. Filter views and basic filters do not count. One API
+ * call instead of isRowHiddenByUser per row. Returns flags indexed by row - 1.
+ */
+function hiddenRows_(sheet, last) {
+  const res = Sheets.Spreadsheets.get(SpreadsheetApp.getActiveSpreadsheet().getId(), {
+    ranges: [`'${sheet.getName()}'!A1:A${last}`],
+    fields: "sheets(data(rowMetadata(hiddenByUser)))",
+  });
+  const meta = (res.sheets[0].data[0].rowMetadata || []);
+  return meta.map((m) => !!(m && m.hiddenByUser));
 }
 
 /** Sets status_aktif = 1 for the given ids. Returns the ids actually changed. */

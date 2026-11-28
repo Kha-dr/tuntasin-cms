@@ -73,10 +73,64 @@ function readChunkFromD1ToSheet(tableName, offset, limit, isFirstChunk) {
     );
   }
 
+  if (tableName === "t_feedback_soal") linkFeedbackToSoal_(ss, sheet);
+
   return {
     total: result.total,
     count: result.result ? result.result.length : 0,
   };
+}
+
+/**
+ * After importing t_feedback_soal: makes each id_soal a link to its row in
+ * t_bank_soal and adds a "soal (cuplikan)" column with the start of the
+ * question, so feedback can be read next to the question it is about.
+ * Unknown ids stay plain with a note. Re-run on every import chunk; cheap.
+ */
+function linkFeedbackToSoal_(ss, sheet) {
+  const last = lastDataRow_(sheet);
+  if (last < 2) return;
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(String);
+  const idCol = headers.indexOf("id_soal") + 1;
+  if (!idCol) return;
+
+  const bank = ss.getSheetByName("t_bank_soal");
+  const bankLast = lastDataRow_(bank);
+  const bankHeaders = bank.getRange(1, 1, 1, bank.getLastColumn()).getValues()[0].map(String);
+  const bankId = bankHeaders.indexOf("id") + 1;
+  const bankSoal = bankHeaders.indexOf("soal") + 1;
+  const ids = bank.getRange(2, bankId, Math.max(bankLast - 1, 1), 1).getValues();
+  const texts = bank.getRange(2, bankSoal, Math.max(bankLast - 1, 1), 1).getValues();
+  const rowOf = {};
+  ids.forEach((r, i) => { if (String(r[0]).trim() !== "") rowOf[String(r[0]).trim()] = i; });
+
+  const plain = (s) => String(s).replace(/<svg[\s\S]*?<\/svg>/gi, "[gambar]").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  const gid = bank.getSheetId();
+  const cells = sheet.getRange(2, idCol, last - 1, 1);
+  const rich = [];
+  const notes = [];
+  const previews = [];
+  cells.getValues().forEach((r) => {
+    const id = String(r[0]).trim();
+    const i = rowOf[id];
+    const builder = SpreadsheetApp.newRichTextValue().setText(id);
+    if (i !== undefined) {
+      builder.setLinkUrl(`#gid=${gid}&range=A${i + 2}`);
+      notes.push([""]);
+      previews.push([plain(texts[i][0]).slice(0, 140)]);
+    } else {
+      notes.push([id ? "Soal dengan id ini tidak ada di t_bank_soal." : ""]);
+      previews.push([""]);
+    }
+    rich.push([builder.build()]);
+  });
+  cells.setRichTextValues(rich).setNotes(notes);
+  cells.setFontColors(notes.map((n) => [n[0] ? "#dc2626" : null]));
+
+  const previewCol = headers.length + (headers.includes("soal (cuplikan)") ? 0 : 1);
+  sheet.getRange(1, previewCol).setValue("soal (cuplikan)").setFontWeight("bold")
+    .setNote("Otomatis saat Import: awal teks soal dari t_bank_soal. Tidak diekspor.");
+  sheet.getRange(2, previewCol, previews.length, 1).setValues(previews);
 }
 
 /**
@@ -138,12 +192,16 @@ function getSheetDataForExport(tableName) {
   const headers = extractValues(allRowData[0], 1);
   const visibleRows = [];
   let hiddenRows = 0;
+  // t_bank_soal is add-or-update only, so sending hidden rows is harmless and
+  // makes "set status_aktif = 0, then hide the row" actually retire a question.
+  // Other tables are replaced in D1, where a hidden row is left out on purpose.
+  const sendHidden = tableName === "t_bank_soal";
 
   // Start from index 1 (skip headers)
   for (let i = 1; i < allRowData.length; i++) {
     const meta = rowMetadata[i] || {};
     // Check if row is hidden by user or filter
-    if (meta.hiddenByUser || meta.hiddenByFilter) {
+    if (!sendHidden && (meta.hiddenByUser || meta.hiddenByFilter)) {
       if (allRowData[i].values && allRowData[i].values.some((c) => c.effectiveValue)) hiddenRows++;
     } else {
       const rowValues = extractValues(allRowData[i], i + 1);
