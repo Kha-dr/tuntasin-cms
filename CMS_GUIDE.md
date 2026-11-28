@@ -29,6 +29,10 @@ This writes `.env` (gitignored) and runs a test pull. Requires Node 20.12+. No `
 
 `npm run sheet:validate` with no file audits the whole snapshot (existing rows, prices, capacity).
 
+`npm run sheet:coverage` prints, for every exam and difficulty band, how many questions it needs versus how many are active and pending, and a `WRITE n` marker where questions are missing. Run it before writing questions and target those gaps.
+
+The validator also warns when one answer letter dominates (more than 40% of a category, or more than half of a batch of new questions). Spread the correct letter across A to E.
+
 ## Drafts file format
 
 One JSON object; each key is a sheet name holding an array of new rows. Include only the sheets you are adding to. Push order is blueprint → rules → questions, so a new blueprint and its rules can go in one file.

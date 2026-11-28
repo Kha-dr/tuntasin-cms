@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Sheet CMS CLI. Usage: node cli/sheet.mjs <init|pull|validate|push> [file]
+// Sheet CMS CLI. Usage: node cli/sheet.mjs <init|pull|validate|push|coverage> [file]
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
-import { validate, SOAL, BLUEPRINT, RULE } from "./validate.mjs";
+import { validate, parseKesulitan, matchesKategori, SOAL, BLUEPRINT, RULE } from "./validate.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_FILE = resolve(ROOT, ".env");
@@ -117,6 +117,47 @@ async function cmdPush(file) {
   console.log("\nNext: review the amber rows in the sheet, set status_aktif = 1, then export to D1.");
 }
 
+// What each exam needs per difficulty band versus what the bank has, so an AI
+// knows exactly which questions to write.
+function cmdCoverage() {
+  const { sheets } = loadSnapshot();
+  const s = (v) => String(v ?? "").trim();
+  const soal = sheets[SOAL].rows.filter((r) => s(r.id));
+  const active = soal.filter((r) => s(r.status_aktif) === "1");
+  const pending = soal.filter((r) => s(r.status_aktif) !== "1");
+  const blueprints = sheets[BLUEPRINT].rows.filter((r) => s(r.id_jenis));
+  blueprints.sort((a, b) => s(b.status_aktif).localeCompare(s(a.status_aktif)));
+
+  let totalGap = 0;
+  for (const bp of blueprints) {
+    const rules = sheets[RULE].rows.filter((r) => s(r.id_jenis) === s(bp.id_jenis));
+    const state = s(bp.status_aktif) === "1" ? "ACTIVE" : "inactive";
+    console.log(`\n${bp.id_jenis}  (${state}, ${rules.length} rule${rules.length === 1 ? "" : "s"})`);
+    if (!rules.length) console.log("  no rules yet");
+    for (const rule of rules) {
+      const kat = s(rule.kategori);
+      const jumlah = Number(rule.jumlah) || 0;
+      const inCat = (rows) => rows.filter((q) => matchesKategori(s(q.kategori), kat));
+      const a = inCat(active);
+      const p = inCat(pending);
+      const { bands, error } = parseKesulitan(rule.kesulitan);
+      console.log(`  ${kat}  needs ${jumlah}, has ${a.length} active${p.length ? ` + ${p.length} pending` : ""}`);
+      if (error) { console.log(`    kesulitan invalid: ${error}`); continue; }
+      for (const b of bands) {
+        const need = Math.round((b.pct / 100) * jumlah);
+        const have = a.filter((q) => b.test(Number(q.kesulitan))).length;
+        const waiting = p.filter((q) => b.test(Number(q.kesulitan))).length;
+        const gap = Math.max(0, need - have);
+        totalGap += gap;
+        const mark = gap ? `WRITE ${gap}` : "ok";
+        console.log(`    ${`${b.pct}% kesulitan ${b.cond}`.padEnd(24)} need ${String(need).padStart(3)}  active ${String(have).padStart(3)}${waiting ? `  pending ${waiting}` : ""}  ${mark}`);
+      }
+    }
+  }
+  console.log(`\nTotal questions still to write: ${totalGap}`);
+  console.log("Gaps count active questions only. Pending ones count once a human sets status_aktif = 1.");
+}
+
 async function cmdInit() {
   const args = Object.fromEntries(
     process.argv.slice(3).map((a) => a.match(/^--?([^=]+)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]),
@@ -147,6 +188,6 @@ async function cmdInit() {
 }
 
 const [cmd, file] = process.argv.slice(2);
-const commands = { init: cmdInit, pull: () => pull(), validate: () => cmdValidate(file), push: () => cmdPush(file) };
-if (!commands[cmd]) fail("Usage: node cli/sheet.mjs <init|pull|validate|push> [file]");
+const commands = { init: cmdInit, pull: () => pull(), validate: () => cmdValidate(file), push: () => cmdPush(file), coverage: cmdCoverage };
+if (!commands[cmd]) fail("Usage: node cli/sheet.mjs <init|pull|validate|push|coverage> [file]");
 await commands[cmd]();

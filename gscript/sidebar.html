@@ -584,10 +584,16 @@
       if (failed.length) setStatus(`<p class="fail">These tabs will not be sent:</p>${resultList(failed)}`);
 
       const lines = sendable.map(({ t, data }) => {
-        const n = data.rows.length;
-        const what = t.id === UPSERT_TABLE
-          ? `${n} rows added or updated. Rows deleted from the sheet stay in D1: set status_aktif to 0 instead.`
-          : `D1 table replaced with these ${n} rows.`;
+        const d = data.diff;
+        const upsert = t.id === UPSERT_TABLE;
+        const counts = `${d.added} new, ${d.changed} changed, ${d.unchanged} unchanged`;
+        const extra = !d.onlyInD1
+          ? ""
+          : upsert
+            ? ` ${d.onlyInD1} rows exist only in D1 and stay there (set status_aktif to 0 to retire one).`
+            : `<div class="warn">${d.onlyInD1} rows exist only in D1 and will be deleted.</div>`;
+        const nothing = !d.added && !d.changed && (upsert || !d.onlyInD1);
+        const what = nothing ? "already matches D1, nothing would change." : `${counts}.${extra}`;
         const hidden = data.hiddenRows
           ? `<div class="warn">${data.hiddenRows} rows are hidden by a filter and will be left out${t.id === UPSERT_TABLE ? "" : ", so they are deleted from D1"}. Clear the filter first to keep them.</div>`
           : "";

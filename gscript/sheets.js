@@ -163,7 +163,38 @@ function getSheetDataForExport(tableName) {
     headers: headers,
     rows: visibleRows,
     hiddenRows: hiddenRows,
+    diff: diffWithD1_(tableName, headers, visibleRows),
   };
+}
+
+/**
+ * Compares sheet rows with D1, matching rows on the first column (id, id_jenis,
+ * id_paket...). Lets the export confirmation say what will actually change.
+ */
+function diffWithD1_(tableName, headers, rows) {
+  const norm = (v) => (v === null || v === undefined ? "" : typeof v === "boolean" ? (v ? "1" : "0") : String(v).trim());
+  const key = headers[0];
+  const d1 = new Map();
+  for (let offset = 0; ; ) {
+    const res = importFromD1(tableName, offset, 500);
+    const batch = (res && res.result) || [];
+    batch.forEach((r) => d1.set(norm(r[key]), r));
+    offset += batch.length;
+    if (!batch.length || offset >= (res.total || 0)) break;
+  }
+  let added = 0;
+  let changed = 0;
+  const seen = new Set();
+  rows.forEach((row) => {
+    const k = norm(row[0]);
+    seen.add(k);
+    const old = d1.get(k);
+    if (!old) added++;
+    else if (headers.some((h, i) => norm(row[i]) !== norm(old[h]))) changed++;
+  });
+  let onlyInD1 = 0;
+  d1.forEach((_, k) => { if (!seen.has(k)) onlyInD1++; });
+  return { key: key, added: added, changed: changed, unchanged: rows.length - added - changed, onlyInD1: onlyInD1 };
 }
 
 /**

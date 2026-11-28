@@ -280,6 +280,34 @@ export function validate(snapshot, drafts = null) {
     }
   }
 
+  // ---- answer balance: a skewed key (e.g. 40% "C") lets students guess
+  const letterShare = (rows) => {
+    const counts = {};
+    rows.forEach((r) => { const k = str(r.kunci_jawaban).toUpperCase(); if (/^[A-E]$/.test(k)) counts[k] = (counts[k] || 0) + 1; });
+    const n = Object.values(counts).reduce((a, b) => a + b, 0);
+    const [top, c] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || [];
+    return { n, top, share: n ? c / n : 0, counts };
+  };
+  const fmtCounts = (counts) => "ABCDE".split("").map((l) => `${l}:${counts[l] || 0}`).join(" ");
+  const byKategori = new Map();
+  all(SOAL).filter((r) => isActive(r) || r._draft).forEach((r) => {
+    const k = str(r.kategori);
+    if (k) byKategori.set(k, (byKategori.get(k) || []).concat(r));
+  });
+  for (const [kat, rows] of byKategori) {
+    if (draftMode && !rows.some((r) => r._draft)) continue;
+    const b = letterShare(rows);
+    if (b.n >= 10 && b.share > 0.4) {
+      warnings.push(`${SOAL}: in "${kat}", ${Math.round(b.share * 100)}% of answers are "${b.top}" (${fmtCounts(b.counts)}). Spread the correct letter more evenly.`);
+    }
+  }
+  if (draftMode && clean[SOAL]) {
+    const b = letterShare(clean[SOAL].filter((r) => !r._update));
+    if (b.n >= 5 && b.share > 0.5) {
+      warnings.push(`${SOAL} drafts: ${Math.round(b.share * 100)}% of the new answers are "${b.top}" (${fmtCounts(b.counts)}). Shuffle which option is correct.`);
+    }
+  }
+
   // ---- capacity: can generateSession() fill every rule from active questions?
   const activeSoal = existing(SOAL).filter(isActive);
   const pendingSoal = all(SOAL).filter((r) => !isActive(r));

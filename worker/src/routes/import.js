@@ -45,6 +45,15 @@ export async function handleImport(request, env) {
 
     const statements = [];
 
+    // Keep the previous version of this content table, so a bad export can be
+    // undone for this table alone (restore steps in README) without rolling
+    // back user data the way a whole-database Time Travel restore would.
+    // Runs in the same batch, so the backup and the overwrite succeed together.
+    if (isFirstChunk) {
+      statements.push(env.DB.prepare(`DROP TABLE IF EXISTS bak_${table}`));
+      statements.push(env.DB.prepare(`CREATE TABLE bak_${table} AS SELECT * FROM ${table}`));
+    }
+
     // Only clear table if it's the first chunk of a 'replace' action
     if (action === "replace" && isFirstChunk) {
       statements.push(env.DB.prepare(`DELETE FROM ${table}`));
