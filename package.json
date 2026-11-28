@@ -16,6 +16,7 @@
     "sheet:retire": "node cli/sheet.mjs retire",
     "sheet:activate-exam": "node cli/sheet.mjs activate-exam",
     "sheet:export": "node cli/sheet.mjs export",
-    "sheet:doctor": "node cli/sheet.mjs doctor"
+    "sheet:doctor": "node cli/sheet.mjs doctor",
+    "sheet:delete-orphans": "node cli/sheet.mjs delete-orphans"
   }
 }

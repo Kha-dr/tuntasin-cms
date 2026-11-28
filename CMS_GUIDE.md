@@ -33,6 +33,7 @@ Other commands:
 
 - `npm run sheet:activate-exam -- SKD_TWK`: sets an exam's `status_aktif = 1`. Refused (nothing changes) when the exam has no sections or any section has fewer active questions than `jumlah`.
 - `npm run sheet:retire -- 115 119`: sets `status_aktif = 0` and hides the row. Export `t_bank_soal` afterwards.
+- `npm run sheet:delete-orphans [-- SKD_CPNS]`: deletes sections whose paket no longer exists (all orphans when no id is given). Refuses an id whose paket exists.
 - `npm run sheet:doctor`: database connection, health issues, sheet vs app, daily email check. Use it first when anything fails.
 
 Export of `t_blueprint_ujian` is refused when it would delete exams from the app (rows only in the app, or rows hidden by a filter). A human must do that from the sheet.
@@ -114,8 +115,17 @@ Tabs are shown under friendly names (`gscript/tabs.js`: Bank Soal = `t_bank_soal
   - GRADASI category: all 5 letters ordered from highest to lowest score, e.g. `B,A,E,C,D` (B gets 5 points, A 4, …).
 - `alasan_x`: why option x is right or wrong. The existing convention is `-` for the correct option.
 - All text fields are required. Duplicate `soal` text (case and punctuation ignored) is an error.
-- A new question whose `kategori` no rule uses is an error (it would never reach a student); the validator suggests the matching kategori when only case or spaces differ. Two options with the same text is an error.
+- A new question whose `kategori` no paket uses yet is a warning (it reaches users once a paket section uses it). It is an error only when it differs from a used kategori by case or spaces (a typo); the validator suggests the right spelling. Two options with the same text is an error.
 - After pushing, `sheet:push` reads the sheet back and fails if any new question id is missing.
+
+#### Markdown, KaTeX, and SVG rules (`soal`, `opsi_a..e`, `penjelasan_jawaban`, `alasan_a..e`)
+
+- **Double-escape backslashes in JSON:** Always write `\\times`, `\\right)`, `\\dfrac`, `\\frac`, `\\beta`, `\\cancel`, `\\mathbf`. Unescaped `\t`, `\r`, `\f`, `\b` turn into control characters and break LaTeX.
+- **Inline math (`$...$`):** Must stay on **one single line** (no literal newlines inside `$...$`). For multi-line or centered equations, use `$$` on its own lines (`$$\n...\n$$`).
+- **KaTeX-only commands:** Use KaTeX-supported commands (`\dfrac`, `\frac`, `\sqrt`, `\times`, `\div`, `\left(`, `\right)`, `\text{}`, `\mathbf{}`, `\cancel{}`, `\color{}`). Do not use TikZ, `\usepackage`, or custom macros.
+- **Currency `$`:** Never put two unescaped `$` currency signs on the same line (write `USD 5` or `\$5`).
+- **Dark Mode colors:** Avoid hardcoding `#000000` or `#111827` for regular math text. Omit `\color` to inherit theme text color, or use mid-tone accents readable on both light and dark backgrounds (`#dc2626`, `#16a34a`, `#2563eb`, `#d97706`).
+- **Inline SVG:** Put the entire `<svg ...>...</svg>` on **one single line** with no blank lines inside (blank lines break Markdown HTML blocks). Always include `viewBox="0 0 W H"` and `style="max-width:100%;height:auto;"`. Use `stroke="currentColor"` / `fill="currentColor"` for axes/labels. Never use `<script>`, `<style>`, `<foreignObject>`, `<iframe>`, external `<image>`, or inline event handlers (`onclick`, `onload`), as DOMPurify strips them.
 
 ### `t_blueprint_ujian` (exam types)
 

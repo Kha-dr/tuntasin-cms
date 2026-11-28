@@ -325,6 +325,20 @@ async function cmdExport() {
   console.log("✓ Verified: the app now matches the sheet. Questions show immediately; exam changes within 1 hour.");
 }
 
+// Removes sections whose paket no longer exists. No ids = every orphan in the snapshot.
+async function cmdDeleteOrphans() {
+  const given = ARGS.filter((a) => !a.startsWith("--")).flatMap((a) => a.split(",")).map((a) => a.trim()).filter(Boolean);
+  const snap = await pull({ quiet: true });
+  const paket = new Set(snap.sheets[BLUEPRINT].rows.map((r) => String(r.id_jenis).trim()));
+  const orphans = [...new Set(snap.sheets[RULE].rows.map((r) => String(r.id_jenis).trim()).filter((id) => id && !paket.has(id)))];
+  const ids = given.length ? given : orphans;
+  const notOrphan = ids.filter((id) => !orphans.includes(id));
+  if (notOrphan.length) fail(`Not orphans (their paket exists): ${notOrphan.join(", ")}`);
+  if (!ids.length) { console.log("No orphan sections."); return; }
+  const data = await post({ action: "deleteOrphans", ids });
+  data.deleted.forEach((d) => console.log(`✓ ${d.id}: ${d.sections} section(s) deleted`));
+}
+
 async function cmdDoctor() {
   const d = await post({ action: "doctor" });
   const w = d.worker;
@@ -345,6 +359,7 @@ const [cmd, file] = process.argv.slice(2);
 const commands = {
   init: cmdInit, status: cmdStatus, pull: () => pull(), validate: () => cmdValidate(file), push: () => cmdPush(file), coverage: cmdCoverage,
   approve: cmdApprove, retire: cmdRetire, "activate-exam": cmdActivateExam, export: cmdExport, doctor: cmdDoctor,
+  "delete-orphans": cmdDeleteOrphans,
 };
 if (!commands[cmd]) fail(`Usage: node cli/sheet.mjs <${Object.keys(commands).join("|")}> [args]`);
 await commands[cmd]();

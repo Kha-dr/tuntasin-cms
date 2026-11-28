@@ -277,8 +277,10 @@ export function validate(snapshot, drafts = null) {
     if (kat && rules.length === 0) {
       // A new question no rule picks up never reaches a student: block it and suggest the closest used kategori.
       const near = parsedRules.map((p) => p.kategori).find((k) => k && k.toLowerCase().replace(/\s+/g, "") === kat.toLowerCase().replace(/\s+/g, ""));
-      const msg = `${L}: kategori "${kat}" is not used by any rule${near ? ` (did you mean "${near}"?)` : ""}`;
-      (r._draft && !r._update ? errors : warnings).push(msg);
+      // A new kategori for a paket that does not exist yet is fine (warning);
+      // one that differs from a used kategori only in case or spaces is a typo (error).
+      const msg = `${L}: kategori "${kat}" is not used by any paket yet${near ? ` (did you mean "${near}"?)` : ""}`;
+      (r._draft && !r._update && near ? errors : warnings).push(msg);
     }
     if (r._draft) {
       const opts = OPTION_COLS.map((c) => str(r[c]).toLowerCase().replace(/\s+/g, " "));
