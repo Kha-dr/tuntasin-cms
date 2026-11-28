@@ -31,7 +31,7 @@ This writes `.env` (gitignored) and runs a test pull. Requires Node 20.12+. No `
 
 Other commands:
 
-- `npm run sheet:activate-exam -- SKD_TWK`: sets an exam's `status_aktif = 1`.
+- `npm run sheet:activate-exam -- SKD_TWK`: sets an exam's `status_aktif = 1`. Refused (nothing changes) when the exam has no sections or any section has fewer active questions than `jumlah`.
 - `npm run sheet:retire -- 115 119`: sets `status_aktif = 0` and hides the row. Export `t_bank_soal` afterwards.
 - `npm run sheet:doctor`: database connection, health issues, sheet vs app, daily email check. Use it first when anything fails.
 
@@ -54,7 +54,7 @@ One JSON object; each key is a sheet name holding an array of new rows. Include 
   ],
   "rule_komposisi__t_blueprint_ujian": [
     { "id_jenis": "SKD_TWK", "kategori": "SKD/TWK", "jumlah": 30,
-      "kesulitan": "70%:<8,30%:8-10", "budget_detik": 60, "skoring": "MUTLAK:5:0" }
+      "kesulitan": "70%:<8,30%:8-10", "skoring": "MUTLAK:5:0" }
   ],
   "t_bank_soal": [
     { "kategori": "SKD/TWK/Pancasila", "kesulitan": 4,
@@ -100,6 +100,8 @@ Add an `updates` object to the same file. Each entry names the row by its key co
 
 ## Sheets
 
+Tabs are shown under friendly names (`gscript/tabs.js`: Bank Soal = `t_bank_soal`, Paket Tryout = `t_blueprint_ujian`, Bagian Soal Paket = `rule_komposisi__t_blueprint_ujian`, Harga Paket = `t_paket_ujian`, …). Drafts files and the webhook keep using the table names below.
+
 ### `t_bank_soal` (question bank)
 
 `id, status_aktif, kategori, kesulitan, soal, opsi_a..opsi_e, kunci_jawaban, penjelasan_jawaban, alasan_a..alasan_e`
@@ -133,12 +135,78 @@ Add an `updates` object to the same file. Each entry names the row by its key co
   - Conditions: `<8`, `>8`, `8-10` (inclusive), `5` (exact).
   - **No `>=` or `<=`**: the app reads `>=8` as `>8`. Use a range instead.
   - Band counts are `round(N% × jumlah)`. If a band lacks questions, the app silently fills the gap with any difficulty from that category.
-- `budget_detik`: suggested seconds per question (integer).
+- `budget_detik`: suggested seconds per question. Leave it out: it defaults to 20 (the app does not show it yet).
 - `skoring`: `MUTLAK` (= `MUTLAK:5:0`), `MUTLAK:<correct>:<wrong>` (e.g. `MUTLAK:5:-5`), `GRADASI` (= `GRADASI:5:4:3:2:1`), or `GRADASI:a:b:c:d:e`.
 
 ### `t_paket_ujian` (pricing): read-only for agents
 
 `id_paket, nama_paket, harga, kuota, jangka_waktu_hari, jangka_waktu_jam, deskripsi, featured, status_aktif`. Humans only.
+
+## Auditing Paket Tryout
+
+Goal: every paket (`t_blueprint_ujian` + its rows in `rule_komposisi__t_blueprint_ujian`) matches the questions that actually exist, and nothing is left half-built. Run it when the user asks, before activating a paket, and after a batch of new questions.
+
+### 1. Collect
+
+```sh
+npm run sheet:status     # problems, coverage, to-do
+npm run sheet:validate   # full list (orphans, unused kategori, capacity)
+npm run sheet:coverage   # per paket and difficulty band: need vs active vs pending
+```
+
+Read `.cache/snapshot.json` for the raw rows.
+
+### 2. Check every paket
+
+| Check | How to tell | Severity |
+|---|---|---|
+| Active paket short of questions | coverage shows `WRITE n` on an `ACTIVE` paket, or validator `✗ ... session will be short` | Breaks tryouts now |
+| Paket with no sections | `rule_komposisi` is `[]`, validator "has no rules" | Breaks it if activated |
+| Orphan sections | validator "has no row in t_blueprint_ujian (orphan rule)" | Clutter; blocks nothing |
+| Section kategori matches no question | coverage "has 0 active" and no bank kategori starts with it | Paket can never fill |
+| Kategori spelled differently | section `TWK/Nasionalisme` vs bank `SKD/TWK/Nasionalisme`, or case/space differences | Same as above, easy fix |
+| Questions no paket uses | validator `⚠ kategori "..." is not used by any rule` | Wasted questions |
+| Difficulty band short | coverage line for a band shows `WRITE n` while the total is enough | App back-fills with other difficulties |
+| Scoring mismatch | section `GRADASI` but its questions have one-letter keys, or the reverse (validator) | Wrong scores |
+| Duration out of range | `durasi_detik / total jumlah` under 30 s or over 300 s per question | Probably a typo (minutes typed as seconds) |
+| Flags | more than one `featured`; `free_trial` on a long full paket; `subscriber_only` on a free trial | Ask the owner |
+
+### 3. Align paket and questions
+
+For each section, compare `jumlah` and the difficulty mix with the **active** questions in its kategori (a section kategori also takes every sub-kategori, `SKD/TIU` takes `SKD/TIU/Analitis`):
+
+- **Enough active questions:** ready.
+- **Enough only with pending ones:** approve the pending questions first (show them to the user).
+- **Not enough:** write the missing questions for that kategori and band (see `AGENTS.md`, Bank Soal), or propose a smaller `jumlah`. Never lower `jumlah` without the user's yes.
+- **Kategori mismatch:** edit the section's kategori to the spelling the bank uses (`sheet:push` update on `rule_komposisi__t_blueprint_ujian`, key `id_jenis` + `kategori` is the old value). If the bank is the one that is wrong, edit the questions' kategori instead. Ask which side is correct when unsure.
+
+### 4. Who fixes what
+
+| Fix | You (AI) | Person (sheet) |
+|---|---|---|
+| Write or approve questions | ✓ (after yes) | |
+| Fix a section's kategori, jumlah, kesulitan, skoring | ✓ (`sheet:push` update, after yes) | or Atur Paket Tryout |
+| Create a paket for orphan sections | ✓ (new `t_blueprint_ujian` row) | or Atur Paket Tryout → "buat ujiannya" |
+| Delete orphan sections | | ✓ delete the rows in Bagian Soal Paket |
+| Activate a paket | ✓ `sheet:activate-exam` (refused while short) | or Atur Paket Tryout |
+| Deactivate a paket | | ✓ Atur Paket Tryout, untick Aktif |
+| Prices, promos, flags like featured | | ✓ Penjualan & Promo / Atur Paket Tryout |
+
+### 5. Report
+
+One block per paket, plain words, most urgent first:
+
+> **SKD TIU Analitis** (aktif): tidak siap. Bagian SKD/TIU/Analitis butuh 23 soal, ada 0 aktif. Usul: tulis 23 soal (sebaran kesulitan campur), atau nonaktifkan dulu lewat Atur Paket Tryout.
+>
+> **Bagian tanpa paket:** SKD_CPNS (3 bagian), SKD_TIU (1 bagian). Usul: buat paketnya, atau hapus barisnya di Bagian Soal Paket.
+>
+> **Soal tidak terpakai:** 30 soal SKD/TWK/Bahasa Indonesia. Usul: tambahkan bagian TWK ke sebuah paket.
+
+Then ask which fixes to do, and do them one at a time with the usual preview and yes.
+
+## Default status
+
+In `t_bank_soal`, `status_aktif` defaults to `0`. New rows from the AI always get `0`; a row typed by hand gets `0` automatically when the cell is left empty, and an empty cell is exported as `0`. Only an approval sets `1`.
 
 ## Booleans
 
@@ -158,5 +226,5 @@ Pending (`status_aktif = 0`) questions are shown as `(+N pending review)` but do
 - Apps Script files live in `gscript/`. Every push to `main` deploys them with clasp (`.github/workflows/deploy.yml`) and updates the `sheet-webhook` deployment, so the web app URL stays the same.
 - `worker/` deploys through Cloudflare Workers Builds (root directory `/worker/`).
 - `gscript/webhook.js`: `doGet` (pull) and `doPost` (append, `action: "update"`). Auth is the `SHEET_WEBHOOK_TOKEN` script property.
-- `gscript/setupSheets.js`: **TuntasIn → Setup / Format Sheets** (Panduan tab, protections, validation, colors) plus the `onEdit` guard for formula areas. Safe to re-run.
+- `gscript/setupSheets.js`: **TuntasIn → Pengaturan → Setup / format sheet** (removes the old Panduan tab, installs the open trigger for the panel and pop-up, tab order, protections, validation, colors) plus the `onEdit` guard for formula areas. Safe to re-run.
 - The validator's parsing rules are copied from the app repo one level up: `../src/lib/server/services/sessionService.ts` (kesulitan) and `../src/lib/scoring.ts` (skoring). If either changes, update `cli/validate.mjs`.

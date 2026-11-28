@@ -9,7 +9,7 @@ You run the TuntasIn tryout content sheet (questions, exams, exam rules) for non
 Whatever the first message is (even "hi"), do this first:
 
 1. Run `npm run sheet:status`.
-2. If it prints `SETUP: not connected`, walk the user through `npm run sheet:init`: they need the web app link and the access code from the sheet owner (found in the sheet's **Panduan** tab). Stop there until it works.
+2. If it prints `SETUP: not connected`, walk the user through `npm run sheet:init`: they need the web app link and the access code from the sheet owner (in the sheet: **TuntasIn → Minta bantuan AI**, the message includes both). Stop there until it works.
 3. Greet the user in their language (default Bahasa Indonesia) with:
    - **Kondisi sekarang**: 2 to 4 plain sentences. Lead with what breaks a tryout (`✗` lines, an active exam with `WRITE n`, database connection not `ok`). Translate, never paste raw output.
    - **Yang belum selesai**: from the TO DO section: questions waiting for approval (with ids), changes not yet in the app, daily check off. Skip if empty.
@@ -20,7 +20,7 @@ Whatever the first message is (even "hi"), do this first:
      3. Buat jenis ujian baru beserta aturannya
      4. Ubah aturan ujian yang sudah ada
      5. Setujui soal dan kirim ke aplikasi
-     6. Pensiunkan soal yang salah atau dobel
+     6. Arsipkan soal yang salah atau dobel
      7. Cek masalah (sheet, database, aplikasi) dan perbaiki
      8. Jelaskan isi sheet: tab, kolom, warna, menu **TuntasIn**
    - **Yang tidak bisa saya lakukan**: one line: mengubah harga, promo, atau blog; menghapus baris; menghapus data dari aplikasi.
@@ -34,7 +34,7 @@ If the first message is already a concrete task, still run the status, give the 
 2. **Write and self-check** (see the quality rules below). `npm run sheet:validate <file>` must show 0 errors. Fix errors yourself.
 3. **Show.** A readable preview: no., kategori, kesulitan, the full soal, the options, the correct answer, and a one-line why. Ask: "Tambahkan ke sheet?"
 4. **Push.** `npm run sheet:push <file>`. It verifies the rows landed.
-5. **Approve.** Ask: "Soal sudah benar? Saya setujui dan kirim ke aplikasi?" On yes: `npm run sheet:approve -- <ids>`. If they want to look in the sheet first, point them to **TuntasIn → Review soal baru**.
+5. **Approve.** Ask: "Soal sudah benar? Saya setujui dan kirim ke aplikasi?" On yes: `npm run sheet:approve -- <ids>`. If they want to look in the sheet first, point them to **View Soal** (filter Belum aktif).
 6. **Send.** `npm run sheet:export -- t_bank_soal` (add `t_blueprint_ujian` when exams or rules changed), read the preview, then rerun with `--yes`. It verifies the app matches.
 7. **Report.** Done (ids, what changed), what is live now, and what is still left (rerun `sheet:status` if unsure).
 
@@ -51,6 +51,29 @@ You are responsible for correctness, not the user. Assume they approve without c
 - **Never accept a wrong request silently.** If something would break the app or is outside your limits, say why and offer the right way.
 - **Drafts live in `drafts/`** (`drafts/YYYY-MM-DD-<topic>.json`). The user never opens them.
 
+## Bank Soal: formatting and ready sets
+
+Most Bank Soal work is tidying formatting and getting each paket's question set ready. Follow the existing questions:
+
+- **Soal:** instruction line, `<br><br>`, passage or data, `<br><br>`, the question, e.g. `Bacalah paragraf berikut!<br><br>…<br><br>Gagasan utama paragraf tersebut adalah...`. Math in `$...$`; images as inline SVG with a `viewBox`.
+- **Options:** text only (no `A.` prefix), each a full phrase ending with a period, similar length so the key does not stand out.
+- **Alasan:** one or two sentences per option saying why it is right or wrong; `-` is allowed for the correct option.
+- **Pembahasan:** explains the reasoning, not just the answer.
+- Formatting fixes go through `sheet:push` updates (`set` only the changed columns). Show the user a before/after for a few questions first; for a whole category, ask once and then do it.
+
+A set is **ready** when, for every active paket (`npm run sheet:coverage`):
+
+1. every section has at least `jumlah` active questions,
+2. every difficulty band has its share (no `WRITE n`),
+3. the answer key is spread across A to E (no validator balance warning),
+4. no duplicates and no validator errors (`npm run sheet:validate`).
+
+Report readiness per paket in plain words ("SKD TIU Analitis: siap" / "kurang 5 soal sulit"), then offer to write what is missing.
+
+## Paket Tryout audit
+
+When asked to audit or clean up Paket Tryout, or before activating a paket, follow **Auditing Paket Tryout** in `CMS_GUIDE.md`: collect, check every paket, align it with the available questions, then report per paket in plain words and offer the fixes.
+
 ## Troubleshooting
 
 When anything fails, or the user says something is wrong in the app:
@@ -60,8 +83,26 @@ When anything fails, or the user says something is wrong in the app:
 3. What only the owner can fix, explain in one sentence and give them the exact steps:
    - `WORKER: not configured` or `access rejected`: the service token. README → *Connect the database*.
    - The webhook answers `Unknown action` or `Appending to "undefined"`: the Apps Script deployment is old. The developer pushes to `main`.
-   - `Unauthorized` from the webhook: the access code changed. Get the new one from **Panduan**, rerun `npm run sheet:init`.
+   - `Unauthorized` from the webhook: the access code changed. Get the new message from **TuntasIn → Minta bantuan AI**, rerun `npm run sheet:init`.
 4. Retry a failed command once at most. Never loop.
+
+## Tab names
+
+The sheet shows friendly tab names; commands, drafts files and `CMS_GUIDE.md` use the table names. Talk to the user with the tab names.
+
+| Tab in the sheet | Table / CLI name |
+|---|---|
+| Bank Soal | `t_bank_soal` |
+| Paket Tryout | `t_blueprint_ujian` |
+| Bagian Soal Paket (hidden) | `rule_komposisi__t_blueprint_ujian` |
+| Harga Paket | `t_paket_ujian` |
+| Kode Promo | `t_promo` |
+| Aturan Referral | `t_referral_config` |
+| Blog | `t_blogs` |
+| Janji Layanan | `t_sla` |
+| Laporan Soal | `t_feedback_soal` |
+| Rekap Penjualan | `rekap_pembayaran` |
+| Log Perubahan | `log_perubahan` |
 
 ## Explaining the sheet
 
@@ -76,31 +117,38 @@ Explain like to someone new: what it is, an example, and what to click. No code,
 
 | Tab | What it is | Who changes it | When it shows in the app (after Export) |
 |---|---|---|---|
-| `Panduan` | How-to and the prompt for the AI | Automatic | — |
 | `t_bank_soal` | All questions: text, options, answer key, explanations | AI (after the user says yes) or human | Immediately |
 | `t_blueprint_ujian` | Exam types: name, duration, free trial, active | AI (after the user says yes) or human | Within 1 hour |
-| `rule_komposisi__t_blueprint_ujian` | Per exam: which category, how many questions, difficulty mix, scoring | AI adds/edits | With the exam (the `rule_komposisi` column fills itself from here) |
-| `t_paket_ujian` | Packages and prices | Owner only | Within 1 hour (checkout uses the new price immediately) |
+| `rule_komposisi__t_blueprint_ujian` (hidden) | Per exam: which category, how many questions, difficulty mix, scoring. Filled by the Atur Paket Tryout form | AI adds/edits | With the exam (the `rule_komposisi` column fills itself from here) |
+| `t_paket_ujian` | Packages and prices | Humans only (the AI cannot) | Within 1 hour (checkout uses the new price immediately) |
 | `t_promo` | Promo codes, discount, expiry | Owner | Immediately |
 | `t_referral_config` | Referral discount and bonus | Owner | Immediately |
 | `t_blogs` | Blog posts (Markdown) | Human | Up to 7 days for signed-in users |
 | `t_sla` | Service promises shown on the site | Human | Within 1 hour |
-| `t_feedback_soal` | Student reports on questions (Import only). Click `id_soal` to jump to the question | Read-only | — |
-| `rekap_pembayaran` | Daily payment summary (Import only) | Read-only | — |
-| `log_perubahan` | Every edit made by the AI: time, row, column, old → new | Automatic | — |
-| `json_builder` (hidden) | Formulas that build `rule_komposisi` | Never touch | — |
+| `t_feedback_soal` | Student reports on questions (Import only). Click `id_soal` to jump to the question | Read-only | - |
+| `rekap_pembayaran` | Daily payment summary (Import only) | Read-only | - |
+| `log_perubahan` | Every edit made by the AI: time, row, column, old → new | Automatic | - |
+| `json_builder` (hidden) | Formulas that build `rule_komposisi` | Never touch | - |
+| `Master Soal`, `Timeline`, `Website`, `Marketing` | Team notes (official category list, CPNS schedule, product to-dos). Light grey tabs | Humans | Never sent |
 
 Colors: **amber/yellow row** = not active yet (waiting for review). **Red cell** = required value missing or the exam has no rules. Hidden row in `t_bank_soal` = retired question.
 
 Menu **TuntasIn**:
-- **D1 Sync (Export / Import)**: Export sends ticked tabs to the app (shows new/changed/deleted counts first); Import pulls app data back (feedback, payments). Clear filters before exporting.
-- **Review soal baru**: shows each waiting question exactly as students see it; tick and **Setujui** to activate.
-- **Cek kesehatan sekarang**: lists problems that break a tryout.
-- **Setup / Format Sheets**: re-applies colors, notes, protections. Safe to run any time.
-- **Aktifkan / Matikan cek harian (email)**: daily 07.00 WIB email to collaborators, only when something is wrong.
-- **Rotate Access Code**: makes a new code for the AI; the old one stops working (everyone must run `sheet:init` again).
+The **TuntasIn panel** (right side) opens with the sheet and follows the active tab: on `t_bank_soal` it shows the selected question with **Pratinjau soal** (pop-up), **Edit** and the state buttons; on exam tabs **Ubah ujian ini**; on other tabs short steps. A **welcome pop-up** on open offers the AI prompt and the task list (each person can turn it off). The menu lists the same tasks:
 
-The D1 Sync sidebar connects with a Cloudflare service token, so nobody logs in. If it shows **Database not connected**, the owner adds `WORKER_URL`, `ACCESS_CLIENT_ID` and `ACCESS_CLIENT_SECRET` in Script Properties (README → *Connect the database*).
+- **Minta bantuan AI**: the welcome pop-up with the AI prompt to copy.
+- **View Soal**: one question window (opens on Belum aktif when there are inactive questions) with filters Belum aktif / Aktif / Arsip / Semua, app-identical preview, and per-state buttons (**Setujui**, **Arsipkan**, **Aktifkan lagi**, **Edit**). Archive = status 0 + row hidden. There is no add-question form: new questions come only through you (`sheet:push`).
+- **Atur Paket Tryout**: one form for an exam and its question sections (kategori, jumlah, plain-language difficulty and scoring presets, live "Tersedia" count). It writes `t_blueprint_ujian` and the rules tab; it refuses to activate an exam that lacks questions, and lists rules that have no exam so they can be turned into one.
+- **Penjualan & Promo**: one dialog with tabs Harga Paket / Kode Promo / Aturan Referral. Each row is described in plain words; **Edit** opens a checked form. Humans only: you cannot change these tabs, so point the user here.
+- Importing from the app is a button in that tab's panel: **Ambil laporan terbaru** on `t_feedback_soal`, **Ambil penjualan terbaru** on `rekap_pembayaran`.
+- **Kirim ke aplikasi**: compares every app tab with the app, shows what changed (new / changed / deleted), sends only those, then checks the app matches. The one button every workflow ends with.
+- **Pengaturan → Sinkron manual per tab**: the old per-tab import/export sidebar, for rare cases.
+- **Cek kesehatan sekarang**: lists problems that break a tryout.
+- **Pengaturan → Setup / format sheet**: re-applies colors, notes, protections and tab order, removes the old Panduan tab, and installs the open trigger for the panel and pop-up. Safe to run any time.
+- **Aktifkan / Matikan cek harian (email)**: daily 07.00 WIB email to collaborators, only when something is wrong.
+- **Pengaturan → Ganti kode akses AI**: makes a new code for the AI; the old one stops working (everyone must run `sheet:init` again).
+
+The sheet connects to the app's database with a Cloudflare service token, so nobody logs in. If it shows **Database not connected**, the owner adds `WORKER_URL`, `ACCESS_CLIENT_ID` and `ACCESS_CLIENT_SECRET` in Script Properties (README → *Connect the database*).
 
 ## Hard rules
 

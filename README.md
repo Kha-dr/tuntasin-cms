@@ -6,26 +6,46 @@ All the content of the TuntasIn tryout app (questions, exams, packages, promos, 
 
 1. **Add content.** Type it into the sheet yourself, or ask an AI assistant to add it for you.
 2. **New rows wait for review.** Anything the AI adds is marked as not active (`status_aktif = 0`) and shows in **yellow**. Students do not see it yet.
-3. **Check and approve.** Click **TuntasIn → Review soal baru**. Each waiting question is shown exactly as students will see it (tryout view) and as it appears after the tryout (review view, with the answer key and explanation). Tick the good ones and click **Setujui**. You can also change `status_aktif` to `1` by hand.
-4. **Send to the app.** Click **TuntasIn → D1 Sync (Export / Import) → Export to D1**. Before anything is sent, it tells you how many rows are new, changed, or would be deleted. For each tab it also shows how soon the change appears in the app.
+3. **Check and approve.** Click **View Soal** (it opens on the questions waiting for review). Each waiting question is shown exactly as students will see it (tryout view) and as it appears after the tryout (review view, with the answer key and explanation). Click **Setujui** on each good one, or tick several and approve them together.
+4. **Send to the app.** Click **Kirim ke aplikasi**. It shows which tabs changed and how (new, changed, deleted), sends only those, and checks the app matches.
+
+When the sheet opens, a pop-up offers the AI prompt and the task list, and the **TuntasIn panel** on the right shows the tools for whatever tab you are on. Exams are made in **Atur Paket Tryout**, no codes to type.
 
 > Before step 4, remove any filters in the sheet. Rows hidden by a filter are **not** sent.
 
-**Retiring a question:** set its `status_aktif` to `0`, then hide the row if you want it out of the way (right-click → Hide row). Hidden questions drop out of **Review soal baru**, and Export still sends them, so the `0` reaches the app. Never delete a question row: students' past tryouts point to its `id`.
+**Archiving a question:** open it (click its row, then **Pratinjau soal** in the panel, or **View Soal**), click **Arsipkan** (status 0, row hidden), then **Kirim ke aplikasi**. Hidden questions move to the **Arsip** filter, and sending still includes them, so the `0` reaches the app. Never delete a question row: students' past tryouts point to its `id`.
+
+## Tab names
+
+The tabs have plain names. The developer and the AI use the table names on the right.
+
+| Tab in the sheet | Table / CLI name |
+|---|---|
+| Bank Soal | `t_bank_soal` |
+| Paket Tryout | `t_blueprint_ujian` |
+| Bagian Soal Paket (hidden) | `rule_komposisi__t_blueprint_ujian` |
+| Harga Paket | `t_paket_ujian` |
+| Kode Promo | `t_promo` |
+| Aturan Referral | `t_referral_config` |
+| Blog | `t_blogs` |
+| Janji Layanan | `t_sla` |
+| Laporan Soal | `t_feedback_soal` |
+| Rekap Penjualan | `rekap_pembayaran` |
+| Log Perubahan | `log_perubahan` |
 
 ## Rules that keep the app working
 
 - **Do not type in the `rule_komposisi` column** of `t_blueprint_ujian`. It fills itself. If you type there, your change is undone automatically.
 - **Do not edit the hidden `json_builder` tab.** It does the calculations.
 - **Red cells** mean something is missing. Fill them in before approving.
-- **Prices** (`t_paket_ujian`) are only changed by the owner, never by the AI.
+- **Prices** (`t_paket_ujian`) are changed by people in the sheet, never by the AI (the AI's web app refuses it).
 - Hover over any **column header** to see what goes in it, with an example.
-- The **`Panduan`** tab in the sheet explains the workflow.
+- The **TuntasIn panel** explains the tab you are on: what each column means and what changing it does.
 - Every change made by the AI is recorded in the **`log_perubahan`** tab.
 
 ## Staying safe
 
-- **Daily check:** click **TuntasIn → Aktifkan cek harian (email)** once. Every morning at 07.00 WIB the sheet checks for problems that would break a tryout (an active exam without enough questions, a broken formula) and emails everyone the sheet is shared with. On a good day it sends nothing. It is free.
+- **Daily check:** click **TuntasIn → Pengaturan → Aktifkan cek harian (email)** once. Every morning at 07.00 WIB the sheet checks for problems that would break a tryout (an active exam without enough questions, a broken formula) and emails everyone the sheet is shared with. On a good day it sends nothing. It is free.
 - **Check now:** **TuntasIn → Cek kesehatan sekarang** shows the same check on screen.
 - **Undo a bad export:** before every export, the database keeps a copy of the previous version of that table (named `bak_<table>`). The developer can put it back for that one table without touching student data, see below.
 
@@ -33,7 +53,9 @@ All the content of the TuntasIn tryout app (questions, exams, packages, promos, 
 
 Ask the sheet owner for two things: the **web app link** and the **access code**. Then give your AI assistant (Claude, ChatGPT, Gemini…) this message:
 
-> Clone `https://github.com/Kha-dr/tuntasin-cms`, run `npm run sheet:init` with this link `<web app link>` and this code `<access code>`, then follow `AGENTS.md`.
+> Run `git clone --depth 1 --branch agent https://github.com/Kha-dr/tuntasin-cms`, then `npm run sheet:init` with this link `<web app link>` and this code `<access code>`, then follow `AGENTS.md`.
+
+The `agent` branch holds only what the AI needs (the CLI and its instructions). A GitHub Action rebuilds it from `main` whenever those files change.
 
 After that, just tell it what you want, for example: *"Add 10 medium questions about Risiko Fraud."* The AI starts by telling you what the sheet needs, checks its own work, and shows you every question before adding it. When you say yes, it can also approve the questions and send them to the app, then confirms the app matches the sheet. If something breaks, ask it *"cek ada masalah apa"*: it checks the database connection, the sheet, and the app for you.
 
@@ -60,7 +82,7 @@ Keep the access code private. Anyone with it can add, approve and send questions
 - **One-time setup:**
   1. Add the access code as `SHEET_WEBHOOK_TOKEN` in Apps Script → Project Settings → Script Properties. Make it with `openssl rand -hex 32`, or in PowerShell 7: `[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLower()`.
   2. Push to `main`. The web app link appears in the GitHub Actions run summary.
-  3. In the sheet, click **TuntasIn → Setup / Format Sheets** once and accept the permission prompt.
+  3. In the sheet, click **TuntasIn → Pengaturan → Setup / format sheet** once and accept the permission prompt.
   4. **Connect the database (no login needed afterwards).** In Cloudflare Zero Trust:
      1. **Access controls → Service credentials → Service Tokens → Create Service Token**, name it `tuntasin-sheet`, duration *Non-expiring*. Copy the **Client ID** and **Client Secret** (the secret is shown only once).
      2. **Access controls → Applications →** the `tuntasin-cms` Worker app **→ Policies → Add a policy**: Action **Service Auth**, Include **Service Token** = `tuntasin-sheet`. Save it and make sure the app uses it.
@@ -68,7 +90,7 @@ Keep the access code private. Anyone with it can add, approve and send questions
 
         | Property | Value |
         |---|---|
-        | `WORKER_URL` | `https://tuntasin-cms.khadjahel.workers.dev` |
+        | `WORKER_URL` | `https://tuntasin-cms.khadr.workers.dev` |
         | `ACCESS_CLIENT_ID` | the Client ID (ends in `.access`) |
         | `ACCESS_CLIENT_SECRET` | the Client Secret |
 

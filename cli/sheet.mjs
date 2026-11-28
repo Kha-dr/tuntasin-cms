@@ -206,7 +206,7 @@ async function cmdStatus() {
     if (!d.ok) throw new Error(d.error);
     console.log(`  Database connection: ${d.worker.status}`);
     if (d.tables) printTables(d.tables);
-    if (!d.dailyCheck) console.log("  Daily email check is off (TuntasIn → Aktifkan cek harian)");
+    if (!d.dailyCheck) console.log("  Daily email check is off (TuntasIn → Pengaturan → Aktifkan cek harian)");
   } catch (e) {
     console.log(`  Could not compare with the app: ${e.message}. Run npm run sheet:doctor.`);
   }
@@ -238,7 +238,7 @@ async function cmdInit() {
 
   console.log("✓ Wrote .env\nTesting connection...");
   await pull();
-  console.log("\nReady. Read CMS_GUIDE.md for the workflow.");
+  console.log("\nReady. Next: npm run sheet:status (see AGENTS.md).");
 }
 
 async function post(body) {
@@ -330,14 +330,15 @@ async function cmdDoctor() {
   const w = d.worker;
   console.log(`WORKER: ${w.status}${w.url ? ` (${w.url})` : ""}`);
   if (w.status === "not configured") console.log("  → Owner: add WORKER_URL, ACCESS_CLIENT_ID, ACCESS_CLIENT_SECRET in Apps Script → Project Settings → Script Properties (README: Connect the database).");
-  if (w.status === "access rejected") console.log("  → Owner: the service token was revoked/expired or the Access policy no longer includes it. Create a new one and update ACCESS_CLIENT_ID / ACCESS_CLIENT_SECRET in Script Properties.");
+  if (w.status === "access rejected") console.log(`  → ${w.help || "Owner: check the service token in Script Properties and the Access policy."}`);
   if (d.health?.error) console.log(`HEALTH: check failed: ${d.health.error}`);
   else {
     console.log(`HEALTH: ${d.health.issues.length} problem(s), ${d.health.pending} question(s) with status_aktif = 0`);
     d.health.issues.forEach((i) => console.log(`  ✗ ${i}`));
   }
   if (d.tables) { console.log("SHEET VS APP:"); printTables(d.tables); }
-  console.log(`DAILY EMAIL CHECK: ${d.dailyCheck ? "on" : "off (TuntasIn → Aktifkan cek harian)"}`);
+  console.log(`OPEN POP-UP + PANEL: ${d.openPopup ? "installed" : "not installed (TuntasIn → Pengaturan → Setup / format sheet)"}`);
+  console.log(`DAILY EMAIL CHECK: ${d.dailyCheck ? "on" : "off (TuntasIn → Pengaturan → Aktifkan cek harian)"}`);
 }
 
 const [cmd, file] = process.argv.slice(2);

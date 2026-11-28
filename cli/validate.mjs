@@ -212,6 +212,7 @@ export function validate(snapshot, drafts = null) {
     if (!bpIds.has(str(r.id_jenis))) push(`id_jenis "${str(r.id_jenis)}" has no row in ${BLUEPRINT} (orphan rule)`);
     if (!str(r.kategori)) push("kategori is empty");
     if (!isInt(r.jumlah) || Number(r.jumlah) <= 0) push("jumlah must be a positive integer");
+    if (r._draft && str(r.budget_detik) === "") r.budget_detik = 20; // default, the form does the same
     if (!isInt(r.budget_detik) || Number(r.budget_detik) < 0) push("budget_detik must be a non-negative integer");
     const k = parseKesulitan(r.kesulitan);
     if (k.error) push(`kesulitan: ${k.error}`);
