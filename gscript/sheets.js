@@ -16,6 +16,32 @@ const TABLE_TO_SHEET_MAP = {
 /**
  * Reads a chunk of data from D1 and writes it to the sheet using Sheets API.
  */
+// Columns the app reads as ISO date-time text (new Date(), text comparison with
+// toISOString() values, ORDER BY). Sheets keeps dates as serial day numbers in
+// the spreadsheet's timezone, so both directions convert.
+const DATE_COLUMNS = {
+  t_promo: ["batas_waktu"],
+  t_blogs: ["timestamp"],
+  t_feedback_soal: ["timestamp"],
+};
+
+/** Sheet date serial (days since 1899-12-30, wall clock in tz) -> UTC ISO string. */
+function serialToIso_(serial, tz) {
+  const wall = new Date(Math.round((serial - 25569) * 86400) * 1000);
+  const text = Utilities.formatDate(wall, "UTC", "yyyy-MM-dd HH:mm:ss");
+  return Utilities.parseDate(text, tz, "yyyy-MM-dd HH:mm:ss").toISOString();
+}
+
+/** ISO or "YYYY-MM-DD HH:MM:SS" text -> sheet date serial in tz. Anything else is returned unchanged. */
+function isoToSerial_(value, tz) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) return value;
+  // A value without an offset (e.g. SQLite CURRENT_TIMESTAMP) is UTC.
+  const d = new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(value) || value.length <= 10 ? value : value.replace(" ", "T") + "Z");
+  if (isNaN(d.getTime())) return value;
+  const wall = Utilities.parseDate(Utilities.formatDate(d, tz, "yyyy-MM-dd HH:mm:ss"), "UTC", "yyyy-MM-dd HH:mm:ss");
+  return wall.getTime() / 86400000 + 25569;
+}
+
 // Import clears the whole tab, which would delete the rule_komposisi formula.
 const IMPORT_BLOCKED = ["t_blueprint_ujian"];
 // D1 holds data the sheet only displays; exporting them would overwrite real records.
@@ -63,6 +89,12 @@ function readChunkFromD1ToSheet(tableName, offset, limit, isFirstChunk) {
       rangeToWrite = `${sheetName}!A${lastRow + 1}`;
     }
 
+    // Date columns come back as real sheet dates in the sheet's timezone, so
+    // editors see local time and the next export converts them back exactly.
+    const tz = ss.getSpreadsheetTimeZone();
+    const dateCols = (DATE_COLUMNS[tableName] || []).map((h) => headers.indexOf(h)).filter((i) => i !== -1);
+    rows.forEach((r) => dateCols.forEach((i) => { r[i] = isoToSerial_(r[i], tz); }));
+
     // RAW: D1 text is stored as-is. USER_ENTERED would turn text starting with
     // "=" (e.g. user-submitted feedback) into a live formula.
     Sheets.Spreadsheets.Values.update(
@@ -71,6 +103,7 @@ function readChunkFromD1ToSheet(tableName, offset, limit, isFirstChunk) {
       rangeToWrite,
       { valueInputOption: "RAW" },
     );
+    dateCols.forEach((i) => sheet.getRange(2, i + 1, sheet.getMaxRows() - 1, 1).setNumberFormat("yyyy-mm-dd hh:mm:ss"));
   }
 
   if (tableName === "t_feedback_soal") linkFeedbackToSoal_(ss, sheet);
@@ -155,8 +188,9 @@ function getSheetDataForExport(tableName) {
   const response = Sheets.Spreadsheets.get(spreadsheetId, {
     ranges: [sheetName],
     fields:
-      "sheets(data(rowData(values/userEnteredValue,values/effectiveValue,values/formattedValue),rowMetadata(hiddenByFilter,hiddenByUser)))",
+      "sheets(data(rowData(values/userEnteredValue,values/effectiveValue,values/formattedValue,values/effectiveFormat/numberFormat),rowMetadata(hiddenByFilter,hiddenByUser)))",
   });
+  const tz = ss.getSpreadsheetTimeZone();
 
   const sheetData = response.sheets[0].data[0];
   if (!sheetData || !sheetData.rowData || sheetData.rowData.length <= 1) {
@@ -179,6 +213,11 @@ function getSheetDataForExport(tableName) {
         );
       }
       if (!cell.effectiveValue) return "";
+      // Sheets stores dates as serial numbers; the app expects ISO text.
+      const fmt = cell.effectiveFormat && cell.effectiveFormat.numberFormat;
+      if (cell.effectiveValue.numberValue !== undefined && fmt && (fmt.type === "DATE" || fmt.type === "DATE_TIME")) {
+        return serialToIso_(cell.effectiveValue.numberValue, tz);
+      }
       return cell.effectiveValue.stringValue !== undefined
         ? cell.effectiveValue.stringValue
         : cell.effectiveValue.numberValue !== undefined
