@@ -58,7 +58,8 @@ function getExamBuilderData() {
   // [kategori, kesulitan, active] per question: small enough to send whole.
   const questions = readTable_(getTab_(ss, "t_bank_soal")).rows
     .filter((q) => s(q.id))
-    .map((q) => [s(q.kategori), Number(q.kesulitan) || 0, s(q.status_aktif) === "1" ? 1 : 0, s(q.id)]);
+    .map((q) => [s(q.kategori), Number(q.kesulitan) || 0, s(q.status_aktif) === "1" ? 1 : 0, s(q.id),
+      s(q.soal).replace(/<svg[\s\S]*?<\/svg>/gi, " [gambar] ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 120)]);
   // Rules whose exam row is missing: offered as "create this exam" with the sections prefilled.
   const orphanIds = Array.from(new Set(rules.map((r) => s(r.id_jenis)).filter((id) => !exams.some((e) => e.id_jenis === id))));
   const orphans = orphanIds.map((id) => ({ id_jenis: id, sections: sectionsOf(id) }));
@@ -255,7 +256,11 @@ function deleteExam(id) {
   } catch (e) {
     throw new Error("Tidak bisa mengecek aplikasi, jadi paket tidak dihapus. Coba lagi nanti.");
   }
-  if (inApp) throw new Error("Paket ini sudah ada di aplikasi: nilai dan riwayat pengguna memakainya. Jangan dihapus, cukup nonaktifkan.");
+  // A paket without sections can never be started (rule_komposisi "[]"), so no
+  // user has results or a free trial from it: safe to delete even if it is in the app.
+  const hasSections = readTable_(getTab_(ss, RULE_SHEET)).rows.some((r) => String(r.id_jenis).trim() === id)
+    || String(row.rule_komposisi).trim() !== "[]";
+  if (inApp && hasSections) throw new Error("Paket ini sudah ada di aplikasi: nilai dan riwayat pengguna memakainya. Jangan dihapus, cukup nonaktifkan.");
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {

@@ -45,6 +45,7 @@ function summarize_(t, data) {
   if (!data.rows.length) out.blocked = "Tab kosong, tidak dikirim.";
   else if (!upsert && data.hiddenRows) out.blocked = `${data.hiddenRows} baris tersembunyi oleh filter. Hapus filter dulu.`;
   out.deleted = upsert ? 0 : d.onlyInD1;
+  if (data.keylessRows) out.note = `${data.keylessRows} baris tanpa ${data.headers[0]} tidak dikirim. Isi kolom ${data.headers[0]} kalau baris itu memang dipakai.`;
   out.changes = !out.blocked && (d.added + d.changed + out.deleted > 0);
   return out;
 }

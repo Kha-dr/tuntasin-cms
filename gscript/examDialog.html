@@ -12,7 +12,7 @@
       --blue: #0f5ed7; --blue-hover: #0c4ab6; --blue-soft: #eef4ff; --green: #15803d; --red: #dc2626; --amber: #b45309;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font: 13px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; color: var(--text); background: var(--bg); height: 100vh; display: grid; grid-template-columns: 220px 1fr; }
+    body { margin: 0; font: 13px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; color: var(--text); background: var(--bg); height: 100vh; display: grid; grid-template-columns: 220px minmax(0, 1fr); }
     aside { border-right: 1px solid var(--line); background: var(--surface); overflow-y: auto; padding: 10px; }
     aside h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 10px 4px 6px; }
     aside button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
@@ -22,7 +22,7 @@
     aside .dot.on { background: var(--green); }
     aside .new { color: var(--blue); font-weight: 600; }
     .orphan { color: var(--amber); }
-    .wrap { display: flex; flex-direction: column; min-height: 0; }
+    .wrap { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
     main { flex: 1; overflow-y: auto; padding: 16px 20px; }
     footer { display: flex; gap: 8px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--surface); }
     .spacer { flex: 1; }
@@ -66,17 +66,19 @@
     .badge.flag { background: var(--blue-soft); color: var(--blue); }
     .lead { font-size: 14px; line-height: 1.6; margin: 0 0 10px; }
     .view h3 { font-size: 13px; margin: 18px 0 8px; }
-    .secs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .secs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .secs li { min-width: 0; }
     .secs li { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
     .secs .sec { all: unset; display: block; width: 100%; cursor: pointer; border-radius: 6px; }
     .secs .sec:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
     .secs .sec .more { color: var(--blue); font-size: 12px; font-weight: 600; }
     /* Matching questions, one scrollable row of numbers (same look as View Soal's compact list). */
     .chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px 4px; margin-top: 6px; border-top: 1px solid var(--line); }
-    .chip { flex: none; font: 700 14px "Plus Jakarta Sans", system-ui, sans-serif; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; background: var(--surface); color: var(--text); cursor: pointer; }
-    .chip:hover { border-color: var(--blue); background: var(--blue-soft); }
+    .chip { flex: none; width: 220px; text-align: left; font: 12px/1.4 "Plus Jakarta Sans", system-ui, sans-serif; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--surface); color: var(--text); }
+    .chip .num { display: block; font-size: 14px; font-weight: 700; }
+    .chip .meta { display: block; font-size: 11px; color: var(--muted); }
+    .chip .snip { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; }
     .chip.off { color: #94a3b8; background: #f8fafc; }
-    .chip:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
     .chips .none { color: var(--muted); font-size: 12px; }
     .secs .kat { font-weight: 700; }
     .secs .avail { margin-top: 4px; display: block; }
@@ -325,7 +327,10 @@
         const qs = data.questions.filter((q) => matches(q[0], String(x.kategori || "").trim()));
         const chips = open
           ? `<div class="chips" aria-label="Soal yang cocok">${qs.length
-            ? qs.map((q) => `<button type="button" class="chip${q[2] ? "" : " off"}" data-q="${esc(q[3])}" title="kesulitan ${q[1]}${q[2] ? "" : " · belum aktif"}">#${esc(q[3])}</button>`).join("")
+            ? qs.map((q) => `<div class="chip${q[2] ? "" : " off"}">
+              <span class="num">#${esc(q[3])}</span>
+              <span class="meta">kesulitan ${q[1]} · ${esc(q[0])}${q[2] ? "" : " · belum aktif"}</span>
+              <span class="snip">${esc(q[4] || "")}</span></div>`).join("")
             : `<span class="none">Belum ada soal di kategori ini.</span>`}</div>` : "";
         return `<li><button type="button" class="sec" data-sec="${i}" aria-expanded="${open}">
           <span class="kat">${i + 1}. ${esc(x.kategori)}</span><br>
@@ -352,8 +357,6 @@
 
     let openSection = -1;
     $("form").addEventListener("click", (ev) => {
-      const chip = ev.target.closest(".chip");
-      if (chip) return run("showQuestionBrowser", { filter: "semua", focusId: chip.dataset.q });
       const sec = ev.target.closest(".sec");
       if (sec) { openSection = openSection === +sec.dataset.sec ? -1 : +sec.dataset.sec; renderView(); }
     });

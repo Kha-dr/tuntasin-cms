@@ -81,6 +81,20 @@ function defaultStatusZero_(sheet, top, bottom) {
   });
 }
 
+// Deleting row 2 of Paket Tryout by hand removes the D2 formula that fills
+// rule_komposisi for every paket. Put it (and json_builder's) back if missing.
+function restoreFormulas_(ss) {
+  const f = guardedFormulas_();
+  const fixed = [];
+  const bp = getTab_(ss, "t_blueprint_ujian").getRange("D2");
+  if (!bp.getFormula()) { bp.setFormula(f.t_blueprint_ujian.D2); fixed.push("Paket Tryout D2"); }
+  const jb = getTab_(ss, "json_builder");
+  Object.entries(f.json_builder).forEach(([a1, formula]) => {
+    if (!jb.getRange(a1).getFormula()) { jb.getRange(a1).setFormula(formula); fixed.push(`json_builder ${a1}`); }
+  });
+  return fixed.length ? `restored ${fixed.join(", ")}` : "all present";
+}
+
 function setupSheets() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const log = [];
@@ -96,6 +110,7 @@ function setupSheets() {
   step("Rename tabs", () => renameTabs_(ss));
   step("Ensure columns", () => ensureColumns_(ss));
   step("Remove old Panduan tab", () => removePanduan_(ss));
+  step("Formulas in place", () => restoreFormulas_(ss));
   step("Protect formula areas", () => protectFormulaAreas_(ss));
   // Both are filled by formulas or the Atur Paket Tryout form; nobody edits them by hand.
   step("Hide json_builder + rules tab", () => {

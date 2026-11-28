@@ -183,6 +183,10 @@ function getSheetDataForExport(tableName) {
   const sheet = getTab_(ss, sheetName);
 
   if (!sheet) throw new Error(`Sheet not found: ${sheetName}`);
+  // Without the D2 formula every paket would reach the app with no sections.
+  if (tableName === "t_blueprint_ujian" && !sheet.getRange("D2").getFormula()) {
+    throw new Error("Rumus rule_komposisi di Paket Tryout D2 hilang (baris 2 mungkin terhapus). Jalankan TuntasIn → Pengaturan → Setup / format sheet dulu.");
+  }
 
   // Fetch row data (values) and metadata (visibility) using Sheets API
   const response = Sheets.Spreadsheets.get(spreadsheetId, {
@@ -237,6 +241,7 @@ function getSheetDataForExport(tableName) {
   const sendHidden = tableName === "t_bank_soal";
   // A question without a status is inactive: an empty cell is sent as 0.
   const statusCol = headers.indexOf("status_aktif");
+  let keylessRows = 0;
 
   // Start from index 1 (skip headers)
   for (let i = 1; i < allRowData.length; i++) {
@@ -253,7 +258,11 @@ function getSheetDataForExport(tableName) {
 
       // Only add if the row is not completely empty. The empty-status default
       // runs after this check, so blank rows never turn into questions.
-      if (paddedRow.some((val) => val !== "")) {
+      // A row without its key (first column: id, id_jenis, id_paket...) is a
+      // leftover, e.g. only status_aktif = 0. Sending it creates a blank row in the app.
+      if (String(paddedRow[0]).trim() === "") {
+        if (paddedRow.some((val) => val !== "")) keylessRows++;
+      } else if (paddedRow.some((val) => val !== "")) {
         if (tableName === "t_bank_soal" && statusCol !== -1 && paddedRow[statusCol] === "") paddedRow[statusCol] = 0;
         visibleRows.push(paddedRow);
       }
@@ -264,6 +273,7 @@ function getSheetDataForExport(tableName) {
     headers: headers,
     rows: visibleRows,
     hiddenRows: hiddenRows,
+    keylessRows: keylessRows,
     diff: diffWithD1_(tableName, headers, visibleRows),
   };
 }
