@@ -68,6 +68,7 @@ function setupSheets() {
     }
   };
 
+  step("Ensure columns", () => ensureColumns_(ss));
   step("Panduan tab", () => buildPanduan_(ss));
   step("Protect formula areas", () => protectFormulaAreas_(ss));
   step("Hide json_builder", () =>
@@ -81,6 +82,60 @@ function setupSheets() {
   step("Filter views", () => addFilterViews_(ss));
 
   SpreadsheetApp.getUi().alert("Setup / Format Sheets\n\n" + log.join("\n"));
+}
+
+function ensureColumns_(ss) {
+  const schema = {
+    t_blueprint_ujian: [
+      "id_jenis",
+      "nama_ujian",
+      "durasi_detik",
+      "rule_komposisi",
+      "deskripsi",
+      "featured",
+      "subscriber_only",
+      "free_trial",
+      "status_aktif",
+    ],
+    t_paket_ujian: [
+      "id_paket",
+      "nama_paket",
+      "harga",
+      "kuota",
+      "jangka_waktu_hari",
+      "jangka_waktu_jam",
+      "deskripsi",
+      "featured",
+      "status_aktif",
+    ],
+  };
+
+  const added = [];
+
+  Object.entries(schema).forEach(([sheetName, expectedCols]) => {
+    const sh = ss.getSheetByName(sheetName);
+    if (!sh) return;
+    const lastCol = sh.getLastColumn();
+    const existing =
+      lastCol > 0
+        ? sh.getRange(1, 1, 1, lastCol).getValues()[0].map((v) => String(v).trim())
+        : [];
+
+    let currentLastCol = lastCol;
+    expectedCols.forEach((col) => {
+      if (!existing.includes(col)) {
+        currentLastCol++;
+        if (currentLastCol > sh.getMaxColumns()) {
+          sh.insertColumnAfter(sh.getMaxColumns());
+        }
+        sh.getRange(1, currentLastCol).setValue(col);
+        existing.push(col);
+        added.push(`${sheetName}.${col}`);
+      }
+    });
+  });
+
+  return added.length ? `added columns: ${added.join(", ")}` : "";
 }
 
 // The person running setup (the owner) stays an editor automatically and cannot
@@ -146,6 +201,7 @@ function setFormats_(ss) {
   const soal = ss.getSheetByName("t_bank_soal");
   const rule = ss.getSheetByName("rule_komposisi__t_blueprint_ujian");
   const bp = ss.getSheetByName("t_blueprint_ujian");
+  const paket = ss.getSheetByName("t_paket_ujian");
   const skipped = [];
   [
     [soal, "kesulitan", "0"],
@@ -155,6 +211,12 @@ function setFormats_(ss) {
     [rule, "budget_detik", "0"],
     [rule, "kesulitan", "@"],
     [rule, "skoring", "@"],
+    ...(paket
+      ? [
+          [paket, "jangka_waktu_hari", "0"],
+          [paket, "jangka_waktu_jam", "0"],
+        ]
+      : []),
   ].forEach(([sh, h, fmt]) => {
     try {
       colRange_(sh, h).setNumberFormat(fmt);
@@ -171,6 +233,7 @@ function setValidation_(ss) {
   const soal = ss.getSheetByName("t_bank_soal");
   const rule = ss.getSheetByName("rule_komposisi__t_blueprint_ujian");
   const bp = ss.getSheetByName("t_blueprint_ujian");
+  const paket = ss.getSheetByName("t_paket_ujian");
   const DV = SpreadsheetApp.newDataValidation;
 
   colRange_(soal, "kesulitan").setDataValidation(
@@ -192,10 +255,47 @@ function setValidation_(ss) {
     .setAllowInvalid(false)
     .setHelpText("0 = nonaktif, 1 = aktif")
     .build();
-  [
-    [soal, "status_aktif"],
-    [bp, "status_aktif"],
-  ].forEach(([sh, h]) => colRange_(sh, h).setDataValidation(bool01));
+
+  if (soal) {
+    try {
+      colRange_(soal, "status_aktif").setDataValidation(bool01);
+    } catch (err) {
+      // safe fallback
+    }
+  }
+
+  if (bp) {
+    ["featured", "subscriber_only", "free_trial", "status_aktif"].forEach((h) => {
+      try {
+        colRange_(bp, h).setDataValidation(bool01);
+      } catch (err) {
+        // safe fallback for missing or typed Table columns
+      }
+    });
+  }
+
+  if (paket) {
+    ["featured", "status_aktif"].forEach((h) => {
+      try {
+        colRange_(paket, h).setDataValidation(bool01);
+      } catch (err) {
+        // safe fallback for missing or typed Table columns
+      }
+    });
+
+    const nonNegative = DV()
+      .requireNumberGreaterThanOrEqualTo(0)
+      .setAllowInvalid(false)
+      .setHelpText("Bilangan bulat >= 0 atau kosong")
+      .build();
+    ["jangka_waktu_hari", "jangka_waktu_jam"].forEach((h) => {
+      try {
+        colRange_(paket, h).setDataValidation(nonNegative);
+      } catch (err) {
+        // column may not exist yet
+      }
+    });
+  }
 }
 
 // Hover notes on header cells: what goes in the column, with a real example.
@@ -224,6 +324,10 @@ const HEADER_NOTES = {
     nama_ujian: "Nama tryout yang tampil ke siswa.",
     durasi_detik: "Total waktu pengerjaan dalam detik. Contoh 6000 = 100 menit.",
     rule_komposisi: "OTOMATIS dari tab rule_komposisi__t_blueprint_ujian. Jangan diisi manual (akan dibatalkan otomatis). '[]' = belum ada aturan.",
+    deskripsi: "Deskripsi atau ringkasan tryout yang tampil pada kartu dan halaman informasi tryout.",
+    featured: "1 = tryout disorot di dashboard sebagai rekomendasi utama. 0 = biasa.",
+    subscriber_only: "1 = hanya dapat diakses oleh pelanggan aktif. 0 = dapat diakses oleh semua pengguna.",
+    free_trial: "1 = uji coba gratis 1x khusus dashboard (hilang setelah user mengambil salah satu free_trial, tidak bisa diulang). 0 = tryout biasa.",
     status_aktif: "1 = tryout tampil ke siswa (setelah Export to D1). 0 = disembunyikan. Jangan aktifkan jika rule_komposisi '[]' atau soal belum cukup.",
   },
   rule_komposisi__t_blueprint_ujian: {
@@ -240,6 +344,7 @@ const HEADER_NOTES = {
     harga: "Harga dalam Rupiah, angka bulat tanpa titik. Hanya diubah pemilik.",
     kuota: "Tambahan kuota tryout yang didapat pembeli. Kosong = tidak menambah kuota.",
     jangka_waktu_hari: "Masa aktif langganan dalam hari, ditambahkan ke masa aktif pembeli. Kosong = bukan langganan.",
+    jangka_waktu_jam: "Tambahan masa aktif langganan dalam jam (bisa digabung dengan hari, contoh: 1 hari + 3 jam, atau 0 hari + 3 jam). Kosong/0 = tidak menambah jam.",
     deskripsi: "Daftar fitur paket. Satu baris = satu poin di kartu paket.",
     featured: "1 = paket disorot sebagai rekomendasi. Sebaiknya hanya satu paket.",
     status_aktif: "1 = paket bisa dibeli. 0 = disembunyikan.",
@@ -474,7 +579,7 @@ function buildPanduan_(ss) {
     [""],
     ["t_paket_ujian"],
     [
-      "- harga, kuota, jangka_waktu_hari hanya diubah manusia. AI agent tidak boleh mengubah sheet ini.",
+      "- harga, kuota, jangka_waktu_hari, jangka_waktu_jam hanya diubah manusia. AI agent tidak boleh mengubah sheet ini.",
     ],
     [""],
     ["json_builder (tersembunyi)"],

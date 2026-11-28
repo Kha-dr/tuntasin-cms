@@ -105,10 +105,11 @@ Add an `updates` object to the same file. Each entry names the row by its key co
 
 ### `t_blueprint_ujian` (exam types)
 
-`id_jenis, nama_ujian, durasi_detik, rule_komposisi, status_aktif`
+`id_jenis, nama_ujian, durasi_detik, rule_komposisi, free_trial, status_aktif`
 
 - `id_jenis` is unique. `durasi_detik` is a positive integer (total exam seconds).
 - `rule_komposisi` is a formula (cell D2) built from the rules sheet. Never write it. Manual edits are reverted automatically.
+- `free_trial`: `1 = uji coba gratis 1x khusus dashboard (hilang setelah user mengambil salah satu free_trial, tidak bisa diulang). 0 = tryout biasa.`
 
 ### `rule_komposisi__t_blueprint_ujian` (exam composition)
 
@@ -125,11 +126,11 @@ Add an `updates` object to the same file. Each entry names the row by its key co
 
 ### `t_paket_ujian` (pricing): read-only for agents
 
-`id_paket, nama_paket, harga, kuota, jangka_waktu_hari, deskripsi, featured, status_aktif`. Humans only.
+`id_paket, nama_paket, harga, kuota, jangka_waktu_hari, jangka_waktu_jam, deskripsi, featured, status_aktif`. Humans only.
 
 ## Booleans
 
-`status_aktif` and `featured` are `0` / `1`, not `TRUE` / `FALSE`.
+`status_aktif`, `free_trial`, and `featured` are `0` / `1`, not `TRUE` / `FALSE`.
 
 ## Capacity checks
 

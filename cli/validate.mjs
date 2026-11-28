@@ -196,6 +196,11 @@ export function validate(snapshot, drafts = null) {
     if (!str(r.nama_ujian)) errors.push(`${L}: nama_ujian is empty`);
     if (!isInt(r.durasi_detik) || Number(r.durasi_detik) <= 0) errors.push(`${L}: durasi_detik must be a positive integer`);
     if (!r._draft && !["0", "1"].includes(str(r.status_aktif))) errors.push(`${L}: status_aktif must be 0 or 1`);
+    for (const flag of ["free_trial", "featured", "subscriber_only"]) {
+      if (str(r[flag]) !== "" && !["0", "1"].includes(str(r[flag]))) {
+        errors.push(`${L}: ${flag} must be 0 or 1`);
+      }
+    }
   }
 
   // ---- rule_komposisi__t_blueprint_ujian
@@ -341,7 +346,7 @@ export function validate(snapshot, drafts = null) {
       const L = label(PAKET, r);
       if (pIds.has(str(r.id_paket))) errors.push(`${L}: duplicate id_paket "${str(r.id_paket)}"`);
       pIds.add(str(r.id_paket));
-      for (const c of ["harga", "kuota", "jangka_waktu_hari"]) {
+      for (const c of ["harga", "kuota", "jangka_waktu_hari", "jangka_waktu_jam"]) {
         if (str(r[c]) !== "" && (!isInt(r[c]) || Number(r[c]) < 0)) errors.push(`${L}: ${c} must be a non-negative integer or empty`);
       }
       if (isActive({ status_aktif: r.featured })) featured++;
