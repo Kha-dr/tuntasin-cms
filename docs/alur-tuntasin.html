@@ -1,0 +1,914 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alur & Perilaku TuntasIn</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: sticky table of contents on the left (wide screens), one reading column. Scenarios come first as cards; the behaviour reference follows. */
+:root {
+  color-scheme: light;
+  --bg: #f6f8fc;
+  --surface: #ffffff;
+  --ink: #0f1b2d;
+  --muted: #4f5d73;
+  --line: #dce3ee;
+  --accent: #0f5ed7;
+  --accent-soft: #e6effd;
+  --ok: #0f7a4a;
+  --ok-soft: #e3f4ec;
+  --warn: #8a5300;
+  --warn-soft: #fdf1dc;
+  --bad: #b42318;
+  --bad-soft: #fdecea;
+  --think: #6b3fa0;
+  --think-soft: #f1eafb;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0c1320; --surface: #121c2d; --ink: #e7edf7; --muted: #a3b0c4; --line: #24324a;
+    --accent: #6ea8ff; --accent-soft: #15284a; --ok: #5fd39b; --ok-soft: #0f2c20;
+    --warn: #f2c06b; --warn-soft: #33260f; --bad: #ff8a80; --bad-soft: #3a1714;
+    --think: #c9a8f5; --think-soft: #2a1d3d;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c1320; --surface: #121c2d; --ink: #e7edf7; --muted: #a3b0c4; --line: #24324a;
+  --accent: #6ea8ff; --accent-soft: #15284a; --ok: #5fd39b; --ok-soft: #0f2c20;
+  --warn: #f2c06b; --warn-soft: #33260f; --bad: #ff8a80; --bad-soft: #3a1714;
+  --think: #c9a8f5; --think-soft: #2a1d3d;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink); font: 400 15.5px/1.65 var(--font-body);
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+img { max-width: 100%; }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 48px; padding-block: 40px 80px; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 13.5px; max-height: calc(100vh - 48px); overflow-y: auto; }
+nav.toc p { font: 600 11px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 14px 0 8px; }
+nav.toc p:first-child { margin-top: 0; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+nav.toc a { display: block; padding: 5px 10px; border-radius: 8px; color: var(--muted); text-decoration: none; }
+nav.toc a:hover, nav.toc a:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
+main { min-width: 0; }
+header.hero { padding-bottom: 26px; border-bottom: 1px solid var(--line); }
+.eyebrow { font: 600 12px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1, h2, h3, h4 { font-family: var(--font-display); text-wrap: balance; line-height: 1.2; }
+h1 { font-size: clamp(30px, 4.4vw, 44px); margin: 12px 0 14px; letter-spacing: -.01em; }
+h2 { font-size: 27px; margin: 0 0 6px; }
+h3 { font-size: 19px; margin: 30px 0 8px; }
+h4 { font-size: 15.5px; margin: 18px 0 6px; }
+p, li { max-width: 70ch; }
+.lead { font-size: 17px; color: var(--muted); }
+section.part { padding-top: 48px; }
+.part-label { font: 600 12px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+section.chapter { padding-top: 40px; scroll-margin-top: 16px; }
+.chapter > .sub, .part > .sub { color: var(--muted); margin: 0 0 8px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--muted); margin-top: 14px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font: 600 12px/1.6 var(--font-body); white-space: nowrap; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.info { background: var(--accent-soft); color: var(--accent); }
+.note { border: 1px solid var(--line); border-left: 4px solid var(--accent); background: var(--surface); border-radius: 10px; padding: 14px 16px; margin: 18px 0; }
+.note p { margin: 0; }
+.note p + p { margin-top: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 13.5px; color: var(--muted); margin: 14px 0 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.sw.think { background: var(--think); } .sw.app { background: var(--accent); } .sw.fric { background: var(--warn); }
+
+/* Scenario cards */
+article.scenario { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px 8px; margin: 22px 0 28px; scroll-margin-top: 16px; }
+.scenario header { display: grid; gap: 4px; margin-bottom: 6px; }
+.scenario .code { font: 600 12px/1 var(--font-mono); color: var(--accent); }
+.scenario h3 { margin: 4px 0 2px; font-size: 21px; }
+.scenario .who { color: var(--muted); margin: 0; }
+ol.steps { list-style: none; padding: 0; margin: 16px 0 6px; display: grid; gap: 16px; counter-reset: st; }
+ol.steps > li { counter-increment: st; position: relative; padding-left: 44px; max-width: none; }
+ol.steps > li::before { content: counter(st); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font: 700 13px/28px var(--font-body); text-align: center; }
+.step-title { font-weight: 600; margin: 2px 0 6px; }
+.think { display: block; background: var(--think-soft); color: var(--think); border-radius: 8px; padding: 6px 10px; margin: 6px 0; font-size: 14px; max-width: 70ch; }
+.think::before { content: "Pikiran pengguna: "; font-weight: 600; }
+.app { margin: 6px 0; font-size: 14.5px; }
+.app::before { content: "Aplikasi: "; font-weight: 600; color: var(--accent); }
+.friction { border-top: 1px dashed var(--line); margin: 14px -24px 0; padding: 14px 24px 16px; background: var(--warn-soft); border-radius: 0 0 16px 16px; }
+.friction h4 { margin: 0 0 6px; color: var(--warn); }
+.friction ul { margin: 0; }
+
+figure.shot { margin: 10px 0 6px; }
+figure.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+figure.shot.phone img { width: auto; max-width: min(340px, 100%); }
+figure.shot figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; max-width: 72ch; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.pair figure.shot { margin: 8px 0 4px; }
+
+.table-wrap { overflow-x: auto; margin: 14px 0 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 560px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+th { font: 600 12px/1.4 var(--font-body); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td { font-variant-numeric: tabular-nums; }
+code { font-family: var(--font-mono); font-size: .88em; background: var(--accent-soft); color: var(--ink); padding: 1px 5px; border-radius: 5px; }
+ul, ol { padding-left: 1.3em; }
+li + li { margin-top: 4px; }
+ol.flow { list-style: none; padding: 0; margin: 14px 0 20px; display: grid; gap: 8px; counter-reset: f; }
+ol.flow li { counter-increment: f; position: relative; padding: 10px 14px 10px 46px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; max-width: none; }
+ol.flow li::before { content: counter(f); position: absolute; left: 12px; top: 10px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font: 700 12.5px/24px var(--font-body); text-align: center; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+@media (max-width: 900px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 24px 60px; }
+  nav.toc { position: static; max-height: none; margin-bottom: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+  .pair { grid-template-columns: minmax(0, 1fr); }
+  article.scenario { padding: 18px 16px 6px; }
+  .friction { margin: 14px -16px 0; padding: 14px 16px 16px; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="toc" aria-label="Daftar isi">
+    <p>Skenario pengguna</p>
+    <ol>
+      <li><a href="#s1">S1 Hanya melihat-lihat</a></li>
+      <li><a href="#s2">S2 Tamu beli Tiket Eceran</a></li>
+      <li><a href="#s3">S3 Tamu ingin paket besar</a></li>
+      <li><a href="#s4">S4 Pengguna Google baru</a></li>
+      <li><a href="#s5">S5 Pelanggan masa aktif</a></li>
+      <li><a href="#s6">S6 Pengguna kuota saja</a></li>
+      <li><a href="#s7">S7 Menutup tab di tengah</a></li>
+      <li><a href="#s8">S8 Perangkat kedua, akun bersama</a></li>
+      <li><a href="#s9">S9 Login berakhir saat tryout</a></li>
+      <li><a href="#s10">S10 Koneksi putus</a></li>
+      <li><a href="#s11">S11 Promo dan referral</a></li>
+      <li><a href="#s12">S12 Kebijakan diperbarui</a></li>
+    </ol>
+    <p>Referensi perilaku</p>
+    <ol>
+      <li><a href="#peta">Peta aplikasi</a></li>
+      <li><a href="#daftar">Daftar Tryout</a></li>
+      <li><a href="#siklus">Siklus tryout</a></li>
+      <li><a href="#perangkat">Perangkat & login</a></li>
+      <li><a href="#pembahasan">Pembahasan & analitik</a></li>
+      <li><a href="#panduan">Panduan (tour)</a></li>
+      <li><a href="#checkout">Checkout</a></li>
+    </ol>
+    <p>Lampiran</p>
+    <ol>
+      <li><a href="#performa-biaya">Performa & biaya</a></li>
+      <li><a href="#glosarium">Glosarium</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <span class="eyebrow">Untuk kolaborator · 29 November 2026</span>
+      <h1>Alur & Perilaku TuntasIn</h1>
+      <p class="lead">Bagaimana pengunjung datang dan bergerak di aplikasi tryout TuntasIn, apa yang mereka pikirkan di tiap langkah, apa yang dilakukan aplikasi, dan di mana mereka bisa tersandung. Bagian kedua merangkum semua aturan perilaku sebagai referensi.</p>
+      <div class="meta">
+        <span>Aplikasi: SvelteKit di Cloudflare Pages + D1</span>
+        <span>Aplikasi belum diluncurkan</span>
+      </div>
+      <div class="note">
+        <p>Semua tangkapan layar diambil dari server pengembangan lokal dengan akun contoh (<code>demo@gmail.com</code>, <code>kuota@gmail.com</code>, <code>baru@gmail.com</code>, <code>sesi@gmail.com</code>, dan satu akun tamu). Pembayaran tidak dijalankan: alur berhenti sebelum tagihan dibuat. Login Google tidak dijalankan: layar persetujuan dan penggabungan ditampilkan langsung dari halaman callback.</p>
+      </div>
+    </header>
+
+    <!-- ===================================================== SCENARIOS -->
+    <section class="part" id="skenario">
+      <p class="part-label">Bagian 1</p>
+      <h2>Skenario pengguna</h2>
+      <p class="sub">Dua belas cara realistis orang datang dan memakai TuntasIn, dari yang hanya melihat-lihat sampai akun yang dipakai bersama.</p>
+      <div class="legend">
+        <span><i class="sw think"></i> Pikiran pengguna (perkiraan)</span>
+        <span><i class="sw app"></i> Yang dilakukan aplikasi</span>
+        <span><i class="sw fric"></i> Gesekan dan pertanyaan terbuka</span>
+      </div>
+
+      <!-- S1 -->
+      <article class="scenario" id="s1">
+        <header>
+          <span class="code">S1</span>
+          <h3>Pengunjung yang hanya melihat-lihat</h3>
+          <p class="who">Datang dari pencarian atau tautan teman. Belum tahu TuntasIn, belum mau login.</p>
+        </header>
+        <ol class="steps">
+          <li>
+            <p class="step-title">Membuka beranda</p>
+            <span class="think">"Ini tryout untuk ujian apa? Gratis atau bayar?"</span>
+            <p class="app">Beranda menampilkan judul, daftar tryout dengan durasi dan jumlah soal, dan tombol Lihat Harga. Tombol kartu "Coba Tryout" membawa ke login atau checkout.</p>
+            <figure class="shot"><img src="img/01-landing.jpeg" alt="Beranda"><figcaption>Beranda untuk pengunjung yang belum masuk.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Membaca blog dan kebijakan</p>
+            <span class="think">"Bisa dipercaya? Data saya dipakai untuk apa?"</span>
+            <p class="app">Blog dan Kebijakan terbuka tanpa login. Kebijakan menjelaskan aturan akun, perangkat, data yang disimpan, dan pembayaran.</p>
+            <div class="pair">
+              <figure class="shot"><img src="img/54-blog.jpeg" alt="Blog"><figcaption>Blog.</figcaption></figure>
+              <figure class="shot"><img src="img/29-policy-page.jpeg" alt="Kebijakan"><figcaption>Kebijakan, bagian Perangkat &amp; Pengerjaan Tryout.</figcaption></figure>
+            </div>
+          </li>
+        </ol>
+        <div class="friction">
+          <h4>Gesekan dan pertanyaan terbuka</h4>
+          <ul>
+            <li>Belum ada cara mencoba satu soal tanpa login. Uji coba gratis butuh akun Google.</li>
+            <li>Aturan 2 perangkat dan tryout terkunci di perangkat awal baru terlihat di Kebijakan atau saat mulai tryout. Perlu dipertimbangkan menyebutnya di halaman harga.</li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- S2 -->
+      <article class="scenario" id="s2">
+        <header>
+          <span class="code">S2</span>
+          <h3>Tamu membeli Tiket Eceran, mengerjakan, lalu menyimpan dengan Google</h3>
+          <p class="who">Ingin langsung mencoba satu tryout tanpa membuat akun. Biasanya memakai HP.</p>
+        </header>
+        <ol class="steps">
+          <li>
+            <p class="step-title">Memilih Tiket Eceran di checkout</p>
+            <span class="think">"Rp 10.000 untuk satu tryout, aman untuk coba. Malas daftar."</span>
+            <p class="app">Paket 1 kuota tanpa masa aktif ditandai <span class="pill ok">Bisa Tanpa Login</span>. Tombolnya tetap "Bayar Sekarang".</p>
+            <figure class="shot"><img src="img/43-anon-checkout.jpeg" alt="Checkout tanpa login"><figcaption>Checkout tanpa login, Tiket Eceran dipilih.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Peringatan Mode Tanpa Akun</p>
+            <span class="think">"Kalau tidak login, hasil saya hilang? Tetap mau coba dulu."</span>
+            <p class="app">Dialog menjelaskan sesi tamu bersifat sementara. Pilihan: Masuk dengan Google, Lanjut Tanpa Akun, atau Batal. Lanjut Tanpa Akun membuat akun tamu, lalu membuat tagihan Duitku.</p>
+            <figure class="shot"><img src="img/40-guest-warning.jpeg" alt="Lanjut tanpa akun"><figcaption>Peringatan sebelum membeli sebagai tamu. Dokumentasi berhenti di sini, tidak membuat tagihan.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Dashboard tamu setelah bayar</p>
+            <span class="think">"Sudah bayar, mana tryout-nya?"</span>
+            <p class="app">Banner kuning "Mode Tanpa Akun" mengajak menyimpan dengan Google. Kuota 1 terlihat. Uji coba gratis tidak tersedia untuk tamu. (Status setelah bayar dibuat langsung di database lokal.)</p>
+            <figure class="shot"><img src="img/44-guest-dashboard.jpeg" alt="Dashboard tamu"><figcaption>Dashboard tamu dengan 1 kuota.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Mengerjakan dan mengumpulkan</p>
+            <span class="think">"Skor saya keluar, tapi katanya sementara."</span>
+            <p class="app">Alur tryout sama seperti akun biasa. Setelah selesai, dialog mengingatkan masuk dengan Google agar riwayat dan analisis tersimpan permanen.</p>
+            <figure class="shot"><img src="img/45-guest-result.jpeg" alt="Tryout tamu selesai"><figcaption>Dialog selesai untuk tamu.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Masuk dengan Google dan menggabungkan data</p>
+            <span class="think">"Jangan sampai riwayat dan sisa kuota hilang."</span>
+            <p class="app">Akun Google baru: dialog persetujuan menyebut bahwa data sesi sementara (riwayat, transaksi, sisa kuota) ikut digabung. Akun Google yang sudah ada: dialog "Anda akan menggunakan akun existing", lalu data tamu dipindah ke akun itu dan akun tamu dihapus.</p>
+            <div class="pair">
+              <figure class="shot"><img src="img/48-consent.jpeg" alt="Persetujuan akun baru dengan data tamu"><figcaption>Akun Google baru: persetujuan, dengan catatan penggabungan.</figcaption></figure>
+              <figure class="shot"><img src="img/46-merge-prompt.jpeg" alt="Gabung ke akun yang sudah ada"><figcaption>Akun Google yang sudah ada: konfirmasi penggabungan.</figcaption></figure>
+            </div>
+            <figure class="shot"><img src="img/47-merge-done.jpeg" alt="Dashboard setelah digabung"><figcaption>Setelah digabung: sesi tamu masuk ke riwayat akun (Riwayat 6).</figcaption></figure>
+          </li>
+        </ol>
+        <div class="friction">
+          <h4>Gesekan dan pertanyaan terbuka</h4>
+          <ul>
+            <li>Penggabungan ke akun yang sudah ada tidak menampilkan pesan berhasil; pengguna langsung masuk dashboard. Pesan "Data Berhasil Digabungkan" hanya muncul untuk akun baru.</li>
+            <li>Tombol utama di peringatan tamu adalah "Masuk dengan Google", bukan pilihan yang sedang dicari pengguna. Bisa terasa seperti dipaksa login.</li>
+            <li>Kalau tamu membersihkan data browser sebelum login, token tamu hilang dan kuota tidak bisa digabung. Perlu jalur bantuan dengan bukti pembayaran.</li>
+            <li>Uji coba gratis tidak tersedia untuk tamu. Tamu yang ingin gratis harus login dulu.</li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- S3 -->
+      <article class="scenario" id="s3">
+        <header>
+          <span class="code">S3</span>
+          <h3>Tamu ingin paket besar, harus login dulu</h3>
+          <p class="who">Sudah yakin ingin berlatih serius dan langsung melihat Paket Intensif atau paket masa aktif.</p>
+        </header>
+        <ol class="steps">
+          <li>
+            <p class="step-title">Memilih paket selain Tiket Eceran</p>
+            <span class="think">"Paket 30 hari lebih hemat. Kenapa harus login?"</span>
+            <p class="app">Tombol berubah menjadi "Masuk dengan Google untuk Beli". Paket dengan masa aktif atau lebih dari 1 kuota perlu akun permanen agar tidak hilang.</p>
+            <figure class="shot"><img src="img/41-anon-needs-login.jpeg" alt="Paket perlu login"><figcaption>Paket Intensif tanpa login.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Login Google dan persetujuan</p>
+            <span class="think">"Sekali klik saja kan? Data saya untuk apa?"</span>
+            <p class="app">Halaman login hanya punya satu tombol Google. Akun baru wajib mencentang persetujuan Ketentuan dan Kebijakan Privasi (UU PDP); waktunya disimpan. Setelah itu kembali ke checkout dengan paket yang sama.</p>
+            <div class="pair">
+              <figure class="shot"><img src="img/42-login.jpeg" alt="Halaman login"><figcaption>Halaman login.</figcaption></figure>
+              <figure class="shot"><img src="img/48-consent.jpeg" alt="Persetujuan"><figcaption>Persetujuan untuk akun baru.</figcaption></figure>
+            </div>
+          </li>
+          <li>
+            <p class="step-title">Membayar</p>
+            <span class="think">"Ragu bayar sebelum benar-benar mencoba."</span>
+            <p class="app">Checkout menampilkan ringkasan, kode promo, dan tagihan Duitku. Lihat <a href="#checkout">Checkout</a>.</p>
+            <figure class="shot"><img src="img/30-checkout.jpeg" alt="Checkout"><figcaption>Checkout setelah login.</figcaption></figure>
+          </li>
+        </ol>
+        <div class="friction">
+          <h4>Gesekan dan pertanyaan terbuka</h4>
+          <ul>
+            <li>Login di tengah checkout memutus alur; pengguna perlu yakin paket pilihannya tidak hilang (kode promo yang sudah ditulis ikut dibawa).</li>
+            <li>Belum ada penjelasan singkat di checkout kenapa paket besar perlu login.</li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- S4 -->
+      <article class="scenario" id="s4">
+        <header>
+          <span class="code">S4</span>
+          <h3>Pengguna Google baru: tur, uji coba gratis, lalu membeli</h3>
+          <p class="who">Baru mendaftar, kuota 0, belum punya riwayat. Ingin merasakan dulu sebelum membayar.</p>
+        </header>
+        <ol class="steps">
+          <li>
+            <p class="step-title">Kunjungan pertama ke dashboard</p>
+            <span class="think">"Mulai dari mana?"</span>
+            <p class="app">Tur dashboard mulai otomatis sekali untuk pengguna tanpa riwayat. Kalau ditutup di tengah, tur tidak muncul sendiri lagi; titik petunjuk di tombol Panduan tetap ada sampai tur selesai.</p>
+            <figure class="shot"><img src="img/49-new-first-visit.jpeg" alt="Tur pertama"><figcaption>Tur pertama di dashboard.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Mencoba memulai tryout berbayar</p>
+            <span class="think">"Kuota saya nol? Harus bayar dulu?"</span>
+            <p class="app">Kartu tryout berbayar menampilkan "Beli Kuota untuk Mulai" dan membuka daftar paket. Kartu uji coba gratis tetap ada di atas.</p>
+            <figure class="shot"><img src="img/50-no-quota-pricing.jpeg" alt="Daftar paket saat kuota kosong"><figcaption>Daftar paket saat kuota kosong.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Memakai uji coba gratis</p>
+            <span class="think">"Gratis sungguhan? Takut kuota terpotong."</span>
+            <p class="app">Dialog menyatakan gratis 1 kali tanpa memotong kuota, tidak bisa diulang, plus dua poin tanggung jawab (selesaikan di perangkat ini, waktu tetap berjalan).</p>
+            <figure class="shot"><img src="img/51-free-trial.jpeg" alt="Dialog uji coba gratis"><figcaption>Konfirmasi uji coba gratis.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Setelah uji coba</p>
+            <span class="think">"Hasilnya membantu. Paket mana yang cocok?"</span>
+            <p class="app">Semua kartu uji coba gratis hilang dari daftar. Pengguna melihat pembahasan dan analisis, lalu membeli lewat checkout (S3).</p>
+            <figure class="shot"><img src="img/52-after-trial.jpeg" alt="Daftar setelah uji coba"><figcaption>Daftar Tryout setelah uji coba gratis dipakai.</figcaption></figure>
+          </li>
+        </ol>
+        <div class="friction">
+          <h4>Gesekan dan pertanyaan terbuka</h4>
+          <ul>
+            <li>Hanya satu uji coba untuk semua paket gratis. Kalau ada dua paket gratis, pengguna mungkin mengira bisa mencoba keduanya.</li>
+            <li>Setelah uji coba, belum ada ajakan langsung ke paket yang paling cocok berdasarkan hasilnya.</li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- S5 -->
+      <article class="scenario" id="s5">
+        <header>
+          <span class="code">S5</span>
+          <h3>Pelanggan masa aktif yang berlatih rutin</h3>
+          <p class="who">Sudah membeli paket 30 hari. Mengerjakan beberapa tryout per minggu, sering dari HP.</p>
+        </header>
+        <ol class="steps">
+          <li>
+            <p class="step-title">Membuka dashboard</p>
+            <span class="think">"Masa aktif masih berapa lama? Lanjut latihan apa?"</span>
+            <p class="app">Header menampilkan "Aktif s.d." dan kuota. Di HP, tab Tryout, Analisis, Riwayat ada di bilah tab mengambang di bawah layar.</p>
+            <div class="pair">
+              <figure class="shot"><img src="img/02-dashboard.jpeg" alt="Dashboard"><figcaption>Dashboard di laptop.</figcaption></figure>
+              <figure class="shot phone"><img src="img/33-mobile-analisis.jpeg" alt="Dashboard HP dengan bilah tab bawah"><figcaption>Di HP: bilah tab mengambang di bawah.</figcaption></figure>
+            </div>
+          </li>
+          <li>
+            <p class="step-title">Memulai dan mengerjakan</p>
+            <span class="think">"Jangan sampai waktu habis karena terlalu lama di satu soal."</span>
+            <p class="app">Konfirmasi, lalu layar tryout dengan sisa waktu, tandai ragu, dan navigasi soal. Pindah aplikasi menghentikan waktu per soal, jam tryout tetap berjalan.</p>
+            <div class="pair">
+              <figure class="shot"><img src="img/07-checklist.jpeg" alt="Konfirmasi mulai"><figcaption>Konfirmasi sebelum mulai.</figcaption></figure>
+              <figure class="shot"><img src="img/09-tryout.jpeg" alt="Layar tryout"><figcaption>Layar tryout.</figcaption></figure>
+            </div>
+          </li>
+          <li>
+            <p class="step-title">Mengumpulkan dan membaca pembahasan</p>
+            <span class="think">"Di mana saya lemah? Kenapa jawaban saya salah?"</span>
+            <p class="app">Konfirmasi menghitung terjawab, kosong, ragu. Pembahasan menampilkan metrik per soal dan insight; Analisis menampilkan profil dan tren.</p>
+            <div class="pair">
+              <figure class="shot"><img src="img/10-submit-confirm.jpeg" alt="Konfirmasi kumpulkan"><figcaption>Konfirmasi Kumpulkan.</figcaption></figure>
+              <figure class="shot"><img src="img/20-review-metrics.jpeg" alt="Pembahasan"><figcaption>Pembahasan dengan metrik dan insight.</figcaption></figure>
+            </div>
+          </li>
+        </ol>
+        <div class="friction">
+          <h4>Gesekan dan pertanyaan terbuka</h4>
+          <ul>
+            <li><strong>Bug tampilan HP:</strong> di tab Tryout, tooltip tersembunyi di samping lencana kuota ("Kuota tidak terpakai selama masa aktif…") melebihi lebar layar. Halaman menjadi 456 px di layar 390 px, HP memperkecil tampilan, dan bilah tab bawah terdorong keluar layar. Di tab Analisis bilah tampil normal.</li>
+            <li>Tidak bisa memulai tryout kedua sebelum yang pertama selesai. Pelanggan yang ingin "simpan untuk nanti" harus menyelesaikan atau menunggu waktunya habis.</li>
+          </ul>
+          <figure class="shot phone"><img src="img/32-mobile-dashboard.jpeg" alt="Tab Tryout di HP tanpa bilah tab"><figcaption>Tab Tryout di HP: bilah tab bawah tidak terlihat karena tooltip melebar.</figcaption></figure>
+        </div>
+      </article>
+
+      <!-- S6 -->
+      <article class="scenario" id="s6">
+        <header>
+          <span class="code">S6</span>
+          <h3>Pengguna kuota saja bertemu Latihan Singkat</h3>
+          <p class="who">Membeli Paket Intensif (10 kuota, tanpa masa aktif). Melihat kartu Drill Cepat TIU.</p>
+        </header>
+        <ol class="steps">
+          <li>
+            <p class="step-title">Melihat kartu Latihan Singkat</p>
+            <span class="think">"Kenapa yang ini tidak bisa? Kuota saya masih ada."</span>
+            <p class="app">Tombolnya "Kuota Anda Aman ⓘ" dengan catatan "Kuota Anda disimpan untuk tryout yang komprehensif."</p>
+            <figure class="shot"><img src="img/27-latihan-kuota.jpeg" alt="Latihan Singkat untuk pengguna kuota"><figcaption>Kartu Latihan Singkat untuk pengguna kuota saja.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Membaca penjelasan</p>
+            <span class="think">"Oh, kuota saya dijaga untuk tryout lengkap."</span>
+            <p class="app">"Kuota Anda dikhususkan untuk tryout yang komprehensif, agar tidak habis untuk latihan pendek. Latihan singkat hanya untuk paket dengan masa aktif." Tombol Lihat Masa Aktif membuka daftar paket.</p>
+            <figure class="shot"><img src="img/28-latihan-popup.jpeg" alt="Penjelasan Latihan Singkat"><figcaption>Penjelasan saat tombol diklik.</figcaption></figure>
+          </li>
+        </ol>
+        <div class="friction">
+          <h4>Gesekan dan pertanyaan terbuka</h4>
+          <ul>
+            <li>Sebagian pengguna tetap bisa merasa "dikunci". Pertanyaan terbuka: apakah pengguna kuota boleh memilih memakai 1 kuota untuk latihan singkat.</li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- S7 -->
+      <article class="scenario" id="s7">
+        <header>
+          <span class="code">S7</span>
+          <h3>Menutup tab di tengah tryout, kembali belakangan</h3>
+          <p class="who">Tryout terganggu (ada tamu, baterai, ketiduran). Kembali beberapa menit atau beberapa jam kemudian.</p>
+        </header>
+        <ol class="steps">
+          <li>
+            <p class="step-title">Kembali sebelum waktu habis</p>
+            <span class="think">"Apakah waktunya berhenti waktu saya tutup?"</span>
+            <p class="app">Tidak. Waktu dihitung dari waktu mulai di server. Banner menyebut sisa waktu. Jawaban terakhir sudah tersimpan saat tab ditutup.</p>
+            <figure class="shot"><img src="img/13-banner-sedang.jpeg" alt="Banner tryout berjalan"><figcaption>Banner sisa waktu di dashboard.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Mencoba memulai tryout lain</p>
+            <span class="think">"Yang tadi saya tinggal saja, mulai yang baru."</span>
+            <p class="app">Ditolak. Dialog menawarkan kembali ke tryout yang masih berjalan.</p>
+            <figure class="shot"><img src="img/14-blocked.jpeg" alt="Ditolak karena tryout berjalan"><figcaption>Hanya satu tryout terbuka dalam satu waktu.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Kembali setelah waktu habis</p>
+            <span class="think">"Nilai saya hangus?"</span>
+            <p class="app">Sesi ditutup otomatis lewat 2 menit setelah batas waktu, dinilai dari jawaban yang tersimpan. Riwayat menulis "Ditutup otomatis: waktu habis".</p>
+            <figure class="shot"><img src="img/17-riwayat-auto.jpeg" alt="Ditutup otomatis"><figcaption>Riwayat dengan sesi yang ditutup otomatis.</figcaption></figure>
+          </li>
+        </ol>
+        <div class="friction">
+          <h4>Gesekan dan pertanyaan terbuka</h4>
+          <ul>
+            <li>Kuota tetap terpakai walau tryout tidak diselesaikan. Ini sesuai aturan, tetapi bisa memicu keluhan.</li>
+            <li>Jawaban hanya tersimpan saat tab disembunyikan atau ditutup. Kalau browser mati mendadak tanpa sempat menyimpan, jawaban sejak simpanan terakhir hilang dari penilaian.</li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- S8 -->
+      <article class="scenario" id="s8">
+        <header>
+          <span class="code">S8</span>
+          <h3>Perangkat kedua, atau akun dipakai bersama</h3>
+          <p class="who">Pemilik akun yang pindah dari HP ke laptop, atau beberapa orang yang berbagi satu akun berlangganan.</p>
+        </header>
+        <ol class="steps">
+          <li>
+            <p class="step-title">Membuka tryout yang dimulai di HP dari laptop</p>
+            <span class="think">"Saya lanjutkan di laptop saja, layarnya lebih besar."</span>
+            <p class="app">Tidak bisa. Tryout hanya bisa dilanjutkan di perangkat dan browser tempat dimulai. Banner menyebut sisa waktu tanpa tombol, baris Riwayat menulis "Di perangkat lain".</p>
+            <div class="pair">
+              <figure class="shot"><img src="img/15-elsewhere.jpeg" alt="Di perangkat lain"><figcaption>Banner di perangkat lain.</figcaption></figure>
+              <figure class="shot"><img src="img/16-riwayat-lain.jpeg" alt="Riwayat di perangkat lain"><figcaption>Riwayat yang sama.</figcaption></figure>
+            </div>
+          </li>
+          <li>
+            <p class="step-title">Dua tab di perangkat yang sama</p>
+            <span class="think">"Tab mana yang dipakai?"</span>
+            <p class="app">Tab lama menampilkan "Tryout sedang dibuka di tab lain" dengan tombol "Pindahkan ke tab ini".</p>
+            <figure class="shot"><img src="img/11-two-tabs.jpeg" alt="Tab lain"><figcaption>Tab lama setelah tryout dibuka di tab baru.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Perangkat ketiga</p>
+            <span class="think">Pemilik: "Akun saya dipakai teman." Teman: "Kok tidak bisa?"</span>
+            <p class="app">Login tetap bisa dan dashboard terbuka. Memulai tryout, Ulangi, uji coba, dan membuka pembahasan ditolak karena 2 perangkat sudah terdaftar. Pemilik bisa menghapus perangkat di menu Perangkat, maksimal 1 kali per 7 hari.</p>
+            <div class="pair">
+              <figure class="shot"><img src="img/24-limit-start.jpeg" alt="Batas perangkat saat mulai"><figcaption>Perangkat ketiga mencoba memulai.</figcaption></figure>
+              <figure class="shot"><img src="img/22-perangkat.jpeg" alt="Dialog Perangkat"><figcaption>Dialog Perangkat milik pemilik akun.</figcaption></figure>
+            </div>
+            <figure class="shot"><img src="img/23-limit-review.jpeg" alt="Batas perangkat saat pembahasan"><figcaption>Perangkat ketiga mencoba membuka pembahasan.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Akun dibekukan</p>
+            <span class="think">"Kenapa tiba-tiba tidak bisa mulai?"</span>
+            <p class="app">Setelah teguran dan tetap dipakai bersama, admin bisa membekukan akun. Akun beku tetap bisa masuk dan melihat dashboard, tetapi tidak bisa memulai tryout atau membuka pembahasan.</p>
+            <figure class="shot"><img src="img/25-frozen.jpeg" alt="Akun dibekukan"><figcaption>Pesan untuk akun beku.</figcaption></figure>
+          </li>
+        </ol>
+        <div class="friction">
+          <h4>Gesekan dan pertanyaan terbuka</h4>
+          <ul>
+            <li>Browser di dalam aplikasi (WhatsApp, Instagram) dan jendela samaran terhitung perangkat sendiri. Pengguna jujur bisa mengisi 2 slot tanpa sadar.</li>
+            <li>HP mati di tengah tryout berarti tryout tidak bisa dilanjutkan di laptop. Ini keputusan produk; siapkan jawaban tim dukungan untuk keluhan ini.</li>
+            <li>Pesan akun beku meminta menghubungi admin. Kontak admin belum ditautkan langsung dari pesan itu.</li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- S9 -->
+      <article class="scenario" id="s9">
+        <header>
+          <span class="code">S9</span>
+          <h3>Login berakhir saat tryout berjalan</h3>
+          <p class="who">Pemilik akun menekan "Keluar dari perangkat lain" dari HP, sementara tryout berjalan di laptop. Atau login tidak dipakai 30 hari.</p>
+        </header>
+        <ol class="steps">
+          <li>
+            <p class="step-title">Banner di layar tryout</p>
+            <span class="think">"Jawaban saya hilang?"</span>
+            <p class="app">Masuk di perangkat lain tidak mengeluarkan siapa pun. Banner ini hanya muncul kalau login di perangkat ini benar-benar berakhir: "Login di perangkat ini sudah berakhir. Anda tetap bisa lanjut di sini: saat Kumpulkan, jawaban disimpan di perangkat ini dan terkirim setelah Anda masuk lagi."</p>
+            <figure class="shot"><img src="img/12-login-ended.jpeg" alt="Banner login berakhir"><figcaption>Banner login berakhir di layar tryout.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Menekan Kumpulkan</p>
+            <span class="think">"Tadi katanya disimpan. Benar?"</span>
+            <p class="app">Jawaban ditulis ke perangkat, lalu halaman pindah ke beranda dan menampilkan pemberitahuan bahwa jawaban disimpan dan dikirim setelah masuk lagi.</p>
+            <figure class="shot"><img src="img/57-login-ended-notice.jpeg" alt="Pemberitahuan setelah kumpulkan"><figcaption>Pemberitahuan di beranda (pojok kanan bawah).</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Masuk lagi</p>
+            <span class="think">"Semoga nilainya masuk."</span>
+            <p class="app">Dashboard mengirim jawaban yang tertunda untuk akun yang sama: "Jawaban tryout yang tertunda berhasil dikirim."</p>
+            <figure class="shot"><img src="img/58-pending-sent.jpeg" alt="Jawaban tertunda terkirim"><figcaption>Setelah masuk lagi.</figcaption></figure>
+          </li>
+        </ol>
+        <div class="friction">
+          <h4>Gesekan dan pertanyaan terbuka</h4>
+          <ul>
+            <li>Kalau waktu tryout sudah lewat lebih dari 2 menit saat pengguna masuk lagi, server menolak kiriman itu dan sesi dinilai dari jawaban yang tersimpan sebelumnya.</li>
+            <li>Untuk permintaan lain yang berakhir 401 (bukan saat mengumpulkan), pemberitahuannya: "Login Anda sudah berakhir. Silakan masuk lagi."</li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- S10 -->
+      <article class="scenario" id="s10">
+        <header>
+          <span class="code">S10</span>
+          <h3>Koneksi putus saat mengumpulkan</h3>
+          <p class="who">Mengerjakan di kereta atau tempat dengan sinyal lemah.</p>
+        </header>
+        <ol class="steps">
+          <li>
+            <p class="step-title">Menekan Kumpulkan saat offline</p>
+            <span class="think">"Panik. Apa harus mengulang?"</span>
+            <p class="app">"Koneksi terputus. Jawaban disimpan di perangkat ini dan dikirim otomatis saat online." Background Sync mengirimnya saat koneksi kembali; kalau browser tidak mendukung, dashboard mengirimnya saat dibuka.</p>
+            <figure class="shot"><img src="img/59-offline-submit.jpeg" alt="Gagal mengirim offline"><figcaption>Pesan saat offline.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Membuka dashboard yang masih offline</p>
+            <span class="think">"Riwayat saya hilang?!"</span>
+            <p class="app">Dashboard tidak bisa memuat data dan menampilkan keadaan kosong. Setelah online, kedua sesi muncul dengan skor.</p>
+            <figure class="shot"><img src="img/60-offline-waiting.jpeg" alt="Dashboard offline"><figcaption>Riwayat saat offline tampak kosong.</figcaption></figure>
+          </li>
+        </ol>
+        <div class="friction">
+          <h4>Gesekan dan pertanyaan terbuka</h4>
+          <ul>
+            <li>Saat offline, Riwayat menulis "Belum ada riwayat sesi" padahal datanya hanya gagal dimuat. Sebaiknya tampil pesan "Tidak bisa memuat, periksa koneksi".</li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- S11 -->
+      <article class="scenario" id="s11">
+        <header>
+          <span class="code">S11</span>
+          <h3>Pembeli dengan kode promo atau kode referral</h3>
+          <p class="who">Mendapat kode dari teman, grup belajar, atau media sosial.</p>
+        </header>
+        <ol class="steps">
+          <li>
+            <p class="step-title">Memasukkan kode promo yang kedaluwarsa</p>
+            <span class="think">"Katanya diskon, kok tidak bisa?"</span>
+            <p class="app">Dialog "Kode Promo Tidak Valid" dengan alasan, misalnya "Kode promo sudah kadaluarsa."</p>
+            <figure class="shot"><img src="img/53-promo-invalid.jpeg" alt="Kode promo kedaluwarsa"><figcaption>Kode promo kedaluwarsa.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Memakai kode referral teman</p>
+            <span class="think">"Lumayan, lebih murah."</span>
+            <p class="app">Kode referral dimasukkan di kotak yang sama. Potongan tampil di samping kode dan total langsung berubah (contoh: REF-DEMO01, potongan Rp 5.000).</p>
+            <figure class="shot"><img src="img/55-referral-applied.jpeg" alt="Kode referral dipakai"><figcaption>Kode referral dipakai di checkout.</figcaption></figure>
+          </li>
+          <li>
+            <p class="step-title">Pemilik kode memantau bonus</p>
+            <span class="think">"Berapa teman lagi sampai dapat kuota gratis?"</span>
+            <p class="app">Halaman Referral menampilkan kode, tombol salin kode dan tautan, progres bonus, dan riwayat pemakaian kode.</p>
+            <figure class="shot"><img src="img/56-referral-page.jpeg" alt="Halaman referral"><figcaption>Halaman Referral.</figcaption></figure>
+          </li>
+        </ol>
+        <div class="friction">
+          <h4>Gesekan dan pertanyaan terbuka</h4>
+          <ul>
+            <li>Kode promo dan referral perlu login Google; tamu yang punya kode diarahkan login dulu.</li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- S12 -->
+      <article class="scenario" id="s12">
+        <header>
+          <span class="code">S12</span>
+          <h3>Kebijakan diperbarui setelah peluncuran</h3>
+          <p class="who">Pengguna lama yang menyetujui kebijakan versi sebelumnya.</p>
+        </header>
+        <ol class="steps">
+          <li>
+            <p class="step-title">Dialog pembaruan</p>
+            <span class="think">"Apa yang berubah? Harus setuju sekarang?"</span>
+            <p class="app">Dialog muncul sekali per pemuatan halaman dengan daftar perubahan dan tautan ke kebijakan lengkap. "Nanti" menutupnya; dashboard, riwayat, dan analisis tetap terbuka. Memulai tryout atau Ulangi membuka dialog lagi sampai disetujui.</p>
+            <figure class="shot"><img src="img/26-policy.jpeg" alt="Dialog pembaruan kebijakan"><figcaption>Dialog pembaruan kebijakan.</figcaption></figure>
+          </li>
+        </ol>
+        <div class="friction">
+          <h4>Gesekan dan pertanyaan terbuka</h4>
+          <ul>
+            <li>Versi kebijakan dinaikkan di kode (<code>src/lib/policy.ts</code>). Naikkan hanya untuk perubahan aturan atau data, supaya pengguna tidak sering diminta setuju ulang.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- ===================================================== REFERENCE -->
+    <section class="part" id="referensi">
+      <p class="part-label">Bagian 2</p>
+      <h2>Referensi perilaku</h2>
+      <p class="sub">Semua aturan yang berlaku sekarang, per area.</p>
+
+      <section class="chapter" id="peta">
+        <h3>Peta aplikasi</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Halaman</th><th>Alamat</th><th>Siapa</th><th>Isi utama</th></tr></thead>
+          <tbody>
+            <tr><td>Beranda</td><td><code>/</code></td><td>Semua</td><td>Pengenalan, daftar tryout, harga, tombol masuk.</td></tr>
+            <tr><td>Blog</td><td><code>/blog</code></td><td>Semua</td><td>Artikel dan tips.</td></tr>
+            <tr><td>Masuk</td><td><code>/login</code></td><td>Semua</td><td>Satu tombol masuk dengan Google. Akun baru menyetujui Ketentuan &amp; Kebijakan Privasi (waktu disimpan di <code>pdp_accepted_at</code>).</td></tr>
+            <tr><td>Dashboard</td><td><code>/dashboard</code></td><td>Masuk (termasuk tamu)</td><td>Tab Tryout, Analisis, Riwayat. Di layar lebar ada sidebar kiri; di HP bilah tab mengambang di bawah layar.</td></tr>
+            <tr><td>Tryout</td><td><code>/tryout</code></td><td>Masuk</td><td>Layar ujian.</td></tr>
+            <tr><td>Pembahasan</td><td><code>/review/[id]</code></td><td>Pemilik sesi, perangkat terdaftar</td><td>Skor per kategori, kunci, pembahasan, metrik per soal, insight.</td></tr>
+            <tr><td>Checkout</td><td><code>/payment</code></td><td>Semua</td><td>Paket, kode promo/referral, tagihan Duitku. Tanpa login hanya Tiket Eceran.</td></tr>
+            <tr><td>Referral</td><td><code>/referral</code></td><td>Masuk</td><td>Kode referral, progres bonus, riwayat pemakaian.</td></tr>
+            <tr><td>Kebijakan</td><td><code>/policy</code></td><td>Semua</td><td>Syarat &amp; Ketentuan, Kebijakan Privasi, pembayaran, janji layanan.</td></tr>
+          </tbody>
+        </table></div>
+        <h4>Menu akun</h4>
+        <ul>
+          <li><strong>Panduan</strong> (<code>? Panduan</code>): tur halaman yang sedang dibuka.</li>
+          <li><strong>Alokasi waktu</strong>: menampilkan jatah waktu per soal saat tryout.</li>
+          <li><strong>Dark mode</strong>.</li>
+          <li><strong>Perangkat</strong> (bukan untuk tamu): daftar perangkat, hapus perangkat, keluar dari perangkat lain.</li>
+          <li><strong>Keluar</strong>: mengakhiri login di perangkat ini saja.</li>
+        </ul>
+        <h4>Akun tamu</h4>
+        <p>Dibuat saat membeli Tiket Eceran tanpa login. Kuota awal 0 sampai pembayaran berhasil. Banner "Mode Tanpa Akun" mengajak menyimpan dengan Google. Saat masuk dengan Google, riwayat, transaksi, laporan, dan sisa kuota tamu dipindah ke akun Google, lalu akun tamu dihapus. Tamu tidak mendapat uji coba gratis, menu Perangkat, atau dialog pembaruan kebijakan.</p>
+      </section>
+
+      <section class="chapter" id="daftar">
+        <h3>Daftar Tryout</h3>
+        <ul>
+          <li><strong>Tata letak</strong>: sidebar hanya di samping header (salam, masa aktif, kuota, pencarian, filter). Kartu memakai lebar penuh di bawahnya: 3 kolom di layar lebar, 2 di tablet, 1 di HP.</li>
+          <li><strong>Filter</strong>: Semua, Gratis 1x, Rekomendasi, Latihan Singkat, lalu kategori. Pil hanya muncul kalau ada paket yang cocok.</li>
+          <li><strong>Lencana</strong>: <span class="pill ok">Gratis 1x</span> uji coba, <span class="pill info">Rekomendasi</span> paket unggulan, <span class="pill warn">Latihan Singkat</span> tidak memakai kuota.</li>
+          <li><strong>Tombol kartu</strong>: Coba Gratis (uji coba, sekali per akun); Mulai Tryout (punya masa aktif atau kuota); Kuota Anda Aman (Latihan Singkat untuk pengguna kuota saja); Beli Kuota untuk Mulai (tidak punya keduanya).</li>
+          <li><strong>Latihan Singkat</strong> (kolom <code>subscriber_only</code>): hanya dengan masa aktif, tidak memakai kuota. Server menolak pengguna kuota saja dengan penjelasan yang sama seperti di aplikasi.</li>
+          <li><strong>Konfirmasi mulai</strong>: durasi, jumlah soal, apa yang terpakai, dan dua poin tanggung jawab: selesaikan di perangkat dan browser ini; waktu tetap berjalan walau halaman ditutup.</li>
+        </ul>
+      </section>
+
+      <section class="chapter" id="siklus">
+        <h3>Siklus tryout</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Status</th><th>Arti</th><th>Yang terlihat</th></tr></thead>
+          <tbody>
+            <tr><td><span class="pill info">Belum Mulai</span></td><td>Sesi dibuat (kuota sudah terpakai), soal belum dimuat, waktu belum berjalan.</td><td>Banner "Tryout siap dimulai", tombol Mulai Tryout.</td></tr>
+            <tr><td><span class="pill warn">Sedang</span></td><td>Soal sudah dimuat. <code>timestamp_mulai</code> dicatat sekali.</td><td>Banner dengan sisa waktu, tombol Lanjutkan Tryout (atau "di perangkat lain").</td></tr>
+            <tr><td><span class="pill ok">Selesai</span></td><td>Dikumpulkan atau ditutup server. Tidak bisa dikerjakan lagi.</td><td>Skor, Review, Ulangi.</td></tr>
+          </tbody>
+        </table></div>
+        <figure class="shot"><img src="img/08-banner-belum.jpeg" alt="Banner belum mulai"><figcaption>Banner Belum Mulai.</figcaption></figure>
+        <h4>Waktu di server</h4>
+        <ul>
+          <li>Batas waktu = <code>timestamp_mulai + durasi</code>. Memuat ulang atau membuka di perangkat lain tidak mengulang waktu.</li>
+          <li>Tenggang 2 menit setelah batas: pengumpulan masih diterima.</li>
+          <li>Lewat tenggang, sesi ditutup saat server pertama kali menyentuhnya (dashboard, memuat soal, menyimpan progres, mengumpulkan), dinilai dari jawaban tersimpan, waktu selesai = batas waktu. Tanpa cron.</li>
+        </ul>
+        <h4>Aturan lain</h4>
+        <ul>
+          <li>Satu tryout terbuka (Belum Mulai atau Sedang) dalam satu waktu; tryout baru dan Ulangi ditolak.</li>
+          <li>Ulangi memakai set soal yang sama dan aturan kuota yang sama seperti tryout baru.</li>
+          <li>Uji coba gratis sekali per akun, tidak bisa diulang, tidak untuk tamu.</li>
+          <li>Waktu 0: jawaban dikumpulkan otomatis, pengguna kembali ke dashboard.</li>
+          <li>Konfirmasi Kumpulkan menghitung tiap soal sekali (ragu diutamakan, lalu terjawab, sisanya kosong).</li>
+        </ul>
+        <h4>Penghitung waktu di perangkat</h4>
+        <ul>
+          <li>Service worker menyimpan sisa waktu di IndexedDB dan mengirim pembaruan tiap detik.</li>
+          <li>Halaman mengirim ping lokal tiap 10 detik supaya browser tidak mematikan service worker (tanpa request ke server).</li>
+          <li>Tanpa service worker (jendela samaran, browser dalam aplikasi), halaman menghitung sendiri.</li>
+          <li>Waktu per soal hanya berjalan saat halaman terlihat.</li>
+        </ul>
+        <h4>Menyimpan progres</h4>
+        <p>Jawaban dikirim saat tab disembunyikan, ditutup, atau ditinggalkan (<code>fetch</code> dengan <code>keepalive</code>), dilewati kalau tidak berubah, paling sering sekali per 30 detik.</p>
+        <h4>Gagal mengumpulkan</h4>
+        <ul>
+          <li>Jawaban selalu ditulis dulu ke perangkat (IndexedDB) sebelum dikirim.</li>
+          <li><strong>Offline</strong>: "Koneksi terputus. Jawaban disimpan di perangkat ini dan dikirim otomatis saat online." Background Sync mengirim saat online; kalau tidak didukung, dashboard mengirim saat dibuka.</li>
+          <li><strong>Login berakhir (401)</strong>: hanya terjadi kalau login di perangkat ini memang berakhir: "Keluar dari perangkat lain" ditekan di perangkat lain, login 30 hari tidak dipakai, atau keluar. Masuk di perangkat lain tidak menyebabkan 401. Jawaban disimpan untuk akun itu, halaman pindah ke beranda dengan pemberitahuan, lalu dikirim setelah masuk lagi.</li>
+          <li><strong>Ditolak permanen</strong> (mis. sesi sudah selesai atau lewat tenggang): jawaban tertunda dihapus dan alasannya ditampilkan.</li>
+        </ul>
+      </section>
+
+      <section class="chapter" id="perangkat">
+        <h3>Perangkat & login</h3>
+        <ul>
+          <li><strong>Token per login</strong> (<code>t_user_sesi</code>): masuk di perangkat lain tidak mengeluarkan siapa pun. Token 30 hari tidak dipakai kedaluwarsa; "terakhir dipakai" ditulis paling sering sekali sehari.</li>
+          <li><strong>Kode perangkat</strong>: kode acak di localStorage, dikirim di header <code>X-Device-Id</code>. Bukan fingerprinting. Membersihkan data browser membuat perangkat baru.</li>
+          <li><strong>Batas 2 perangkat</strong>: perangkat terdaftar saat memulai tryout, Ulangi, uji coba, atau membuka pembahasan. Dashboard, Riwayat, dan Analisis terbuka dari mana pun.</li>
+          <li><strong>Perangkat lama</strong>: terhapus sendiri setelah 30 hari tidak dipakai; hapus manual maksimal 1 kali per 7 hari.</li>
+          <li><strong>Tryout terkunci</strong> di perangkat yang memulainya (<code>device_id</code> pada sesi).</li>
+          <li><strong>Akun beku</strong> (<code>dibekukan</code>): bisa masuk, tidak bisa memulai tryout atau membuka pembahasan.</li>
+          <li><strong>Catatan perangkat</strong> (<code>t_log_perangkat</code>): daftar, hapus, ditolak; satu baris per perangkat per jenis per hari; disimpan paling lama 90 hari.</li>
+          <li><strong>Persetujuan kebijakan</strong>: versi di <code>src/lib/policy.ts</code>. Memulai tryout dan Ulangi menunggu persetujuan versi terbaru (juga dicek server). Tryout yang berjalan tidak diblokir. Tamu tidak ditanya.</li>
+        </ul>
+      </section>
+
+      <section class="chapter" id="pembahasan">
+        <h3>Pembahasan & analitik</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Metrik per soal</th><th>Arti</th></tr></thead>
+          <tbody>
+            <tr><td>Waktu Total</td><td>Waktu soal terbuka saat halaman terlihat.</td></tr>
+            <tr><td>Waktu Sisa/Soal</td><td>Jatah saat pertama kali menjawab: sisa waktu dibagi soal yang belum selesai.</td></tr>
+            <tr><td>Dilihat</td><td>Berapa kali soal dibuka (memuat ulang tidak dihitung).</td></tr>
+            <tr><td>Jawaban Pertama</td><td>Waktu sampai pilihan pertama.</td></tr>
+            <tr><td>Ganti Jawaban</td><td>Berapa kali diganti, dengan keterangan benar → salah atau salah → benar.</td></tr>
+            <tr><td>Keluar Halaman</td><td>Berapa kali dan berapa lama halaman ditinggalkan saat soal ini terbuka.</td></tr>
+          </tbody>
+        </table></div>
+        <div class="pair">
+          <figure class="shot"><img src="img/21-review-left.jpeg" alt="Keluar halaman"><figcaption>Soal dengan Keluar Halaman.</figcaption></figure>
+          <figure class="shot"><img src="img/18-analisis.jpeg" alt="Analisis"><figcaption>Tab Analisis.</figcaption></figure>
+        </div>
+        <h4>Urutan insight per soal (aturan pertama yang cocok)</h4>
+        <ol class="flow">
+          <li>Soal kosong yang sempat menyita waktu.</li>
+          <li>Pilihan pertama benar lalu diganti jadi salah.</li>
+          <li>Lebih dari 2x jatah (atau lebih dari 2 menit tanpa jatah).</li>
+          <li>Dibuka 3 kali atau lebih.</li>
+          <li>Jawaban diganti 2 kali atau lebih.</li>
+          <li>Jawaban awal salah lalu diperbaiki.</li>
+          <li>Keluar halaman 2 kali atau 30 detik lebih.</li>
+          <li>Ditandai ragu.</li>
+          <li>Pilihan pertama dalam jatah dan tidak diubah, tetapi waktu lewat jatah.</li>
+          <li>Lewat jatah, lalu kecepatan dibanding akurasi.</li>
+        </ol>
+        <h4>Tab Analisis</h4>
+        <ul>
+          <li>Hanya sesi Selesai, sebanyak pilihan 5/10/20 sesi terakhir, berlaku untuk semua angka. Tanggal grafik memakai tanggal lokal.</li>
+          <li>Efisiensi waktu hanya membandingkan soal yang punya jatah.</li>
+          <li>Profil memakai akurasi, berapa kali soal dibuka, efisiensi, perubahan jawaban, dan porsi jawaban di paruh akhir waktu. Termasuk <strong>Starter Lambat</strong> (60% jawaban atau lebih di paruh akhir) dan <strong>Si Peragu</strong> (diganti pada 15% soal atau lebih, akurasi di bawah 75%).</li>
+        </ul>
+      </section>
+
+      <section class="chapter" id="panduan">
+        <h3>Panduan (tour)</h3>
+        <ul>
+          <li>Mulai otomatis hanya di dashboard, untuk pengguna tanpa riwayat, sekali.</li>
+          <li>Titik petunjuk di tombol Panduan pada Daftar Tryout, Analisis, Riwayat, Pembahasan, dan Referral sampai tur halaman itu selesai sampai langkah terakhir. Ditutup di tengah: titik kembali. Tidak ada titik di layar tryout dan checkout.</li>
+          <li>Halaman ikut berubah selama tur (filter, kartu terbuka, 5 sesi, filter Selesai), lalu dikembalikan saat tur selesai.</li>
+          <li>Tur checkout menampilkan contoh tagihan (<code>CONTOH-12345</code>) tanpa request ke server.</li>
+        </ul>
+        <div class="pair">
+          <figure class="shot"><img src="img/03-hint.jpeg" alt="Titik petunjuk"><figcaption>Titik petunjuk diklik.</figcaption></figure>
+          <figure class="shot"><img src="img/04-tour-filter.jpeg" alt="Tur memilih filter"><figcaption>Tur memilih filter Latihan Singkat.</figcaption></figure>
+        </div>
+      </section>
+
+      <section class="chapter" id="checkout">
+        <h3>Checkout</h3>
+        <ol class="flow">
+          <li>Pilih paket. Keterangan menunjukkan kuota (1 per tryout) dan/atau masa aktif. <span class="pill ok">Bisa Tanpa Login</span> hanya untuk paket 1 kuota tanpa masa aktif.</li>
+          <li>Kode promo atau kode referral di kotak Kode Promo, lalu Pakai (perlu login Google). Potongan langsung tampil.</li>
+          <li>Bayar Sekarang membuat tagihan dan membuka Duitku untuk memilih metode bayar.</li>
+          <li>Panel tagihan: Menunggu Pembayaran dengan batas waktu, Reference ID, Buka Ulang Pembayaran, Cek Status Pembayaran.</li>
+          <li>Setelah dibayar, kuota atau masa aktif masuk otomatis. Kalau tidak, admin mengaktifkan manual sesuai janji layanan.</li>
+        </ol>
+        <figure class="shot"><img src="img/31-checkout-tour.jpeg" alt="Contoh tagihan dalam tur"><figcaption>Tur checkout dengan contoh tagihan.</figcaption></figure>
+      </section>
+    </section>
+
+    <!-- ===================================================== APPENDIX -->
+    <section class="part" id="lampiran">
+      <p class="part-label">Lampiran</p>
+
+      <section class="chapter" id="performa-biaya">
+        <h2>Performa &amp; biaya server</h2>
+        <p>Diukur pada 29 November 2026 di server pengembangan lokal (<code>localhost:5173</code>) dengan Chrome. "HP murah" = CPU diperlambat 6 kali lewat Chrome DevTools, layar 390&times;844. Angka klik diambil dari mode pengembangan, yang lebih lambat dari build produksi, jadi anggap sebagai batas atas. Build produksi belum diukur di HP Android sungguhan.</p>
+
+        <h3>Permintaan ke server per sesi tryout</h3>
+        <p>Dihitung dari satu sesi nyata: buka dashboard, mulai SKD TIU (40 soal), jawab semua, tinggalkan halaman sekali, kumpulkan, buka pembahasan.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Langkah</th><th>Permintaan</th><th>Catatan</th></tr></thead>
+          <tbody>
+            <tr><td>Buka dashboard</td><td>2</td><td><code>history</code>, <code>blueprints</code> (+1 <code>packages</code> bila daftar harga tampil)</td></tr>
+            <tr><td>Mulai tryout</td><td>3</td><td>buat sesi, <code>history</code>, ambil soal (<code>payload</code>)</td></tr>
+            <tr><td>Selama mengerjakan</td><td>&plusmn; 5 sampai 20</td><td><code>progress</code> setiap 2 menit hanya bila jawaban atau tanda berubah, ditambah saat halaman disembunyikan atau ditutup (paling cepat 30 detik sekali). Pengguna yang hanya membaca tidak mengirim apa pun. Untuk tryout 40 menit, paling banyak &plusmn; 20. Pengatur waktu dan ping service worker tidak ke server.</td></tr>
+            <tr><td>Kumpulkan</td><td>1 + 2</td><td><code>submit</code>, lalu dashboard memuat <code>history</code> dan <code>blueprints</code></td></tr>
+            <tr><td>Buka pembahasan</td><td>1</td><td>+1 bila skor belum tersimpan</td></tr>
+            <tr><td><strong>Total</strong></td><td><strong>&plusmn; 15 sampai 30</strong></td><td>Biasanya &plusmn; 20</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Beban basis data (D1)</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Bagian</th><th>Beban</th><th>Seberapa sering</th></tr></thead>
+          <tbody>
+            <tr><td>Cek login per permintaan</td><td>2 baca (token per login, lalu data akun)</td><td>Setiap permintaan. Tulis "terakhir dipakai" paling banyak 1 kali per hari per login.</td></tr>
+            <tr><td>Batas perangkat</td><td>&plusmn; 3 sampai 5 kueri kecil (baca akun, hapus perangkat lama, perbarui atau daftarkan perangkat, catatan)</td><td>Hanya saat mulai tryout, Ulangi, membuka soal, membuka pembahasan</td></tr>
+            <tr><td>Simpan jawaban sementara</td><td>1 baca + 1 tulis</td><td>&plusmn; 5 sampai 20 kali per sesi (tiap 2 menit bila jawaban berubah)</td></tr>
+            <tr><td>Penutupan otomatis saat waktu habis</td><td>1 kueri saat membuka riwayat; menilai sesi hanya bila ada yang kedaluwarsa</td><td>Saat dashboard atau riwayat dibuka. Tanpa cron.</td></tr>
+            <tr><td>Catatan perangkat</td><td>1 baris per perangkat per aksi per hari; yang lebih dari 90 hari dihapus saat ada catatan baru</td><td>Jarang</td></tr>
+          </tbody>
+        </table></div>
+        <p>Semua kueri ini memakai kunci utama atau indeks (email, token), jadi yang terbaca hanya beberapa baris. Bacaan terbesar adalah memilih soal dari Bank Soal saat membuat sesi dan memuat riwayat.</p>
+
+        <h3>Muat di paket gratis Cloudflare?</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Batas gratis per hari</th><th>Pemakaian per tryout</th><th>Kira-kira cukup untuk</th></tr></thead>
+          <tbody>
+            <tr><td>100.000 permintaan Functions</td><td>&plusmn; 20 (paling banyak &plusmn; 30)</td><td>&plusmn; 5.000 tryout per hari (paling sedikit &plusmn; 3.300)</td></tr>
+            <tr><td>100.000 baris ditulis (D1)</td><td>&plusmn; 15 sampai 25 (buat, mulai, perangkat, kumpulkan, ditambah progress)</td><td>&plusmn; 5.000 tryout per hari</td></tr>
+            <tr><td>5.000.000 baris dibaca (D1)</td><td>didominasi pemilihan soal (sebanding jumlah soal per kategori)</td><td>Pantau di dasbor Cloudflare setelah peluncuran</td></tr>
+          </tbody>
+        </table></div>
+        <p>File statis (halaman, JS, gambar) di Cloudflare Pages tidak dihitung sebagai permintaan Functions. Batas pertama yang akan tersentuh adalah jumlah permintaan. Paket berbayar Workers (USD 5 per bulan) menaikkannya ke 10 juta permintaan per bulan.</p>
+
+        <h3>Performa di perangkat pengguna</h3>
+        <p>Diukur sebelum dan sesudah perbaikan performa (di bawah), dengan sesi SKD TIU 40 soal yang sama.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Ukuran</th><th>Laptop, sebelum</th><th>Laptop, sesudah</th><th>HP murah, sebelum</th><th>HP murah, sesudah</th></tr></thead>
+          <tbody>
+            <tr><td>Klik jawaban sampai tampil</td><td>33 md</td><td>33 md</td><td>&plusmn; 320 md (terburuk 470)</td><td><strong>&plusmn; 62 md</strong> (terburuk 135)</td></tr>
+            <tr><td>Pindah soal</td><td>&plusmn; 83 md</td><td>&plusmn; 66 md</td><td>&plusmn; 800 md (terburuk 1,2 detik)</td><td><strong>&plusmn; 184 md</strong> (terburuk 289)</td></tr>
+            <tr><td>Disimpan ke browser per klik</td><td colspan="2">583 KB &rarr; 1 KB</td><td colspan="2">&plusmn; 64 md &rarr; &lt; 1 md</td></tr>
+            <tr><td>Memori JS</td><td>15 MB</td><td>9 MB</td><td>14 MB</td><td>8 MB</td></tr>
+            <tr><td>Diam membaca soal 20 detik</td><td colspan="4">0 tugas panjang, juga di HP murah (frame terlama 67 md)</td></tr>
+            <tr><td>Dari konfirmasi sampai halaman tryout</td><td colspan="4">0,85 detik di laptop, termasuk dialog "siap"</td></tr>
+            <tr><td>Unduhan JS produksi (semua halaman)</td><td colspan="4">254 KB gzip. Pustaka rumus KaTeX (&plusmn; 250 KB mentah) hanya dimuat di halaman yang berisi rumus.</td></tr>
+          </tbody>
+        </table></div>
+        <p>Angka laptop "sesudah" untuk pindah soal diukur maju ke soal baru (memakai pra-render); angka HP murah diukur mundur ke soal yang sudah pernah dibuka (memakai cache).</p>
+        <h3>Cara aplikasi menjaga performa</h3>
+        <ul>
+          <li><strong>Simpan ringan:</strong> soal disimpan sekali di kunci terpisah saat sesi dimuat. Setiap jawaban, tanda, dan pindah soal hanya menyimpan status kecil (&plusmn; 1 KB). Memuat ulang halaman tetap mengembalikan soal, jawaban, dan waktu.</li>
+          <li><strong>Cache render soal:</strong> hasil Markdown, rumus, dan pembersihan HTML disimpan per teks. Soal berikutnya dan sebelumnya dirender saat browser senggang.</li>
+          <li><strong>KaTeX dimuat saat perlu:</strong> halaman tanpa rumus tidak memuat KaTeX. Teks berumus tampil sebentar tanpa rumus, lalu dirender ulang begitu KaTeX selesai dimuat. Artikel blog berumus dirender di server tanpa rumus, lalu rumusnya muncul di browser.</li>
+        </ul>
+        <p><strong>Catatan:</strong> semua angka diambil dari server pengembangan; build produksi akan lebih cepat. Sebelum peluncuran, sebaiknya diukur sekali lagi di build produksi dan satu HP Android murah sungguhan.</p>
+      </section>
+
+      <section class="chapter" id="glosarium">
+        <h2>Glosarium</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Istilah</th><th>Arti</th></tr></thead>
+          <tbody>
+            <tr><td>Kuota</td><td>Jatah tryout satuan. Satu tryout (termasuk Ulangi) memakai 1 kuota, kecuali punya masa aktif atau uji coba gratis.</td></tr>
+            <tr><td>Masa aktif</td><td>Akses tanpa batas sampai tanggal tertentu (<code>batas_waktu</code>). Selama aktif, kuota tidak terpakai.</td></tr>
+            <tr><td>Latihan singkat</td><td>Paket ber-<code>subscriber_only</code>: tidak memakai kuota, hanya dengan masa aktif.</td></tr>
+            <tr><td>Sesi</td><td>Satu pengerjaan tryout (<code>t_riwayat_tryout</code>) dengan daftar soal tetap.</td></tr>
+            <tr><td>Tenggang</td><td>2 menit setelah batas waktu ketika pengumpulan masih diterima.</td></tr>
+            <tr><td>Perangkat terdaftar</td><td>Browser yang pernah memulai tryout atau membuka pembahasan untuk akun ini (maksimal 2).</td></tr>
+            <tr><td>Akun tamu</td><td>Akun tanpa Google untuk membeli Tiket Eceran; bisa digabung ke akun Google.</td></tr>
+            <tr><td>Uji coba gratis</td><td>Paket ber-<code>free_trial</code>: sekali per akun Google, tidak memotong kuota, tidak bisa diulang.</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <footer>Dibuat 29 November 2026 dari server pengembangan lokal. Akun contoh beserta sesi, perangkat, dan catatannya sengaja dibiarkan di database lokal untuk diperiksa.</footer>
+    </section>
+  </main>
+</div>
+</body>
+</html>
