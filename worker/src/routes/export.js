@@ -46,9 +46,10 @@ export async function handleExport(request, env) {
           u.nama,
           CASE WHEN u.dibekukan THEN 1 ELSE 0 END AS dibekukan,
           (SELECT COUNT(*) FROM t_user_perangkat p WHERE p.email = u.email) AS perangkat_terdaftar,
-          COUNT(DISTINCT CASE WHEN l.aksi IN ('tolak_mulai', 'tolak_review') THEN l.device_id END) AS perangkat_ditolak,
+          COUNT(DISTINCT CASE WHEN l.aksi IN ('tolak_mulai', 'tolak_review', 'tolak_hapus', 'tolak_keluar') THEN l.device_id END) AS perangkat_ditolak,
           SUM(CASE WHEN l.aksi = 'tolak_mulai' THEN 1 ELSE 0 END) AS tolak_mulai,
           SUM(CASE WHEN l.aksi = 'tolak_review' THEN 1 ELSE 0 END) AS tolak_pembahasan,
+          SUM(CASE WHEN l.aksi IN ('tolak_hapus', 'tolak_keluar') THEN 1 ELSE 0 END) AS tolak_hapus_keluar,
           SUM(CASE WHEN l.aksi = 'hapus' THEN 1 ELSE 0 END) AS hapus_perangkat,
           MAX(l.waktu) AS terakhir
         FROM t_users u

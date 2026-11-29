@@ -159,6 +159,10 @@
       height: auto;
     }
 
+    .preview svg:not(.katex svg) text {
+      fill: currentColor;
+    }
+
     .markdown-body {
       overflow-wrap: anywhere;
     }
@@ -922,7 +926,9 @@
       const gradKeys = isGradasi ? key.split(",").map((k) => k.trim()) : [];
       const points = isGradasi ? gradasiPoints(rule.skoring) : [];
       const options = LETTERS.map((L) => {
-        const reason = String(q[`alasan_${L.toLowerCase()}`] ?? "").trim();
+        // "-" marks "no reason" (allowed for the correct option); Markdown would draw an empty bullet.
+        const rawReason = String(q[`alasan_${L.toLowerCase()}`] ?? "").trim();
+        const reason = rawReason === "-" ? "" : rawReason;
         const isCorrectKey = !isGradasi && L === key;
         const idx = gradKeys.indexOf(L);
         const pts = idx !== -1 ? points[idx] : 0;

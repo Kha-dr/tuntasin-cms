@@ -89,6 +89,7 @@
     .mini { font: 600 11px "Plus Jakarta Sans", system-ui, sans-serif; border: 1px solid var(--line); border-radius: 5px; padding: 3px 8px; background: var(--surface); color: var(--blue); cursor: pointer; width: auto !important; }
     .mini.danger, .btn.danger { color: var(--red); }
     .btn.danger:hover:not(:disabled), .mini.danger:hover { border-color: var(--red); background: #fef2f2; }
+    .copy-src { position: absolute; left: -9999px; }
     .note { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 8px 10px; font-size: 12px; margin-bottom: 12px; }
   </style>
 </head>
@@ -113,6 +114,7 @@
     <footer>
       <span class="msg" id="msg" role="status" aria-live="polite"></span>
       <span class="spacer"></span>
+      <button type="button" class="btn" id="copyChat" title="Tempel di ChatGPT atau Gemini untuk membahas isi paket ini">Salin untuk chatbot</button>
       <button type="button" class="btn" id="close">Tutup</button>
       <button type="button" class="btn danger" id="del" hidden>Hapus paket</button>
       <button type="button" class="btn primary" id="edit" hidden>Edit</button>
@@ -121,6 +123,7 @@
   </div>
 
   <datalist id="kategoriList"></datalist>
+  <textarea class="copy-src" id="copySrc" aria-hidden="true" tabindex="-1" readonly></textarea>
 
   <script type="application/json" id="tpl-focus"><?!= focus ?></script>
   <script>
@@ -245,7 +248,8 @@
           <tbody id="sections">${e.sections.map(sectionRow).join("")}</tbody>
         </table>
         <button type="button" class="btn add" id="addSection">＋ Tambah bagian</button>
-        <div class="total" id="total">${totals()}</div>`;
+        <div class="total" id="total">${totals()}</div>
+        <p class="help" style="margin-top:10px">${CHAT_HELP}</p>`;
       $("save").disabled = false;
       $("save").hidden = false;
       $("edit").hidden = true;
@@ -346,6 +350,7 @@
         ${e.sections.length ? `<h3>Bagian soal</h3><ul class="secs">${secs}</ul>` : ""}
         ${e.deskripsi ? `<h3>Deskripsi di aplikasi</h3><div class="desk">${esc(e.deskripsi)}</div>` : ""}
         <p class="help" style="margin-top:14px">Kode paket: ${esc(e.id_jenis)}</p>
+        <p class="help">${CHAT_HELP}</p>
       </div>`;
       $("save").hidden = true;
       $("edit").hidden = false;
@@ -484,6 +489,114 @@
         readForm();
         current.sections.splice(+ev.target.closest("tr").dataset.i, 1);
         renderForm();
+      }
+    });
+
+    // "Salin untuk chatbot": a self-contained prompt for people who discuss the paket in
+    // an ordinary chatbot (ChatGPT, Gemini). Same plain wording as the form and the column
+    // notes; current form values, unsaved edits included; active question counts only.
+    const CHAT_HELP = "Butuh saran? Klik Salin untuk chatbot, lalu tempel di ChatGPT atau Gemini untuk membahas paket ini.";
+    const presetLabel = (list, raw, fallback) => {
+      const v = SKORING_ALIAS[raw] || raw;
+      const p = list.find((x) => x.v === v);
+      return p ? p.t : fallback(raw);
+    };
+    const band = (k) => (k <= 4 ? "mudah" : k <= 7 ? "sedang" : "sulit");
+
+    function availableCategories(maxChars) {
+      const count = (depth) => {
+        const groups = {};
+        data.questions.forEach(([kat, kes, aktif]) => {
+          if (!aktif || !kat) return;
+          const key = depth ? kat.split("/").slice(0, depth).join("/") : kat;
+          const g = (groups[key] = groups[key] || { n: 0, mudah: 0, sedang: 0, sulit: 0 });
+          g.n++;
+          g[band(Number(kes) || 0)]++;
+        });
+        return Object.keys(groups).sort().map((k) => {
+          const g = groups[k];
+          return `- ${k}: ${g.n} (mudah ${g.mudah}, sedang ${g.sedang}, sulit ${g.sulit})`;
+        });
+      };
+      // Full category paths; if that is too long, the first two levels (e.g. SKD/TIU).
+      let lines = count(0);
+      if (lines.join("\n").length > maxChars) lines = count(2);
+      let out = [];
+      let len = 0;
+      for (const l of lines) {
+        if (len + l.length > maxChars) { out.push(`- (dan ${lines.length - out.length} kategori lain)`); break; }
+        out.push(l);
+        len += l.length + 1;
+      }
+      return out.length ? out.join("\n") : "- Belum ada soal aktif.";
+    }
+
+    function activeFor(kategori) {
+      const kat = String(kategori || "").trim();
+      return kat ? data.questions.filter((q) => q[2] && matches(q[0], kat)).length : 0;
+    }
+
+    function chatbotPrompt(e) {
+      const yn = (b) => (b ? "ya" : "tidak");
+      const desk = String(e.deskripsi || "").trim();
+      const secs = (e.sections || []).map((s, i) =>
+        `${i + 1}. Kategori: ${s.kategori || "(kosong)"} | Jumlah: ${s.jumlah || "(kosong)"} | Kesulitan: ${presetLabel(KESULITAN, s.kesulitan, kesulitanText)} | Penilaian: ${presetLabel(SKORING, s.skoring, skoringText)} | Tersedia: ${activeFor(s.kategori)} soal aktif`
+      ).join("\n") || "(belum ada bagian)";
+      return [
+        "Kamu membantu saya menyusun paket tryout CPNS untuk TuntasIn, aplikasi tryout online. Tanyakan hal yang belum jelas dan beri saran konkret untuk setiap isian. Jawab dalam Bahasa Indonesia. Jangan menyarankan jumlah soal melebihi soal aktif yang tersedia di bawah.",
+        "",
+        "ARTI ISIAN PAKET",
+        "- Nama ujian: nama paket yang tampil ke pengguna di daftar tryout.",
+        "- Deskripsi: ringkasan paket di kartu tryout, boleh Markdown.",
+        "- Durasi (menit): total waktu pengerjaan. Waktu habis, tryout berhenti.",
+        "- Aktif: hanya paket aktif yang tampil dan bisa dikerjakan.",
+        "- Gratis dicoba: pengguna dengan akun Google bisa mengerjakan tanpa kuota, satu kali saja untuk semua paket gratis.",
+        "- Ditonjolkan: paket disorot di dashboard pengguna sebagai rekomendasi.",
+        "- Latihan singkat (tidak memakai kuota): bisa dikerjakan selama masa aktif langganan. Pengguna yang hanya punya kuota tidak bisa memulainya, supaya kuotanya tidak habis untuk latihan pendek.",
+        "",
+        "ARTI ISIAN BAGIAN SOAL (satu paket bisa punya beberapa bagian)",
+        "- Kategori: kategori soal dengan '/', mis. SKD/TIU/Analitis. Soal di kategori ini dan turunannya ikut terpilih.",
+        "- Jumlah: banyak soal dari kategori ini. Kalau soal aktif kurang, tryout pengguna jadi lebih pendek.",
+        `- Tingkat kesulitan (1 mudah, 10 sulit), pilihan: ${KESULITAN.map((p) => `${p.t} (${kesulitanText(p.v)})`).join("; ")}. Porsi yang kurang diisi soal tingkat lain.`,
+        `- Penilaian, pilihan: ${SKORING.map((p) => p.t).join("; ")}.`,
+        "",
+        "ISIAN SAAT INI",
+        `Nama ujian: ${e.nama_ujian || "(kosong)"}`,
+        `Durasi: ${e.durasi_menit ? `${e.durasi_menit} menit` : "(kosong)"}`,
+        `Deskripsi: ${desk ? (desk.length > 400 ? desk.slice(0, 400) + "..." : desk) : "(kosong)"}`,
+        `Aktif: ${yn(e.status_aktif)} | Gratis dicoba: ${yn(e.free_trial)} | Ditonjolkan: ${yn(e.featured)} | Latihan singkat: ${yn(e.subscriber_only)}`,
+        "Bagian soal:",
+        secs,
+        totals() || "Total: belum ada soal",
+        "",
+        "SOAL AKTIF YANG TERSEDIA PER KATEGORI (mudah = kesulitan 1-4, sedang = 5-7, sulit = 8-10)",
+        availableCategories(1600),
+        "",
+        "Usulkan versi lengkap paket ini dengan urutan isian yang sama (isian paket, lalu tiap bagian soal), supaya saya bisa menyalin nilainya kembali ke form.",
+      ].join("\n");
+    }
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (e) {
+        $("copySrc").value = text;
+        $("copySrc").select();
+        document.execCommand("copy");
+        $("copySrc").value = "";
+      }
+    }
+
+    $("copyChat").addEventListener("click", async () => {
+      if (!current) return;
+      if ($("nama")) readForm(); // edit mode: unsaved edits count too
+      try {
+        await copyText(chatbotPrompt(current));
+        $("copyChat").textContent = "Tersalin ✓";
+        setTimeout(() => ($("copyChat").textContent = "Salin untuk chatbot"), 2000);
+        showMsg("Tersalin. Tempel di ChatGPT atau Gemini untuk membahas paket ini.", "ok");
+      } catch (err) {
+        showMsg("Gagal menyalin: " + err.message, "fail");
       }
     });
 

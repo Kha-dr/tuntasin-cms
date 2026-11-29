@@ -110,6 +110,7 @@ const COLUMN_HELP = {
     perangkat_ditolak: ["Perangkat lain yang mencoba memulai tryout atau membuka pembahasan dalam 30 hari terakhir.", "Tanda paling kuat akun dipakai bersama. Hanya dibaca."],
     tolak_mulai: ["Berapa kali perangkat lain ditolak saat memulai tryout (dihitung per perangkat per hari).", "Hanya dibaca."],
     tolak_pembahasan: ["Berapa kali perangkat lain ditolak saat membuka pembahasan (per perangkat per hari).", "Hanya dibaca."],
+    tolak_hapus_keluar: ["Berapa kali perangkat tak terdaftar mencoba menghapus perangkat atau mengeluarkan perangkat lain (per perangkat per hari).", "Tanda kuat: orang lain yang tahu kata sandi mencoba menyingkirkan pemilik. Hanya dibaca."],
     hapus_perangkat: ["Berapa kali pemilik menghapus perangkat dalam 30 hari (maksimal 1x per 7 hari).", "Sering menghapus bisa berarti perangkat dipakai bergantian. Hanya dibaca."],
     terakhir: ["Waktu kejadian terakhir.", "Hanya dibaca."],
   },
