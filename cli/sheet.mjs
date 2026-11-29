@@ -301,13 +301,20 @@ function printTables(tables) {
     if (t.blocked) console.log(`  ✗ ${t.table}: ${counts}. Cannot send: ${t.blocked}`);
     else if ("sent" in t) console.log(`  ✓ ${t.table}: sent ${t.sent} rows (${counts})`);
     else console.log(`  ${d.added || d.changed ? "•" : "✓"} ${t.table}: ${d.added || d.changed ? counts : "app already matches the sheet"}`);
+    for (const r of (d.changes || []).slice(0, 3)) {
+      for (const c of r.cols) console.log(`      ${d.key} ${r.key} · ${c.col}: sheet ${JSON.stringify(c.sheet)} vs app ${c.missingInApp ? "(column missing in the app)" : JSON.stringify(c.app)}`);
+    }
   }
 }
 
 // Preview by default; --yes sends, then re-checks that the app matches.
 async function cmdExport() {
   const tables = TABLE_ARGS();
-  const preview = await post({ action: "preview", tables });
+  // --ids=54,60: send only these Bank Soal questions (others stay as they are in the app).
+  const idsArg = ARGS.find((a) => a.startsWith("--ids="));
+  const ids = idsArg ? idsArg.slice(6).split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+  if (ids && (tables.length !== 1 || tables[0] !== "t_bank_soal")) fail("--ids only works with t_bank_soal alone.");
+  const preview = await post({ action: "preview", tables, ids });
   console.log("Sheet vs app:");
   printTables(preview.tables);
   if (!ARGS.includes("--yes")) {
@@ -317,11 +324,19 @@ async function cmdExport() {
   const sendable = preview.tables.filter((t) => !t.blocked && !t.error && (t.diff.added || t.diff.changed)).map((t) => t.table);
   if (!sendable.length) { console.log("\nNothing to send."); return; }
   console.log(`\nSending ${sendable.join(", ")}…`);
-  const sent = await post({ action: "export", tables: sendable });
+  const sent = await post({ action: "export", tables: sendable, ids });
   printTables(sent.tables);
-  const after = await post({ action: "preview", tables: sendable });
+  const after = await post({ action: "preview", tables: sendable, ids });
   const off = after.tables.filter((t) => t.diff && (t.diff.added || t.diff.changed));
-  if (off.length) fail(`After export the app still differs for ${off.map((t) => t.table).join(", ")}. Run npm run sheet:doctor.`);
+  if (off.length) {
+    for (const t of off) {
+      console.log(`  ✗ ${t.table} still differs: ${t.diff.added || 0} not in the app, ${t.diff.changed || 0} changed.`);
+      for (const r of t.diff.changes || []) {
+        for (const c of r.cols) console.log(`      ${t.diff.key} ${r.key} · ${c.col}: sheet ${JSON.stringify(c.sheet)} vs app ${c.missingInApp ? "(column missing in the app)" : JSON.stringify(c.app)}`);
+      }
+    }
+    fail(`After export the app still differs (details above). Fix those cells or columns, or run npm run sheet:doctor.`);
+  }
   console.log("✓ Verified: the app now matches the sheet. Questions show immediately; exam changes within 1 hour.");
 }
 

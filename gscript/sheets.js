@@ -224,10 +224,13 @@ function getSheetDataForExport(tableName) {
       if (cell.effectiveValue.numberValue !== undefined && fmt && (fmt.type === "DATE" || fmt.type === "DATE_TIME")) {
         return serialToIso_(cell.effectiveValue.numberValue, tz);
       }
+      // Numbers go out as text: a JS number reaches D1 as a REAL, so a TEXT column
+      // (an answer option of 162000) stored "162000.0" and the app showed it that way.
+      // Number columns (kesulitan, status_aktif, harga) turn the text back into numbers.
       return cell.effectiveValue.stringValue !== undefined
         ? cell.effectiveValue.stringValue
         : cell.effectiveValue.numberValue !== undefined
-          ? cell.effectiveValue.numberValue
+          ? String(cell.effectiveValue.numberValue)
           : cell.effectiveValue.boolValue !== undefined
             ? cell.effectiveValue.boolValue
             : "";
@@ -298,16 +301,41 @@ function diffWithD1_(tableName, headers, rows) {
   let added = 0;
   let changed = 0;
   const seen = new Set();
+  // What differs, for the messages: up to 5 rows, 3 columns each, values cut short.
+  const changes = [];
+  // Every new or changed row (up to 300), so a person can pick which questions to send.
+  const pending = [];
+  const cut = (v) => (v.length > 60 ? v.slice(0, 57) + "..." : v);
+  const textCol = headers.indexOf("soal") !== -1 ? headers.indexOf("soal") : 1;
+  const label = (row) => cut(norm(row[textCol]).replace(/<svg[\s\S]*?<\/svg>/gi, " [gambar] ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
   rows.forEach((row) => {
     const k = norm(row[0]);
     seen.add(k);
     const old = d1.get(k);
-    if (!old) added++;
-    else if (headers.some((h, i) => norm(row[i]) !== norm(old[h]))) changed++;
+    if (!old) {
+      if (pending.length < 300) pending.push({ key: k, kind: "baru", label: label(row) });
+      return added++;
+    }
+    const cols = headers.filter((h, i) => norm(row[i]) !== norm(old[h]));
+    if (!cols.length) return;
+    changed++;
+    if (pending.length < 300) pending.push({ key: k, kind: "berubah", label: label(row), cols: cols });
+    if (changes.length < 5) {
+      changes.push({
+        key: k,
+        cols: cols.slice(0, 3).map((h) => ({ col: h, sheet: cut(norm(row[headers.indexOf(h)])), app: cut(norm(old[h])), missingInApp: !(h in old) })),
+      });
+    }
   });
   let onlyInD1 = 0;
   d1.forEach((_, k) => { if (!seen.has(k)) onlyInD1++; });
-  return { key: key, added: added, changed: changed, unchanged: rows.length - added - changed, onlyInD1: onlyInD1 };
+  return { key: key, added: added, changed: changed, unchanged: rows.length - added - changed, onlyInD1: onlyInD1, changes: changes, pending: pending };
+}
+
+/** The export data limited to the given keys (first column), e.g. selected question ids. */
+function onlyRows_(data, keys) {
+  const want = new Set((keys || []).map((k) => String(k).trim()));
+  return Object.assign({}, data, { rows: data.rows.filter((r) => want.has(String(r[0]).trim())) });
 }
 
 /**

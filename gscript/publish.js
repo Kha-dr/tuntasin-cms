@@ -47,7 +47,26 @@ function summarize_(t, data) {
   out.deleted = upsert ? 0 : d.onlyInD1;
   if (data.keylessRows) out.note = `${data.keylessRows} baris tanpa ${data.headers[0]} tidak dikirim. Isi kolom ${data.headers[0]} kalau baris itu memang dipakai.`;
   out.changes = !out.blocked && (d.added + d.changed + out.deleted > 0);
+  // Bank Soal: the questions that would be sent, so the dialog can offer them one by one.
+  if (upsert) out.pending = d.pending || [];
   return out;
+}
+
+/** After a send, what still differs, in plain words (which rows, which columns). */
+function stillDifferent_(d) {
+  const parts = [];
+  if (d.added) parts.push(`${d.added} baris belum masuk ke aplikasi`);
+  if (d.changed) parts.push(`${d.changed} baris isinya berbeda`);
+  if (d.onlyInD1 && d.key !== "id") parts.push(`${d.onlyInD1} baris hanya ada di aplikasi`);
+  const rows = (d.changes || []).map((r) => {
+    const cols = r.cols.map((c) => c.missingInApp
+      ? `kolom ${c.col} tidak ada di aplikasi`
+      : `kolom ${c.col}: sheet "${c.sheet}", aplikasi "${c.app}"`).join("; ");
+    return `${d.key} ${r.key} (${cols})`;
+  });
+  return `Sudah dikirim, tapi aplikasi masih berbeda: ${parts.join(", ")}.` +
+    (rows.length ? ` Contoh: ${rows.join(" · ")}.` : "") +
+    " Klik Tanya AI di bawah untuk menyalin detailnya ke AI agent.";
 }
 
 function friendlyError_(e) {
@@ -56,8 +75,8 @@ function friendlyError_(e) {
   return m;
 }
 
-/** Sends the given tabs, re-checks them, and logs one line per tab. */
-function publishChanges(ids) {
+/** Sends the given tabs, re-checks them, and logs one line per tab. soalIds: send only these questions. */
+function publishChanges(ids, soalIds) {
   const allowed = PUBLISH_TABLES.map((t) => t.id);
   (ids || []).forEach((id) => {
     if (allowed.indexOf(id) === -1) throw new Error(`Tab tidak dikenal: ${id}`);
@@ -68,13 +87,20 @@ function publishChanges(ids) {
     const results = ids.map((id) => {
       const t = PUBLISH_TABLES.find((x) => x.id === id);
       try {
-        const data = getSheetDataForExport(id);
+        let data = getSheetDataForExport(id);
         const s = summarize_(t, data);
         if (s.blocked) return { id: id, label: t.label, ok: false, text: s.blocked };
-        sendTable_(id, data, "dari menu Kirim ke aplikasi");
+        const picked = id === "t_bank_soal" && Array.isArray(soalIds) && soalIds.length ? soalIds.map(String) : null;
+        if (picked) data = onlyRows_(data, picked);
+        sendTable_(id, data, picked ? `dari menu Kirim ke aplikasi (${picked.length} soal dipilih)` : "dari menu Kirim ke aplikasi");
         const after = getSheetDataForExport(id).diff;
-        const synced = !after.added && !after.changed && (id === "t_bank_soal" || !after.onlyInD1);
-        return { id: id, label: t.label, ok: synced, text: synced ? `Terkirim. Tampil di aplikasi: ${t.inApp}.` : "Terkirim, tapi aplikasi masih berbeda dari sheet. Coba lagi atau hubungi developer." };
+        // Only the picked questions have to match; unpicked ones are expected to differ.
+        const left = picked ? (after.pending || []).filter((p) => picked.indexOf(p.key) !== -1) : null;
+        const synced = picked ? left.length === 0 : !after.added && !after.changed && (id === "t_bank_soal" || !after.onlyInD1);
+        const sentText = picked ? `${picked.length} soal terkirim. Tampil di aplikasi: ${t.inApp}.` : `Terkirim. Tampil di aplikasi: ${t.inApp}.`;
+        return synced
+          ? { id: id, label: t.label, ok: true, text: sentText }
+          : { id: id, label: t.label, ok: false, text: stillDifferent_(picked ? Object.assign({}, after, { added: left.filter((p) => p.kind === "baru").length, changed: left.filter((p) => p.kind === "berubah").length, changes: (after.changes || []).filter((c) => picked.indexOf(c.key) !== -1) }) : after), detail: after };
       } catch (e) {
         return { id: id, label: t.label, ok: false, text: friendlyError_(e) };
       }

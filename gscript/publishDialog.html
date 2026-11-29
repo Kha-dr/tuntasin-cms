@@ -27,6 +27,28 @@
     ul { list-style: none; margin: 0; padding: 0; }
     li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
     li.same { opacity: .6; }
+    .progress { margin: 0 0 12px; }
+    .progress .bar { height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; }
+    .progress .fill { height: 100%; width: 0; background: var(--blue); transition: width .3s; }
+    .progress .step { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    /* Bank Soal: question picker, full width under the tab row */
+    .soal-block { grid-column: 1 / -1; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+    .soal-tools { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+    .soal-tools .count { flex: 1; color: var(--muted); font-size: 12px; }
+    .soal-tools button { border: 0; background: none; color: var(--blue); padding: 4px 8px; font-size: 12px; }
+    .soal-tools button:hover { text-decoration: underline; }
+    .soal-list { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+    .soal-list li { display: block; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+    .soal-list li:last-child { border-bottom: 0; }
+    .soal-list label { display: grid; grid-template-columns: 18px 1fr; gap: 10px; padding: 10px 12px; cursor: pointer; }
+    .soal-list label:hover { background: var(--blue-soft); }
+    .soal-list .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+    .soal-list .kind { font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--blue-soft); color: var(--blue); }
+    .soal-list .kind.new { background: #dcfce7; color: #166534; }
+    .soal-list .id { color: var(--muted); font-weight: 600; }
+    .soal-list .text { margin-top: 4px; font-size: 13px; line-height: 1.45; color: var(--text); }
+    .soal-list .cols { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; }
+    .soal-list .col { font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
     li label { display: contents; cursor: pointer; }
     li input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--blue); cursor: pointer; }
     .mark { font-weight: 700; text-align: center; }
@@ -46,6 +68,10 @@
 
 <body>
   <main>
+    <div class="progress" id="progress" hidden role="status" aria-live="polite">
+      <div class="bar"><div class="fill" id="progressFill"></div></div>
+      <div class="step" id="progressStep"></div>
+    </div>
     <section id="start">
       <h2>Bandingkan dulu dengan aplikasi</h2>
       <div class="choose">
@@ -64,7 +90,9 @@
     <span class="sub" id="hint"></span>
     <span class="spacer"></span>
     <button type="button" id="back" hidden>Bandingkan lagi</button>
+    <button type="button" id="askAi" hidden>Tanya AI</button>
     <button type="button" id="close">Tutup</button>
+    <textarea id="copySrc" aria-hidden="true" tabindex="-1" style="position:absolute;left:-9999px;top:0"></textarea>
     <button type="button" class="primary" id="send" hidden>Kirim</button>
   </footer>
 
@@ -98,14 +126,22 @@
     }
 
     function picked() {
-      return [...document.querySelectorAll("#list input:checked")].map((i) => i.value);
+      return [...document.querySelectorAll("#list input.tab-pick:checked")].map((i) => i.value);
+    }
+
+    // Bank Soal: the ticked questions, or undefined when all are ticked (send everything).
+    function pickedSoal() {
+      const all = [...document.querySelectorAll("#list input.soal-pick")];
+      const on = all.filter((i) => i.checked).map((i) => i.value);
+      return all.length && on.length < all.length ? on : undefined;
     }
 
     function updateSend() {
       const n = picked().length;
       $("send").hidden = !tabs.some((t) => t.changes);
-      $("send").disabled = n === 0;
-      $("send").textContent = n ? `Kirim ${n} tab` : "Pilih tab yang dikirim";
+      const soal = pickedSoal();
+      $("send").disabled = n === 0 || (soal && soal.length === 0 && picked().includes("t_bank_soal"));
+      $("send").textContent = !n ? "Pilih tab yang dikirim" : soal && picked().includes("t_bank_soal") ? `Kirim ${soal.length} soal${n > 1 ? ` + ${n - 1} tab` : ""}` : `Kirim ${n} tab`;
     }
 
     // Changed tabs get a checkbox (ticked); blocked, failed and unchanged tabs are listed without one.
@@ -120,8 +156,18 @@
           return `<li class="same"><span class="mark ok" aria-hidden="true">✓</span><div><div class="label">${esc(t.label)}</div><div class="sub">Sudah sama dengan aplikasi</div></div></li>`;
         }
         const del = (t.deleted ? `<div class="warn">${t.deleted} baris akan dihapus dari aplikasi (tidak ada di sheet).</div>` : "") + (t.note ? `<div class="warn">${esc(t.note)}</div>` : "");
-        return `<li><label><input type="checkbox" value="${esc(t.id)}" checked>
-          <div><div class="label">${esc(t.label)}</div><div class="sub">${esc(counts(t))} · tampil di aplikasi ${esc(t.inApp)}</div>${del}</div></label></li>`;
+        // Bank Soal lists every new or changed question, so only some can be sent.
+        const soal = t.pending && t.pending.length
+          ? `<div class="soal-block">
+               <div class="soal-tools"><span class="count">Soal yang dikirim</span><button type="button" data-all="1">Pilih semua</button><button type="button" data-all="0">Kosongkan</button></div>
+               <ul class="soal-list">${t.pending.map((p) => `<li><label><input type="checkbox" class="soal-pick" value="${esc(p.key)}" checked>
+                 <div><div class="head"><span class="kind${p.kind === "baru" ? " new" : ""}">${p.kind === "baru" ? "Baru" : "Berubah"}</span><span class="id">#${esc(p.key)}</span></div>
+                 <div class="text">${esc(p.label)}</div>
+                 ${p.cols ? `<div class="cols">${p.cols.map((c) => `<span class="col">${esc(c)}</span>`).join("")}</div>` : ""}</div></label></li>`).join("")}</ul>
+             </div>`
+          : "";
+        return `<li><label><input type="checkbox" class="tab-pick" value="${esc(t.id)}" checked>
+          <div><div class="label">${esc(t.label)}</div><div class="sub">${esc(counts(t))} · tampil di aplikasi ${esc(t.inApp)}</div>${del}</div></label>${soal}</li>`;
       }).join("");
       const changed = tabs.filter((t) => t.changes).length;
       $("title").textContent = changed ? `${changed} tab berubah. Pilih yang mau dikirim.` : "Semua sudah sama dengan aplikasi";
@@ -140,10 +186,37 @@
       }
     }
 
+    // Prompt for the AI agent (Claude, via the "Minta bantuan AI" prompt) when something fails.
+    let aiPrompt = "";
+    function setAiPrompt(failed) {
+      aiPrompt = failed.length
+        ? "Saya menekan Kirim ke aplikasi di sheet TuntasIn dan ada yang gagal. Tolong cari penyebabnya, jelaskan dengan bahasa sederhana, dan perbaiki kalau bisa (mulai dengan npm run sheet:doctor).\n\n" +
+          failed.map((r) => `${r.label}: ${r.text}` + (r.detail ? `\nDetail: ${JSON.stringify(r.detail)}` : "")).join("\n\n")
+        : "";
+      $("askAi").hidden = !aiPrompt;
+    }
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (e) {
+        $("copySrc").value = text;
+        $("copySrc").select();
+        document.execCommand("copy");
+      }
+    }
+    $("askAi").addEventListener("click", async () => {
+      await copyText(aiPrompt);
+      $("askAi").textContent = "Tersalin ✓";
+      $("hint").textContent = "Tempel ke AI agent yang biasa Anda pakai.";
+      setTimeout(() => ($("askAi").textContent = "Tanya AI"), 2500);
+    });
+
     function showResults(results) {
-      $("title").textContent = results.every((r) => r.ok) ? "Selesai. Aplikasi sudah sama dengan sheet." : "Selesai, tapi ada yang gagal";
+      const failed = results.filter((r) => !r.ok);
+      $("title").textContent = failed.length ? `${failed.length} tab belum sama dengan aplikasi` : "Selesai. Aplikasi sudah sama dengan sheet.";
       $("list").innerHTML = results.map((r) => `<li><span class="mark ${r.ok ? "ok" : "fail"}" aria-hidden="true">${r.ok ? "✓" : "!"}</span><div><div class="label">${esc(r.label)}</div><div class="sub">${esc(r.text)}</div></div></li>`).join("");
       $("send").hidden = true;
+      setAiPrompt(failed);
       $("close").focus();
     }
 
@@ -153,6 +226,12 @@
     $("cmpAll").addEventListener("click", () => compare(ALL_BUT_SOAL));
     $("back").addEventListener("click", () => { show("start"); $("send").hidden = true; });
     $("list").addEventListener("change", updateSend);
+    $("list").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-all]");
+      if (!b) return;
+      document.querySelectorAll("#list input.soal-pick").forEach((i) => (i.checked = b.dataset.all === "1"));
+      updateSend();
+    });
     $("close").addEventListener("click", () => google.script.host.close());
     $("send").addEventListener("click", async () => {
       const ids = picked();
@@ -161,10 +240,23 @@
       $("send").textContent = "Mengirim…";
       $("hint").textContent = "Jangan tutup jendela ini.";
       try {
-        showResults(await run("publishChanges", ids));
+        // One tab per call, so the bar can show which tab is being sent and checked.
+        const soal = pickedSoal() || null;
+        const results = [];
+        $("progress").hidden = false;
+        for (let i = 0; i < ids.length; i++) {
+          const t = tabs.find((x) => x.id === ids[i]);
+          $("progressFill").style.width = `${Math.round((i / ids.length) * 100)}%`;
+          $("progressStep").textContent = `${i + 1} dari ${ids.length}: mengirim ${t ? t.label : ids[i]}, lalu mencocokkan dengan aplikasi…`;
+          results.push(...(await run("publishChanges", [ids[i]], ids[i] === "t_bank_soal" ? soal : null)));
+        }
+        $("progressFill").style.width = "100%";
+        $("progressStep").textContent = "Selesai.";
+        showResults(results);
       } catch (e) {
         $("title").textContent = "Gagal mengirim";
         $("list").innerHTML = `<li><span class="mark fail" aria-hidden="true">!</span><div><div class="label">Error</div><div class="sub">${esc(e.message)}</div></div></li>`;
+        setAiPrompt([{ label: "Kirim ke aplikasi", text: e.message }]);
       } finally {
         $("send").disabled = $("close").disabled = $("back").disabled = false;
         $("hint").textContent = "";

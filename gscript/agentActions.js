@@ -17,9 +17,9 @@ function agentAction_(body) {
     case "activateExam":
       return { ok: true, activated: withLock_(() => setExamActive_(idList_(body.ids))) };
     case "preview":
-      return { ok: true, tables: agentTables_(body.tables).map(previewTable_) };
+      return { ok: true, tables: agentTables_(body.tables).map((t) => previewTable_(t, body.ids)) };
     case "export":
-      return { ok: true, tables: withLock_(() => agentTables_(body.tables).map(exportTable_)) };
+      return { ok: true, tables: withLock_(() => agentTables_(body.tables).map((t) => exportTable_(t, body.ids))) };
     case "deleteOrphans":
       return { ok: true, deleted: idList_(body.ids).map((id) => ({ id: id, sections: deleteOrphanSections(id) })) };
     case "doctor":
@@ -106,8 +106,15 @@ function setExamActive_(ids) {
   return setStatus_("t_blueprint_ujian", "id_jenis", ids, 1, "activated by AI", false);
 }
 
-function previewTable_(table) {
+function previewTable_(table, ids) {
   const data = getSheetDataForExport(table);
+  if (table === "t_bank_soal" && ids && ids.length) {
+    const want = ids.map(String);
+    const d = data.diff;
+    const pending = (d.pending || []).filter((p) => want.indexOf(p.key) !== -1);
+    const diff = Object.assign({}, d, { pending: pending, added: pending.filter((p) => p.kind === "baru").length, changed: pending.filter((p) => p.kind === "berubah").length, changes: (d.changes || []).filter((c) => want.indexOf(c.key) !== -1), selected: want.length });
+    return { table: table, rows: want.length, hiddenRows: 0, diff: diff, blocked: "" };
+  }
   return { table: table, rows: data.rows.length, hiddenRows: data.hiddenRows || 0, diff: data.diff, blocked: exportBlockReason_(table, data) };
 }
 
@@ -120,11 +127,13 @@ function exportBlockReason_(table, data) {
   return "";
 }
 
-function exportTable_(table) {
-  const data = getSheetDataForExport(table);
+function exportTable_(table, ids) {
+  let data = getSheetDataForExport(table);
   const blocked = exportBlockReason_(table, data);
   if (blocked) return { table: table, sent: 0, error: blocked };
-  sendTable_(table, data, "oleh AI");
+  const picked = table === "t_bank_soal" && ids && ids.length;
+  if (picked) data = onlyRows_(data, ids);
+  sendTable_(table, data, picked ? `oleh AI (${data.rows.length} soal dipilih)` : "oleh AI");
   return { table: table, sent: data.rows.length, diff: data.diff };
 }
 
