@@ -30,20 +30,13 @@
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root {
     color-scheme: dark;
     --bg: #0c1320; --surface: #121c2d; --ink: #e7edf7; --muted: #a3b0c4; --line: #24324a;
     --accent: #6ea8ff; --accent-soft: #15284a; --ok: #5fd39b; --ok-soft: #0f2c20;
     --warn: #f2c06b; --warn-soft: #33260f; --bad: #ff8a80; --bad-soft: #3a1714;
     --think: #c9a8f5; --think-soft: #2a1d3d;
   }
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0c1320; --surface: #121c2d; --ink: #e7edf7; --muted: #a3b0c4; --line: #24324a;
-  --accent: #6ea8ff; --accent-soft: #15284a; --ok: #5fd39b; --ok-soft: #0f2c20;
-  --warn: #f2c06b; --warn-soft: #33260f; --bad: #ff8a80; --bad-soft: #3a1714;
-  --think: #c9a8f5; --think-soft: #2a1d3d;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -59,7 +52,14 @@ nav.toc p { font: 600 11px/1 var(--font-body); letter-spacing: .08em; text-trans
 nav.toc p:first-child { margin-top: 0; }
 nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
 nav.toc a { display: block; padding: 5px 10px; border-radius: 8px; color: var(--muted); text-decoration: none; }
-nav.toc a:hover, nav.toc a:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
+nav.toc a:hover, nav.toc a:focus-visible, nav.toc a.active { background: var(--accent-soft); color: var(--accent); }
+nav.toc details.toc-group summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+nav.toc a.active { font-weight: 600; }
+nav.toc details.toc-group summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font: 600 11px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 6px 8px; margin: 0 0 6px; border-radius: 8px; user-select: none; }
+nav.toc details.toc-group summary::-webkit-details-marker { display: none; }
+nav.toc details.toc-group summary .chev { width: 14px; height: 14px; transition: transform .2s ease; }
+nav.toc details.toc-group[open] summary .chev { transform: rotate(180deg); }
+nav.toc details.toc-group + p { margin-top: 14px; }
 main { min-width: 0; }
 header.hero { padding-bottom: 26px; border-bottom: 1px solid var(--line); }
 .eyebrow { font: 600 12px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
@@ -86,7 +86,7 @@ section.chapter { padding-top: 40px; scroll-margin-top: 16px; }
 .legend { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 13.5px; color: var(--muted); margin: 14px 0 6px; }
 .legend span { display: inline-flex; align-items: center; gap: 8px; }
 .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
-.sw.think { background: var(--think); } .sw.app { background: var(--accent); } .sw.fric { background: var(--warn); }
+.sw.think { background: var(--think); } .sw.app { background: var(--accent); }
 
 /* Scenario cards */
 article.scenario { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px 8px; margin: 22px 0 28px; scroll-margin-top: 16px; }
@@ -102,9 +102,6 @@ ol.steps > li::before { content: counter(st); position: absolute; left: 0; top: 
 .think::before { content: "Pikiran pengguna: "; font-weight: 600; }
 .app { margin: 6px 0; font-size: 14.5px; }
 .app::before { content: "Aplikasi: "; font-weight: 600; color: var(--accent); }
-.friction { border-top: 1px dashed var(--line); margin: 14px -24px 0; padding: 14px 24px 16px; background: var(--warn-soft); border-radius: 0 0 16px 16px; }
-.friction h4 { margin: 0 0 6px; color: var(--warn); }
-.friction ul { margin: 0; }
 
 figure.shot { margin: 10px 0 6px; }
 figure.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
@@ -131,9 +128,10 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
 @media (max-width: 900px) {
   .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 24px 60px; }
   nav.toc { position: static; max-height: none; margin-bottom: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+  nav.toc a { min-height: 44px; display: flex; align-items: center; padding: 10px 12px; }
+  nav.toc details.toc-group summary { min-height: 44px; padding: 10px 12px; }
   .pair { grid-template-columns: minmax(0, 1fr); }
   article.scenario { padding: 18px 16px 6px; }
-  .friction { margin: 14px -16px 0; padding: 14px 16px 16px; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 </style>
@@ -141,8 +139,9 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
 <body>
 <div class="wrap">
   <nav class="toc" aria-label="Daftar isi">
-    <p>Skenario pengguna</p>
-    <ol>
+    <details class="toc-group" open>
+      <summary><span>Skenario pengguna</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg></summary>
+      <ol>
       <li><a href="#s1">S1 Hanya melihat-lihat</a></li>
       <li><a href="#s2">S2 Tamu beli Tiket Eceran</a></li>
       <li><a href="#s3">S3 Tamu ingin paket besar</a></li>
@@ -156,6 +155,7 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
       <li><a href="#s11">S11 Promo dan referral</a></li>
       <li><a href="#s12">S12 Kebijakan diperbarui</a></li>
     </ol>
+        </details>
     <p>Referensi perilaku</p>
     <ol>
       <li><a href="#peta">Peta aplikasi</a></li>
@@ -164,7 +164,9 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
       <li><a href="#perangkat">Perangkat & login</a></li>
       <li><a href="#pembahasan">Pembahasan & analitik</a></li>
       <li><a href="#panduan">Panduan (tour)</a></li>
+      <li><a href="#blueprint">Paket Tryout &amp; Blueprint</a></li>
       <li><a href="#checkout">Checkout</a></li>
+      <li><a href="#promo-referral">Kode Promo &amp; Referral</a></li>
     </ol>
     <p>Lampiran</p>
     <ol>
@@ -177,7 +179,7 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
     <header class="hero">
       <span class="eyebrow">Untuk kolaborator · 29 November 2026</span>
       <h1>Alur & Perilaku TuntasIn</h1>
-      <p class="lead">Bagaimana pengunjung datang dan bergerak di aplikasi tryout TuntasIn, apa yang mereka pikirkan di tiap langkah, apa yang dilakukan aplikasi, dan di mana mereka bisa tersandung. Bagian kedua merangkum semua aturan perilaku sebagai referensi.</p>
+      <p class="lead">Bagaimana pengunjung datang dan bergerak di aplikasi tryout TuntasIn, apa yang mereka pikirkan di tiap langkah, dan apa yang dilakukan aplikasi. Bagian kedua merangkum semua aturan perilaku sebagai referensi.</p>
       <div class="meta">
         <span>Aplikasi: SvelteKit di Cloudflare Pages + D1</span>
         <span>Aplikasi belum diluncurkan</span>
@@ -194,9 +196,7 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
       <p class="sub">Dua belas cara realistis orang datang dan memakai TuntasIn, dari yang hanya melihat-lihat sampai akun yang dipakai bersama.</p>
       <div class="legend">
         <span><i class="sw think"></i> Pikiran pengguna (perkiraan)</span>
-        <span><i class="sw app"></i> Yang dilakukan aplikasi</span>
-        <span><i class="sw fric"></i> Gesekan dan pertanyaan terbuka</span>
-      </div>
+        <span><i class="sw app"></i> Yang dilakukan aplikasi</span>      </div>
 
       <!-- S1 -->
       <article class="scenario" id="s1">
@@ -210,25 +210,18 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
             <p class="step-title">Membuka beranda</p>
             <span class="think">"Ini tryout untuk ujian apa? Gratis atau bayar?"</span>
             <p class="app">Beranda menampilkan judul, daftar tryout dengan durasi dan jumlah soal, dan tombol Lihat Harga. Tombol kartu "Coba Tryout" membawa ke login atau checkout.</p>
-            <figure class="shot"><img src="img/01-landing.jpeg" alt="Beranda"><figcaption>Beranda untuk pengunjung yang belum masuk.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/01-landing.jpeg" alt="Beranda"><figcaption>Beranda untuk pengunjung yang belum masuk.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Membaca blog dan kebijakan</p>
             <span class="think">"Bisa dipercaya? Data saya dipakai untuk apa?"</span>
             <p class="app">Blog dan Kebijakan terbuka tanpa login. Kebijakan menjelaskan aturan akun, perangkat, data yang disimpan, dan pembayaran.</p>
             <div class="pair">
-              <figure class="shot"><img src="img/54-blog.jpeg" alt="Blog"><figcaption>Blog.</figcaption></figure>
-              <figure class="shot"><img src="img/29-policy-page.jpeg" alt="Kebijakan"><figcaption>Kebijakan, bagian Perangkat &amp; Pengerjaan Tryout.</figcaption></figure>
+              <figure class="shot"><img loading="lazy" decoding="async" src="img/54-blog.jpeg" alt="Blog"><figcaption>Blog.</figcaption></figure>
+              <figure class="shot"><img loading="lazy" decoding="async" src="img/29-policy-page.jpeg" alt="Kebijakan"><figcaption>Kebijakan, bagian Perangkat &amp; Pengerjaan Tryout.</figcaption></figure>
             </div>
           </li>
         </ol>
-        <div class="friction">
-          <h4>Gesekan dan pertanyaan terbuka</h4>
-          <ul>
-            <li>Belum ada cara mencoba satu soal tanpa login. Uji coba gratis butuh akun Google.</li>
-            <li>Aturan 2 perangkat dan tryout terkunci di perangkat awal baru terlihat di Kebijakan atau saat mulai tryout. Perlu dipertimbangkan menyebutnya di halaman harga.</li>
-          </ul>
-        </div>
       </article>
 
       <!-- S2 -->
@@ -243,46 +236,37 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
             <p class="step-title">Memilih Tiket Eceran di checkout</p>
             <span class="think">"Rp 10.000 untuk satu tryout, aman untuk coba. Malas daftar."</span>
             <p class="app">Paket 1 kuota tanpa masa aktif ditandai <span class="pill ok">Bisa Tanpa Login</span>. Tombolnya tetap "Bayar Sekarang".</p>
-            <figure class="shot"><img src="img/43-anon-checkout.jpeg" alt="Checkout tanpa login"><figcaption>Checkout tanpa login, Tiket Eceran dipilih.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/43-anon-checkout.jpeg" alt="Checkout tanpa login"><figcaption>Checkout tanpa login, Tiket Eceran dipilih.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Peringatan Mode Tanpa Akun</p>
             <span class="think">"Kalau tidak login, hasil saya hilang? Tetap mau coba dulu."</span>
             <p class="app">Dialog menjelaskan sesi tamu bersifat sementara. Pilihan: Masuk dengan Google, Lanjut Tanpa Akun, atau Batal. Lanjut Tanpa Akun membuat akun tamu, lalu membuat tagihan Duitku.</p>
-            <figure class="shot"><img src="img/40-guest-warning.jpeg" alt="Lanjut tanpa akun"><figcaption>Peringatan sebelum membeli sebagai tamu. Dokumentasi berhenti di sini, tidak membuat tagihan.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/40-guest-warning.jpeg" alt="Lanjut tanpa akun"><figcaption>Peringatan sebelum membeli sebagai tamu. Dokumentasi berhenti di sini, tidak membuat tagihan.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Dashboard tamu setelah bayar</p>
             <span class="think">"Sudah bayar, mana tryout-nya?"</span>
             <p class="app">Banner kuning "Mode Tanpa Akun" mengajak menyimpan dengan Google. Kuota 1 terlihat. Uji coba gratis tidak tersedia untuk tamu. (Status setelah bayar dibuat langsung di database lokal.)</p>
-            <figure class="shot"><img src="img/44-guest-dashboard.jpeg" alt="Dashboard tamu"><figcaption>Dashboard tamu dengan 1 kuota.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/44-guest-dashboard.jpeg" alt="Dashboard tamu"><figcaption>Dashboard tamu dengan 1 kuota.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Mengerjakan dan mengumpulkan</p>
             <span class="think">"Skor saya keluar, tapi katanya sementara."</span>
             <p class="app">Alur tryout sama seperti akun biasa. Setelah selesai, dialog mengingatkan masuk dengan Google agar riwayat dan analisis tersimpan permanen.</p>
-            <figure class="shot"><img src="img/45-guest-result.jpeg" alt="Tryout tamu selesai"><figcaption>Dialog selesai untuk tamu.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/45-guest-result.jpeg" alt="Tryout tamu selesai"><figcaption>Dialog selesai untuk tamu.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Masuk dengan Google dan menggabungkan data</p>
             <span class="think">"Jangan sampai riwayat dan sisa kuota hilang."</span>
             <p class="app">Akun Google baru: dialog persetujuan menyebut bahwa data sesi sementara (riwayat, transaksi, sisa kuota) ikut digabung. Akun Google yang sudah ada: dialog "Anda akan menggunakan akun existing", lalu data tamu dipindah ke akun itu dan akun tamu dihapus.</p>
             <div class="pair">
-              <figure class="shot"><img src="img/48-consent.jpeg" alt="Persetujuan akun baru dengan data tamu"><figcaption>Akun Google baru: persetujuan, dengan catatan penggabungan.</figcaption></figure>
-              <figure class="shot"><img src="img/46-merge-prompt.jpeg" alt="Gabung ke akun yang sudah ada"><figcaption>Akun Google yang sudah ada: konfirmasi penggabungan.</figcaption></figure>
+              <figure class="shot"><img loading="lazy" decoding="async" src="img/48-consent.jpeg" alt="Persetujuan akun baru dengan data tamu"><figcaption>Akun Google baru: persetujuan, dengan catatan penggabungan.</figcaption></figure>
+              <figure class="shot"><img loading="lazy" decoding="async" src="img/46-merge-prompt.jpeg" alt="Gabung ke akun yang sudah ada"><figcaption>Akun Google yang sudah ada: konfirmasi penggabungan.</figcaption></figure>
             </div>
-            <figure class="shot"><img src="img/47-merge-done.jpeg" alt="Dashboard setelah digabung"><figcaption>Setelah digabung: sesi tamu masuk ke riwayat akun (Riwayat 6).</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/47-merge-done.jpeg" alt="Dashboard setelah digabung"><figcaption>Setelah digabung: sesi tamu masuk ke riwayat akun (Riwayat 6).</figcaption></figure>
           </li>
         </ol>
-        <div class="friction">
-          <h4>Gesekan dan pertanyaan terbuka</h4>
-          <ul>
-            <li>Penggabungan ke akun yang sudah ada tidak menampilkan pesan berhasil; pengguna langsung masuk dashboard. Pesan "Data Berhasil Digabungkan" hanya muncul untuk akun baru.</li>
-            <li>Tombol utama di peringatan tamu adalah "Masuk dengan Google", bukan pilihan yang sedang dicari pengguna. Bisa terasa seperti dipaksa login.</li>
-            <li>Kalau tamu membersihkan data browser sebelum login, token tamu hilang dan kuota tidak bisa digabung. Perlu jalur bantuan dengan bukti pembayaran.</li>
-            <li>Uji coba gratis tidak tersedia untuk tamu. Tamu yang ingin gratis harus login dulu.</li>
-          </ul>
-        </div>
       </article>
 
       <!-- S3 -->
@@ -297,31 +281,24 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
             <p class="step-title">Memilih paket selain Tiket Eceran</p>
             <span class="think">"Paket 30 hari lebih hemat. Kenapa harus login?"</span>
             <p class="app">Tombol berubah menjadi "Masuk dengan Google untuk Beli". Paket dengan masa aktif atau lebih dari 1 kuota perlu akun permanen agar tidak hilang.</p>
-            <figure class="shot"><img src="img/41-anon-needs-login.jpeg" alt="Paket perlu login"><figcaption>Paket Intensif tanpa login.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/41-anon-needs-login.jpeg" alt="Paket perlu login"><figcaption>Paket Intensif tanpa login.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Login Google dan persetujuan</p>
             <span class="think">"Sekali klik saja kan? Data saya untuk apa?"</span>
             <p class="app">Halaman login hanya punya satu tombol Google. Akun baru wajib mencentang persetujuan Ketentuan dan Kebijakan Privasi (UU PDP); waktunya disimpan. Setelah itu kembali ke checkout dengan paket yang sama.</p>
             <div class="pair">
-              <figure class="shot"><img src="img/42-login.jpeg" alt="Halaman login"><figcaption>Halaman login.</figcaption></figure>
-              <figure class="shot"><img src="img/48-consent.jpeg" alt="Persetujuan"><figcaption>Persetujuan untuk akun baru.</figcaption></figure>
+              <figure class="shot"><img loading="lazy" decoding="async" src="img/42-login.jpeg" alt="Halaman login"><figcaption>Halaman login.</figcaption></figure>
+              <figure class="shot"><img loading="lazy" decoding="async" src="img/48-consent.jpeg" alt="Persetujuan"><figcaption>Persetujuan untuk akun baru.</figcaption></figure>
             </div>
           </li>
           <li>
             <p class="step-title">Membayar</p>
             <span class="think">"Ragu bayar sebelum benar-benar mencoba."</span>
             <p class="app">Checkout menampilkan ringkasan, kode promo, dan tagihan Duitku. Lihat <a href="#checkout">Checkout</a>.</p>
-            <figure class="shot"><img src="img/30-checkout.jpeg" alt="Checkout"><figcaption>Checkout setelah login.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/30-checkout.jpeg" alt="Checkout"><figcaption>Checkout setelah login.</figcaption></figure>
           </li>
         </ol>
-        <div class="friction">
-          <h4>Gesekan dan pertanyaan terbuka</h4>
-          <ul>
-            <li>Login di tengah checkout memutus alur; pengguna perlu yakin paket pilihannya tidak hilang (kode promo yang sudah ditulis ikut dibawa).</li>
-            <li>Belum ada penjelasan singkat di checkout kenapa paket besar perlu login.</li>
-          </ul>
-        </div>
       </article>
 
       <!-- S4 -->
@@ -336,34 +313,27 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
             <p class="step-title">Kunjungan pertama ke dashboard</p>
             <span class="think">"Mulai dari mana?"</span>
             <p class="app">Tur dashboard mulai otomatis sekali untuk pengguna tanpa riwayat. Kalau ditutup di tengah, tur tidak muncul sendiri lagi; titik petunjuk di tombol Panduan tetap ada sampai tur selesai.</p>
-            <figure class="shot"><img src="img/49-new-first-visit.jpeg" alt="Tur pertama"><figcaption>Tur pertama di dashboard.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/49-new-first-visit.jpeg" alt="Tur pertama"><figcaption>Tur pertama di dashboard.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Mencoba memulai tryout berbayar</p>
             <span class="think">"Kuota saya nol? Harus bayar dulu?"</span>
             <p class="app">Kartu tryout berbayar menampilkan "Beli Kuota untuk Mulai" dan membuka daftar paket. Kartu uji coba gratis tetap ada di atas.</p>
-            <figure class="shot"><img src="img/50-no-quota-pricing.jpeg" alt="Daftar paket saat kuota kosong"><figcaption>Daftar paket saat kuota kosong.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/50-no-quota-pricing.jpeg" alt="Daftar paket saat kuota kosong"><figcaption>Daftar paket saat kuota kosong.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Memakai uji coba gratis</p>
             <span class="think">"Gratis sungguhan? Takut kuota terpotong."</span>
             <p class="app">Dialog menyatakan gratis 1 kali tanpa memotong kuota, tidak bisa diulang, plus dua poin tanggung jawab (selesaikan di perangkat ini, waktu tetap berjalan).</p>
-            <figure class="shot"><img src="img/51-free-trial.jpeg" alt="Dialog uji coba gratis"><figcaption>Konfirmasi uji coba gratis.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/51-free-trial.jpeg" alt="Dialog uji coba gratis"><figcaption>Konfirmasi uji coba gratis.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Setelah uji coba</p>
             <span class="think">"Hasilnya membantu. Paket mana yang cocok?"</span>
             <p class="app">Semua kartu uji coba gratis hilang dari daftar. Pengguna melihat pembahasan dan analisis, lalu membeli lewat checkout (S3).</p>
-            <figure class="shot"><img src="img/52-after-trial.jpeg" alt="Daftar setelah uji coba"><figcaption>Daftar Tryout setelah uji coba gratis dipakai.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/52-after-trial.jpeg" alt="Daftar setelah uji coba"><figcaption>Daftar Tryout setelah uji coba gratis dipakai.</figcaption></figure>
           </li>
         </ol>
-        <div class="friction">
-          <h4>Gesekan dan pertanyaan terbuka</h4>
-          <ul>
-            <li>Hanya satu uji coba untuk semua paket gratis. Kalau ada dua paket gratis, pengguna mungkin mengira bisa mencoba keduanya.</li>
-            <li>Setelah uji coba, belum ada ajakan langsung ke paket yang paling cocok berdasarkan hasilnya.</li>
-          </ul>
-        </div>
       </article>
 
       <!-- S5 -->
@@ -379,8 +349,8 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
             <span class="think">"Masa aktif masih berapa lama? Lanjut latihan apa?"</span>
             <p class="app">Header menampilkan "Aktif s.d." dan kuota. Di HP, tab Tryout, Analisis, Riwayat ada di bilah tab mengambang di bawah layar.</p>
             <div class="pair">
-              <figure class="shot"><img src="img/02-dashboard.jpeg" alt="Dashboard"><figcaption>Dashboard di laptop.</figcaption></figure>
-              <figure class="shot phone"><img src="img/33-mobile-analisis.jpeg" alt="Dashboard HP dengan bilah tab bawah"><figcaption>Di HP: bilah tab mengambang di bawah.</figcaption></figure>
+              <figure class="shot"><img loading="lazy" decoding="async" src="img/02-dashboard.jpeg" alt="Dashboard"><figcaption>Dashboard di laptop.</figcaption></figure>
+              <figure class="shot phone"><img loading="lazy" decoding="async" src="img/33-mobile-analisis.jpeg" alt="Dashboard HP dengan bilah tab bawah"><figcaption>Di HP: bilah tab mengambang di bawah.</figcaption></figure>
             </div>
           </li>
           <li>
@@ -388,8 +358,8 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
             <span class="think">"Jangan sampai waktu habis karena terlalu lama di satu soal."</span>
             <p class="app">Konfirmasi, lalu layar tryout dengan sisa waktu, tandai ragu, dan navigasi soal. Pindah aplikasi menghentikan waktu per soal, jam tryout tetap berjalan.</p>
             <div class="pair">
-              <figure class="shot"><img src="img/07-checklist.jpeg" alt="Konfirmasi mulai"><figcaption>Konfirmasi sebelum mulai.</figcaption></figure>
-              <figure class="shot"><img src="img/09-tryout.jpeg" alt="Layar tryout"><figcaption>Layar tryout.</figcaption></figure>
+              <figure class="shot"><img loading="lazy" decoding="async" src="img/07-checklist.jpeg" alt="Konfirmasi mulai"><figcaption>Konfirmasi sebelum mulai.</figcaption></figure>
+              <figure class="shot"><img loading="lazy" decoding="async" src="img/09-tryout.jpeg" alt="Layar tryout"><figcaption>Layar tryout.</figcaption></figure>
             </div>
           </li>
           <li>
@@ -397,19 +367,11 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
             <span class="think">"Di mana saya lemah? Kenapa jawaban saya salah?"</span>
             <p class="app">Konfirmasi menghitung terjawab, kosong, ragu. Pembahasan menampilkan metrik per soal dan insight; Analisis menampilkan profil dan tren.</p>
             <div class="pair">
-              <figure class="shot"><img src="img/10-submit-confirm.jpeg" alt="Konfirmasi kumpulkan"><figcaption>Konfirmasi Kumpulkan.</figcaption></figure>
-              <figure class="shot"><img src="img/20-review-metrics.jpeg" alt="Pembahasan"><figcaption>Pembahasan dengan metrik dan insight.</figcaption></figure>
+              <figure class="shot"><img loading="lazy" decoding="async" src="img/10-submit-confirm.jpeg" alt="Konfirmasi kumpulkan"><figcaption>Konfirmasi Kumpulkan.</figcaption></figure>
+              <figure class="shot"><img loading="lazy" decoding="async" src="img/20-review-metrics.jpeg" alt="Pembahasan"><figcaption>Pembahasan dengan metrik dan insight.</figcaption></figure>
             </div>
           </li>
         </ol>
-        <div class="friction">
-          <h4>Gesekan dan pertanyaan terbuka</h4>
-          <ul>
-            <li><strong>Bug tampilan HP:</strong> di tab Tryout, tooltip tersembunyi di samping lencana kuota ("Kuota tidak terpakai selama masa aktif…") melebihi lebar layar. Halaman menjadi 456 px di layar 390 px, HP memperkecil tampilan, dan bilah tab bawah terdorong keluar layar. Di tab Analisis bilah tampil normal.</li>
-            <li>Tidak bisa memulai tryout kedua sebelum yang pertama selesai. Pelanggan yang ingin "simpan untuk nanti" harus menyelesaikan atau menunggu waktunya habis.</li>
-          </ul>
-          <figure class="shot phone"><img src="img/32-mobile-dashboard.jpeg" alt="Tab Tryout di HP tanpa bilah tab"><figcaption>Tab Tryout di HP: bilah tab bawah tidak terlihat karena tooltip melebar.</figcaption></figure>
-        </div>
       </article>
 
       <!-- S6 -->
@@ -424,21 +386,15 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
             <p class="step-title">Melihat kartu Latihan Singkat</p>
             <span class="think">"Kenapa yang ini tidak bisa? Kuota saya masih ada."</span>
             <p class="app">Tombolnya "Kuota Anda Aman ⓘ" dengan catatan "Kuota Anda disimpan untuk tryout yang komprehensif."</p>
-            <figure class="shot"><img src="img/27-latihan-kuota.jpeg" alt="Latihan Singkat untuk pengguna kuota"><figcaption>Kartu Latihan Singkat untuk pengguna kuota saja.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/27-latihan-kuota.jpeg" alt="Latihan Singkat untuk pengguna kuota"><figcaption>Kartu Latihan Singkat untuk pengguna kuota saja.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Membaca penjelasan</p>
             <span class="think">"Oh, kuota saya dijaga untuk tryout lengkap."</span>
             <p class="app">"Kuota Anda dikhususkan untuk tryout yang komprehensif, agar tidak habis untuk latihan pendek. Latihan singkat hanya untuk paket dengan masa aktif." Tombol Lihat Masa Aktif membuka daftar paket.</p>
-            <figure class="shot"><img src="img/28-latihan-popup.jpeg" alt="Penjelasan Latihan Singkat"><figcaption>Penjelasan saat tombol diklik.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/28-latihan-popup.jpeg" alt="Penjelasan Latihan Singkat"><figcaption>Penjelasan saat tombol diklik.</figcaption></figure>
           </li>
         </ol>
-        <div class="friction">
-          <h4>Gesekan dan pertanyaan terbuka</h4>
-          <ul>
-            <li>Sebagian pengguna tetap bisa merasa "dikunci". Pertanyaan terbuka: apakah pengguna kuota boleh memilih memakai 1 kuota untuk latihan singkat.</li>
-          </ul>
-        </div>
       </article>
 
       <!-- S7 -->
@@ -453,28 +409,21 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
             <p class="step-title">Kembali sebelum waktu habis</p>
             <span class="think">"Apakah waktunya berhenti waktu saya tutup?"</span>
             <p class="app">Tidak. Waktu dihitung dari waktu mulai di server. Banner menyebut sisa waktu. Jawaban terakhir sudah tersimpan saat tab ditutup.</p>
-            <figure class="shot"><img src="img/13-banner-sedang.jpeg" alt="Banner tryout berjalan"><figcaption>Banner sisa waktu di dashboard.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/13-banner-sedang.jpeg" alt="Banner tryout berjalan"><figcaption>Banner sisa waktu di dashboard.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Mencoba memulai tryout lain</p>
             <span class="think">"Yang tadi saya tinggal saja, mulai yang baru."</span>
             <p class="app">Ditolak. Dialog menawarkan kembali ke tryout yang masih berjalan.</p>
-            <figure class="shot"><img src="img/14-blocked.jpeg" alt="Ditolak karena tryout berjalan"><figcaption>Hanya satu tryout terbuka dalam satu waktu.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/14-blocked.jpeg" alt="Ditolak karena tryout berjalan"><figcaption>Hanya satu tryout terbuka dalam satu waktu.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Kembali setelah waktu habis</p>
             <span class="think">"Nilai saya hangus?"</span>
             <p class="app">Sesi ditutup otomatis lewat 2 menit setelah batas waktu, dinilai dari jawaban yang tersimpan. Riwayat menulis "Ditutup otomatis: waktu habis".</p>
-            <figure class="shot"><img src="img/17-riwayat-auto.jpeg" alt="Ditutup otomatis"><figcaption>Riwayat dengan sesi yang ditutup otomatis.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/17-riwayat-auto.jpeg" alt="Ditutup otomatis"><figcaption>Riwayat dengan sesi yang ditutup otomatis.</figcaption></figure>
           </li>
         </ol>
-        <div class="friction">
-          <h4>Gesekan dan pertanyaan terbuka</h4>
-          <ul>
-            <li>Kuota tetap terpakai walau tryout tidak diselesaikan. Ini sesuai aturan, tetapi bisa memicu keluhan.</li>
-            <li>Jawaban hanya tersimpan saat tab disembunyikan atau ditutup. Kalau browser mati mendadak tanpa sempat menyimpan, jawaban sejak simpanan terakhir hilang dari penilaian.</li>
-          </ul>
-        </div>
       </article>
 
       <!-- S8 -->
@@ -490,41 +439,33 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
             <span class="think">"Saya lanjutkan di laptop saja, layarnya lebih besar."</span>
             <p class="app">Tidak bisa. Tryout hanya bisa dilanjutkan di perangkat dan browser tempat dimulai. Banner menyebut sisa waktu tanpa tombol, baris Riwayat menulis "Di perangkat lain".</p>
             <div class="pair">
-              <figure class="shot"><img src="img/15-elsewhere.jpeg" alt="Di perangkat lain"><figcaption>Banner di perangkat lain.</figcaption></figure>
-              <figure class="shot"><img src="img/16-riwayat-lain.jpeg" alt="Riwayat di perangkat lain"><figcaption>Riwayat yang sama.</figcaption></figure>
+              <figure class="shot"><img loading="lazy" decoding="async" src="img/15-elsewhere.jpeg" alt="Di perangkat lain"><figcaption>Banner di perangkat lain.</figcaption></figure>
+              <figure class="shot"><img loading="lazy" decoding="async" src="img/16-riwayat-lain.jpeg" alt="Riwayat di perangkat lain"><figcaption>Riwayat yang sama.</figcaption></figure>
             </div>
           </li>
           <li>
             <p class="step-title">Dua tab di perangkat yang sama</p>
             <span class="think">"Tab mana yang dipakai?"</span>
             <p class="app">Tab lama menampilkan "Tryout sedang dibuka di tab lain" dengan tombol "Pindahkan ke tab ini".</p>
-            <figure class="shot"><img src="img/11-two-tabs.jpeg" alt="Tab lain"><figcaption>Tab lama setelah tryout dibuka di tab baru.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/11-two-tabs.jpeg" alt="Tab lain"><figcaption>Tab lama setelah tryout dibuka di tab baru.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Perangkat ketiga</p>
             <span class="think">Pemilik: "Akun saya dipakai teman." Teman: "Kok tidak bisa?"</span>
             <p class="app">Login tetap bisa dan dashboard terbuka. Memulai tryout, Ulangi, uji coba, dan membuka pembahasan ditolak karena 2 perangkat sudah terdaftar. Pemilik bisa menghapus perangkat di menu Perangkat, maksimal 1 kali per 7 hari.</p>
             <div class="pair">
-              <figure class="shot"><img src="img/24-limit-start.jpeg" alt="Batas perangkat saat mulai"><figcaption>Perangkat ketiga mencoba memulai.</figcaption></figure>
-              <figure class="shot"><img src="img/22-perangkat.jpeg" alt="Dialog Perangkat"><figcaption>Dialog Perangkat milik pemilik akun.</figcaption></figure>
+              <figure class="shot"><img loading="lazy" decoding="async" src="img/24-limit-start.jpeg" alt="Batas perangkat saat mulai"><figcaption>Perangkat ketiga mencoba memulai.</figcaption></figure>
+              <figure class="shot"><img loading="lazy" decoding="async" src="img/22-perangkat.jpeg" alt="Dialog Perangkat"><figcaption>Dialog Perangkat milik pemilik akun.</figcaption></figure>
             </div>
-            <figure class="shot"><img src="img/23-limit-review.jpeg" alt="Batas perangkat saat pembahasan"><figcaption>Perangkat ketiga mencoba membuka pembahasan.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/23-limit-review.jpeg" alt="Batas perangkat saat pembahasan"><figcaption>Perangkat ketiga mencoba membuka pembahasan.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Akun dibekukan</p>
             <span class="think">"Kenapa tiba-tiba tidak bisa mulai?"</span>
             <p class="app">Setelah teguran dan tetap dipakai bersama, admin bisa membekukan akun. Akun beku tetap bisa masuk dan melihat dashboard, tetapi tidak bisa memulai tryout atau membuka pembahasan.</p>
-            <figure class="shot"><img src="img/25-frozen.jpeg" alt="Akun dibekukan"><figcaption>Pesan untuk akun beku.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/25-frozen.jpeg" alt="Akun dibekukan"><figcaption>Pesan untuk akun beku.</figcaption></figure>
           </li>
         </ol>
-        <div class="friction">
-          <h4>Gesekan dan pertanyaan terbuka</h4>
-          <ul>
-            <li>Browser di dalam aplikasi (WhatsApp, Instagram) dan jendela samaran terhitung perangkat sendiri. Pengguna jujur bisa mengisi 2 slot tanpa sadar.</li>
-            <li>HP mati di tengah tryout berarti tryout tidak bisa dilanjutkan di laptop. Ini keputusan produk; siapkan jawaban tim dukungan untuk keluhan ini.</li>
-            <li>Pesan akun beku meminta menghubungi admin. Kontak admin belum ditautkan langsung dari pesan itu.</li>
-          </ul>
-        </div>
       </article>
 
       <!-- S9 -->
@@ -539,28 +480,21 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
             <p class="step-title">Banner di layar tryout</p>
             <span class="think">"Jawaban saya hilang?"</span>
             <p class="app">Masuk di perangkat lain tidak mengeluarkan siapa pun. Banner ini hanya muncul kalau login di perangkat ini benar-benar berakhir: "Login di perangkat ini sudah berakhir. Anda tetap bisa lanjut di sini: saat Kumpulkan, jawaban disimpan di perangkat ini dan terkirim setelah Anda masuk lagi."</p>
-            <figure class="shot"><img src="img/12-login-ended.jpeg" alt="Banner login berakhir"><figcaption>Banner login berakhir di layar tryout.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/12-login-ended.jpeg" alt="Banner login berakhir"><figcaption>Banner login berakhir di layar tryout.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Menekan Kumpulkan</p>
             <span class="think">"Tadi katanya disimpan. Benar?"</span>
             <p class="app">Jawaban ditulis ke perangkat, lalu halaman pindah ke beranda dan menampilkan pemberitahuan bahwa jawaban disimpan dan dikirim setelah masuk lagi.</p>
-            <figure class="shot"><img src="img/57-login-ended-notice.jpeg" alt="Pemberitahuan setelah kumpulkan"><figcaption>Pemberitahuan di beranda (pojok kanan bawah).</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/57-login-ended-notice.jpeg" alt="Pemberitahuan setelah kumpulkan"><figcaption>Pemberitahuan di beranda (pojok kanan bawah).</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Masuk lagi</p>
             <span class="think">"Semoga nilainya masuk."</span>
             <p class="app">Dashboard mengirim jawaban yang tertunda untuk akun yang sama: "Jawaban tryout yang tertunda berhasil dikirim."</p>
-            <figure class="shot"><img src="img/58-pending-sent.jpeg" alt="Jawaban tertunda terkirim"><figcaption>Setelah masuk lagi.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/58-pending-sent.jpeg" alt="Jawaban tertunda terkirim"><figcaption>Setelah masuk lagi.</figcaption></figure>
           </li>
         </ol>
-        <div class="friction">
-          <h4>Gesekan dan pertanyaan terbuka</h4>
-          <ul>
-            <li>Kalau waktu tryout sudah lewat lebih dari 2 menit saat pengguna masuk lagi, server menolak kiriman itu dan sesi dinilai dari jawaban yang tersimpan sebelumnya.</li>
-            <li>Untuk permintaan lain yang berakhir 401 (bukan saat mengumpulkan), pemberitahuannya: "Login Anda sudah berakhir. Silakan masuk lagi."</li>
-          </ul>
-        </div>
       </article>
 
       <!-- S10 -->
@@ -575,21 +509,15 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
             <p class="step-title">Menekan Kumpulkan saat offline</p>
             <span class="think">"Panik. Apa harus mengulang?"</span>
             <p class="app">"Koneksi terputus. Jawaban disimpan di perangkat ini dan dikirim otomatis saat online." Background Sync mengirimnya saat koneksi kembali; kalau browser tidak mendukung, dashboard mengirimnya saat dibuka.</p>
-            <figure class="shot"><img src="img/59-offline-submit.jpeg" alt="Gagal mengirim offline"><figcaption>Pesan saat offline.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/59-offline-submit.jpeg" alt="Gagal mengirim offline"><figcaption>Pesan saat offline.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Membuka dashboard yang masih offline</p>
             <span class="think">"Riwayat saya hilang?!"</span>
             <p class="app">Dashboard tidak bisa memuat data dan menampilkan keadaan kosong. Setelah online, kedua sesi muncul dengan skor.</p>
-            <figure class="shot"><img src="img/60-offline-waiting.jpeg" alt="Dashboard offline"><figcaption>Riwayat saat offline tampak kosong.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/60-offline-waiting.jpeg" alt="Dashboard offline"><figcaption>Riwayat saat offline tampak kosong.</figcaption></figure>
           </li>
         </ol>
-        <div class="friction">
-          <h4>Gesekan dan pertanyaan terbuka</h4>
-          <ul>
-            <li>Saat offline, Riwayat menulis "Belum ada riwayat sesi" padahal datanya hanya gagal dimuat. Sebaiknya tampil pesan "Tidak bisa memuat, periksa koneksi".</li>
-          </ul>
-        </div>
       </article>
 
       <!-- S11 -->
@@ -604,27 +532,21 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
             <p class="step-title">Memasukkan kode promo yang kedaluwarsa</p>
             <span class="think">"Katanya diskon, kok tidak bisa?"</span>
             <p class="app">Dialog "Kode Promo Tidak Valid" dengan alasan, misalnya "Kode promo sudah kadaluarsa."</p>
-            <figure class="shot"><img src="img/53-promo-invalid.jpeg" alt="Kode promo kedaluwarsa"><figcaption>Kode promo kedaluwarsa.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/53-promo-invalid.jpeg" alt="Kode promo kedaluwarsa"><figcaption>Kode promo kedaluwarsa.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Memakai kode referral teman</p>
             <span class="think">"Lumayan, lebih murah."</span>
             <p class="app">Kode referral dimasukkan di kotak yang sama. Potongan tampil di samping kode dan total langsung berubah (contoh: REF-DEMO01, potongan Rp 5.000).</p>
-            <figure class="shot"><img src="img/55-referral-applied.jpeg" alt="Kode referral dipakai"><figcaption>Kode referral dipakai di checkout.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/55-referral-applied.jpeg" alt="Kode referral dipakai"><figcaption>Kode referral dipakai di checkout.</figcaption></figure>
           </li>
           <li>
             <p class="step-title">Pemilik kode memantau bonus</p>
             <span class="think">"Berapa teman lagi sampai dapat kuota gratis?"</span>
             <p class="app">Halaman Referral menampilkan kode, tombol salin kode dan tautan, progres bonus, dan riwayat pemakaian kode.</p>
-            <figure class="shot"><img src="img/56-referral-page.jpeg" alt="Halaman referral"><figcaption>Halaman Referral.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/56-referral-page.jpeg" alt="Halaman referral"><figcaption>Halaman Referral.</figcaption></figure>
           </li>
         </ol>
-        <div class="friction">
-          <h4>Gesekan dan pertanyaan terbuka</h4>
-          <ul>
-            <li>Kode promo dan referral perlu login Google; tamu yang punya kode diarahkan login dulu.</li>
-          </ul>
-        </div>
       </article>
 
       <!-- S12 -->
@@ -639,15 +561,9 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
             <p class="step-title">Dialog pembaruan</p>
             <span class="think">"Apa yang berubah? Harus setuju sekarang?"</span>
             <p class="app">Dialog muncul sekali per pemuatan halaman dengan daftar perubahan dan tautan ke kebijakan lengkap. "Nanti" menutupnya; dashboard, riwayat, dan analisis tetap terbuka. Memulai tryout atau Ulangi membuka dialog lagi sampai disetujui.</p>
-            <figure class="shot"><img src="img/26-policy.jpeg" alt="Dialog pembaruan kebijakan"><figcaption>Dialog pembaruan kebijakan.</figcaption></figure>
+            <figure class="shot"><img loading="lazy" decoding="async" src="img/26-policy.jpeg" alt="Dialog pembaruan kebijakan"><figcaption>Dialog pembaruan kebijakan.</figcaption></figure>
           </li>
         </ol>
-        <div class="friction">
-          <h4>Gesekan dan pertanyaan terbuka</h4>
-          <ul>
-            <li>Versi kebijakan dinaikkan di kode (<code>src/lib/policy.ts</code>). Naikkan hanya untuk perubahan aturan atau data, supaya pengguna tidak sering diminta setuju ulang.</li>
-          </ul>
-        </div>
       </article>
     </section>
 
@@ -707,7 +623,7 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
             <tr><td><span class="pill ok">Selesai</span></td><td>Dikumpulkan atau ditutup server. Tidak bisa dikerjakan lagi.</td><td>Skor, Review, Ulangi.</td></tr>
           </tbody>
         </table></div>
-        <figure class="shot"><img src="img/08-banner-belum.jpeg" alt="Banner belum mulai"><figcaption>Banner Belum Mulai.</figcaption></figure>
+        <figure class="shot"><img loading="lazy" decoding="async" src="img/08-banner-belum.jpeg" alt="Banner belum mulai"><figcaption>Banner Belum Mulai.</figcaption></figure>
         <h4>Waktu di server</h4>
         <ul>
           <li>Batas waktu = <code>timestamp_mulai + durasi</code>. Memuat ulang atau membuka di perangkat lain tidak mengulang waktu.</li>
@@ -768,8 +684,8 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
           </tbody>
         </table></div>
         <div class="pair">
-          <figure class="shot"><img src="img/21-review-left.jpeg" alt="Keluar halaman"><figcaption>Soal dengan Keluar Halaman.</figcaption></figure>
-          <figure class="shot"><img src="img/18-analisis.jpeg" alt="Analisis"><figcaption>Tab Analisis.</figcaption></figure>
+          <figure class="shot"><img loading="lazy" decoding="async" src="img/21-review-left.jpeg" alt="Keluar halaman"><figcaption>Soal dengan Keluar Halaman.</figcaption></figure>
+          <figure class="shot"><img loading="lazy" decoding="async" src="img/18-analisis.jpeg" alt="Analisis"><figcaption>Tab Analisis.</figcaption></figure>
         </div>
         <h4>Urutan insight per soal (aturan pertama yang cocok)</h4>
         <ol class="flow">
@@ -801,9 +717,21 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
           <li>Tur checkout menampilkan contoh tagihan (<code>CONTOH-12345</code>) tanpa request ke server.</li>
         </ul>
         <div class="pair">
-          <figure class="shot"><img src="img/03-hint.jpeg" alt="Titik petunjuk"><figcaption>Titik petunjuk diklik.</figcaption></figure>
-          <figure class="shot"><img src="img/04-tour-filter.jpeg" alt="Tur memilih filter"><figcaption>Tur memilih filter Latihan Singkat.</figcaption></figure>
+          <figure class="shot"><img loading="lazy" decoding="async" src="img/03-hint.jpeg" alt="Titik petunjuk"><figcaption>Titik petunjuk diklik.</figcaption></figure>
+          <figure class="shot"><img loading="lazy" decoding="async" src="img/04-tour-filter.jpeg" alt="Tur memilih filter"><figcaption>Tur memilih filter Latihan Singkat.</figcaption></figure>
         </div>
+      </section>
+
+      <section class="chapter" id="blueprint">
+        <h3>Paket Tryout &amp; Blueprint (<code>t_blueprint_ujian</code>)</h3>
+        <p>Setiap kartu tryout di dashboard dibaca dari tabel <code>t_blueprint_ujian</code> yang menyimpan judul, durasi total (<code>durasi_detik</code>), penanda <code>free_trial</code> / <code>subscriber_only</code>, dan aturan komposisi soal (<code>rule_komposisi</code>).</p>
+        <ol class="flow">
+          <li><strong>Stratified Random Sampling per aturan:</strong> Saat sesi dibuat, server membaca tiap entri di <code>rule_komposisi</code> (<code>kategori</code>, <code>jumlah</code>, <code>kesulitan</code>, <code>budget_detik</code>, serta aturan skor/gradasi).</li>
+          <li><strong>Cakupan hierarki kategori:</strong> Pencarian soal mencakup kategori induk sekaligus sub-kategorinya (<code>kategori = X</code> atau awalan <code>X/</code>) yang berstatus aktif (<code>status_aktif = 1</code>).</li>
+          <li><strong>Distribusi kesulitan:</strong> Persentase dan kondisi kesulitan (mis. <code>75%:&lt;8</code> atau rentang <code>min-max</code>) dihitung ke target jumlah, lalu diambil acak (<code>ORDER BY RANDOM()</code>) tanpa duplikasi antar aturan.</li>
+          <li><strong>Pengisian kekurangan:</strong> Jika hasil distribusi belum memenuhi <code>rule.jumlah</code> karena pembulatan atau stok kesulitan kurang, sisa kuota aturan diisi acak dari soal aktif lain pada kategori yang sama.</li>
+          <li><strong>Kunci daftar soal sesi:</strong> Daftar ID terpilih disimpan ke <code>t_riwayat_tryout.daftar_soal</code> sebagai snapshot tetap. Soal arsip (<code>status_aktif = 0</code>) atau blueprint yang dihapus tetap aman saat pengerjaan dan pembahasan, dan set soal yang sama dapat diulang lewat fitur <em>Ulangi</em>.</li>
+        </ol>
       </section>
 
       <section class="chapter" id="checkout">
@@ -815,7 +743,20 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
           <li>Panel tagihan: Menunggu Pembayaran dengan batas waktu, Reference ID, Buka Ulang Pembayaran, Cek Status Pembayaran.</li>
           <li>Setelah dibayar, kuota atau masa aktif masuk otomatis. Kalau tidak, admin mengaktifkan manual sesuai janji layanan.</li>
         </ol>
-        <figure class="shot"><img src="img/31-checkout-tour.jpeg" alt="Contoh tagihan dalam tur"><figcaption>Tur checkout dengan contoh tagihan.</figcaption></figure>
+        <figure class="shot"><img loading="lazy" decoding="async" src="img/31-checkout-tour.jpeg" alt="Contoh tagihan dalam tur"><figcaption>Tur checkout dengan contoh tagihan.</figcaption></figure>
+      </section>
+      <section class="chapter" id="promo-referral">
+        <h3>Kode Promo &amp; Referral</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Aspek</th><th>Kode Promo (<code>t_promo</code>)</th><th>Kode Referral (<code>t_users.kode_referral</code>)</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Syarat akun</strong></td><td>Wajib login Google (tamu ditolak).</td><td>Wajib login Google; tidak boleh memakai kode milik sendiri.</td></tr>
+            <tr><td><strong>Validasi</strong></td><td>Cek <code>status_aktif = 1</code>, kecocokan <code>id_paket</code> (<code>*</code> atau paket tertentu), dan <code>batas_waktu</code>.</td><td>Cek pemilik kode ada dan <code>t_referral_config.status_aktif = 1</code>.</td></tr>
+            <tr><td><strong>Batas pemakaian</strong></td><td>Maksimal 1x transaksi <code>SUCCESS</code> per periode <code>batas_waktu</code> (bisa dipakai lagi jika admin membuka periode baru).</td><td>Pembeli hanya bisa memakai kode referral <strong>1x seumur hidup</strong> pada transaksi <code>SUCCESS</code>.</td></tr>
+            <tr><td><strong>Perhitungan diskon</strong></td><td colspan="2">Jika <code>persen_diskon</code> dan <code>nominal_diskon</code> sama-sama diisi, potongan mengambil nilai yang lebih kecil (<code>min(persen, nominal)</code>) dan tidak melebihi harga paket.</td></tr>
+            <tr><td><strong>Hadiah pemilik</strong></td><td>Tidak ada.</td><td>Saat transaksi pembeli <code>SUCCESS</code>, setiap kelipatan <code>min_penggunaan</code> memberi <code>bonus_kuota</code> dan perpanjangan <code>bonus_hari</code> (dilacak lewat <code>referral_rewarded</code> agar tidak ganda).</td></tr>
+          </tbody>
+        </table></div>
       </section>
     </section>
 
@@ -910,5 +851,55 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
     </section>
   </main>
 </div>
+<script>
+(() => {
+  const links = Array.from(document.querySelectorAll('nav.toc a[href^="#"]'));
+  const byId = new Map(links.map((a) => [a.getAttribute('href').slice(1), a]));
+  const targets = Array.from(byId.keys()).map((id) => document.getElementById(id)).filter(Boolean);
+  if (!targets.length) return;
+
+  let currentId = null;
+  function setActive(id) {
+    if (!id || id === currentId) return;
+    currentId = id;
+    links.forEach((a) => a.classList.remove('active'));
+    const active = byId.get(id);
+    if (active) {
+      active.classList.add('active');
+      active.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function updateActive() {
+    const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 8;
+    if (atBottom) {
+      setActive(targets[targets.length - 1].id);
+      return;
+    }
+    const threshold = window.innerHeight * 0.32;
+    let chosen = targets[0];
+    for (const el of targets) {
+      if (el.getBoundingClientRect().top <= threshold) chosen = el;
+      else break;
+    }
+    setActive(chosen.id);
+  }
+
+  let ticking = false;
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        updateActive();
+      });
+    },
+    { passive: true }
+  );
+  updateActive();
+})();
+</script>
 </body>
 </html>
