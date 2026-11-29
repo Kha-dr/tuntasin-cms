@@ -115,6 +115,7 @@
       t_sla: "Janji layanan yang tampil di website.",
       t_feedback_soal: "Laporan pengguna tentang soal yang salah atau membingungkan.",
       rekap_pembayaran: "Ringkasan penjualan per hari.",
+      akun_mencurigakan: "Akun yang terlihat dipakai bersama dalam 30 hari terakhir, dan semua akun yang dibekukan.",
       log_perubahan: "Catatan semua perubahan lewat menu dan AI.",
       json_builder: "Rumus pembentuk aturan paket tryout.",
     };
@@ -162,6 +163,10 @@
         "Data dari aplikasi. Jangan diubah.",
         "Klik baris laporan, lalu Lihat soal."] },
       rekap_pembayaran: { title: "Penjualan", steps: ["Penjualan per hari dari aplikasi. Hanya dibaca."] },
+      akun_mencurigakan: { title: "Akun mencurigakan", steps: [
+        "Klik Ambil data terbaru.",
+        "Lihat perangkat_ditolak: perangkat lain yang mencoba memakai akun ini.",
+        "Tegur dulu lewat WhatsApp atau email. Kalau berlanjut, klik baris akun lalu Bekukan akun."] },
       log_perubahan: { title: "Log perubahan", steps: ["Semua perubahan lewat menu dan AI.", "Jangan diubah."] },
       json_builder: { title: "json_builder", steps: ["Rumus aturan ujian. Jangan diedit."] },
     };
@@ -264,6 +269,11 @@
         if (c.sheet === "t_feedback_soal") extra = `<div class="btns">${c.item ? btn('data-act="reported"', "Lihat soal", "primary") : ""}${btn('data-run="importReports" data-arg="t_feedback_soal" data-wait="1"', "Ambil laporan terbaru")}</div>`;
         if (["t_paket_ujian", "t_promo", "t_referral_config"].includes(c.sheet)) extra = `<div class="btns">${btn('data-act="sales"', "Buka Penjualan & Promo", "primary")}</div>`;
         if (c.sheet === "rekap_pembayaran") extra = `<div class="btns">${btn('data-run="importReports" data-arg="t_log_transaksi" data-wait="1"', "Ambil penjualan terbaru", "primary")}</div>`;
+        if (c.sheet === "akun_mencurigakan") {
+          const acct = c.item ? `<p class="sub"><b>${esc(c.item.nama || c.item.email)}</b> · ${esc(c.item.email)} · ${c.item.frozen ? "Dibekukan" : "Aktif"}</p>` : "";
+          const toggle = c.item ? (c.item.frozen ? btn('data-act="unfreeze"', "Aktifkan lagi", "primary") : btn('data-act="freeze"', "Bekukan akun", "danger")) : "";
+          extra = `${acct}<div class="btns">${toggle}${btn('data-run="importReports" data-arg="rekap_akun" data-wait="1"', "Ambil data terbaru", c.item ? "" : "primary")}</div>`;
+        }
         html = `<h2>${esc(info.title)}</h2>${about(c.sheet)}${info.note ? `<p class="sub">${esc(info.note)}</p>` : ""}${desc(c)}${extra}<div class="msg" id="ctxMsg" role="status"></div>${columns(c)}${steps(info.steps)}`;
       } else {
         html = `<h2>${esc(c.sheet)}</h2><p class="sub">Pilih tugas di bawah.</p>`;
@@ -328,6 +338,15 @@
         if (act === "blog") return await run("previewBlogAtRow", ctx.row);
         if (act === "sales") return await run("showSalesDialogAtRow", ctx.sheet, ctx.row);
         if (act === "reported") return await run("showQuestionBrowser", { filter: "semua", focusId: ctx.item.id });
+        if (act === "freeze" || act === "unfreeze") {
+          if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = act === "freeze" ? "Yakin bekukan?" : "Yakin aktifkan?"; return; }
+          b.disabled = true;
+          say("ctxMsg", "Menyimpan…");
+          await run("setAccountFrozenAtRow", ctx.row, act === "freeze");
+          lastKey = "";
+          say("ctxMsg", act === "freeze" ? "Akun dibekukan di aplikasi." : "Akun aktif lagi di aplikasi.", "ok");
+          return;
+        }
         if (act === "retire" && b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Yakin arsipkan?"; return; }
         busy = true;
         b.disabled = true;

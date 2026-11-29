@@ -11,6 +11,7 @@ export async function handleExport(request, env) {
       "t_blogs",
       "t_sla",
       "t_referral_config",
+      "rekap_akun",
     ];
 
     if (!allowedTables.includes(table)) {
@@ -31,6 +32,30 @@ export async function handleExport(request, env) {
         FROM t_log_transaksi
         WHERE status = 'SUCCESS'
         GROUP BY date(created_at), paket, kode_promo
+      `;
+      const result = await env.DB.prepare(sql).all();
+      return Response.json({ success: true, result: result.results });
+    }
+
+    // Accounts showing signs of sharing in the last 30 days (device limit refusals,
+    // repeated device removals) and every frozen account. Read-only report.
+    if (table === "rekap_akun") {
+      const sql = `
+        SELECT
+          u.email,
+          u.nama,
+          CASE WHEN u.dibekukan THEN 1 ELSE 0 END AS dibekukan,
+          (SELECT COUNT(*) FROM t_user_perangkat p WHERE p.email = u.email) AS perangkat_terdaftar,
+          COUNT(DISTINCT CASE WHEN l.aksi IN ('tolak_mulai', 'tolak_review') THEN l.device_id END) AS perangkat_ditolak,
+          SUM(CASE WHEN l.aksi = 'tolak_mulai' THEN 1 ELSE 0 END) AS tolak_mulai,
+          SUM(CASE WHEN l.aksi = 'tolak_review' THEN 1 ELSE 0 END) AS tolak_pembahasan,
+          SUM(CASE WHEN l.aksi = 'hapus' THEN 1 ELSE 0 END) AS hapus_perangkat,
+          MAX(l.waktu) AS terakhir
+        FROM t_users u
+        LEFT JOIN t_log_perangkat l ON l.email = u.email AND l.hari >= date('now', '-30 day')
+        GROUP BY u.email
+        HAVING perangkat_ditolak > 0 OR hapus_perangkat >= 2 OR u.dibekukan
+        ORDER BY u.dibekukan DESC, perangkat_ditolak DESC, tolak_mulai + tolak_pembahasan DESC
       `;
       const result = await env.DB.prepare(sql).all();
       return Response.json({ success: true, result: result.results });

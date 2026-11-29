@@ -179,7 +179,7 @@ Read `.cache/snapshot.json` for the raw rows.
 | Difficulty band short | coverage line for a band shows `WRITE n` while the total is enough | App back-fills with other difficulties |
 | Scoring mismatch | section `GRADASI` but its questions have one-letter keys, or the reverse (validator) | Wrong scores |
 | Duration out of range | `durasi_detik / total jumlah` under 30 s or over 300 s per question | Probably a typo (minutes typed as seconds) |
-| Flags | more than one `featured`; `free_trial` on a long full paket; `subscriber_only` on a free trial | Ask the owner |
+| Flags | more than one `featured`; `free_trial` on a long full paket; `subscriber_only` (shown in the app as **Latihan Singkat**: no quota, masa aktif only) on a free trial | Ask the owner |
 
 ### 3. Align paket and questions
 

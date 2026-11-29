@@ -237,7 +237,7 @@
           <label><input type="checkbox" id="aktif"${e.status_aktif ? " checked" : ""}> Aktif</label>
           <label><input type="checkbox" id="trial"${e.free_trial ? " checked" : ""}> Gratis dicoba</label>
           <label><input type="checkbox" id="featured"${e.featured ? " checked" : ""}> Ditonjolkan</label>
-          <label><input type="checkbox" id="subs"${e.subscriber_only ? " checked" : ""}> Khusus pelanggan</label>
+          <label><input type="checkbox" id="subs"${e.subscriber_only ? " checked" : ""}> Latihan singkat (tidak memakai kuota)</label>
         </div>
         <h3>Bagian soal</h3>
         <table>
@@ -310,7 +310,7 @@
       const badges = [
         `<span class="badge${e.status_aktif ? " on" : ""}">${e.status_aktif ? "Paket aktif" : "Paket nonaktif"}</span>`,
         e.free_trial ? `<span class="badge flag">Free trial</span>` : "",
-        e.subscriber_only ? `<span class="badge flag">Subscriber only</span>` : "",
+        e.subscriber_only ? `<span class="badge flag">Latihan singkat</span>` : "",
         e.featured ? `<span class="badge flag">Featured</span>` : "",
       ].join("");
       const isi = e.sections.length

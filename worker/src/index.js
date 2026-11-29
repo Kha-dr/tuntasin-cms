@@ -1,5 +1,6 @@
 import { handleImport } from './routes/import.js';
 import { handleExport } from './routes/export.js';
+import { handleFreeze } from './routes/freeze.js';
 import { verifyAccess } from './access.js';
 
 export default {
@@ -21,6 +22,10 @@ export default {
 
     if (request.method === 'POST' && path === '/export') {
       return handleExport(request, env);
+    }
+
+    if (request.method === 'POST' && path === '/freeze') {
+      return handleFreeze(request, env);
     }
 
     return new Response('Not Found', { status: 404 });

@@ -31,6 +31,7 @@ The tabs have plain names. The developer and the AI use the table names on the r
 | Janji Layanan | `t_sla` |
 | Laporan Soal | `t_feedback_soal` |
 | Rekap Penjualan | `rekap_pembayaran` |
+| Akun Mencurigakan | `akun_mencurigakan` |
 | Log Perubahan | `log_perubahan` |
 
 ## Rules that keep the app working

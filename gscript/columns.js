@@ -33,7 +33,7 @@ const COLUMN_HELP = {
     status_aktif: ["1 = aktif, 0 = nonaktif.", "Hanya paket aktif yang tampil dan bisa dikerjakan pengguna."],
     deskripsi: ["Ringkasan paket, boleh Markdown.", "Tampil di kartu dan halaman info tryout."],
     featured: ["1 = Featured.", "Paket disorot di dashboard pengguna."],
-    subscriber_only: ["1 = khusus pelanggan.", "Hanya pengguna dengan langganan aktif yang bisa mulai. Pemakai kuota satuan ditolak."],
+    subscriber_only: ["1 = latihan singkat (tidak memakai kuota).", "Bisa dikerjakan selama masa aktif. Pengguna yang hanya punya kuota tidak bisa memulainya, supaya kuotanya tidak habis untuk latihan pendek. Di aplikasi tampil sebagai Latihan Singkat."],
     free_trial: ["1 = bisa dicoba gratis.", "Pengguna dengan akun Google bisa mengerjakan tanpa kuota, satu kali saja untuk semua paket free trial."],
   },
   rule_komposisi__t_blueprint_ujian: {
@@ -101,6 +101,17 @@ const COLUMN_HELP = {
     jumlah: ["Jumlah transaksi sukses.", "Hanya dibaca."],
     paket: ["Paket yang dibeli.", "Hanya dibaca."],
     kode_promo: ["Kode promo yang dipakai (kosong = tanpa promo).", "Hanya dibaca."],
+  },
+  akun_mencurigakan: {
+    email: ["Email akun.", "Hanya dibaca. Data pribadi: jangan dibagikan."],
+    nama: ["Nama akun.", "Hanya dibaca."],
+    dibekukan: ["1 = akun dibekukan.", "Akun beku tetap bisa masuk, tapi tidak bisa memulai tryout atau membuka pembahasan. Ubah lewat tombol di panel, bukan di sel ini."],
+    perangkat_terdaftar: ["Perangkat yang boleh memulai tryout dan membuka pembahasan (maksimal 2).", "Hanya dibaca."],
+    perangkat_ditolak: ["Perangkat lain yang mencoba memulai tryout atau membuka pembahasan dalam 30 hari terakhir.", "Tanda paling kuat akun dipakai bersama. Hanya dibaca."],
+    tolak_mulai: ["Berapa kali perangkat lain ditolak saat memulai tryout (dihitung per perangkat per hari).", "Hanya dibaca."],
+    tolak_pembahasan: ["Berapa kali perangkat lain ditolak saat membuka pembahasan (per perangkat per hari).", "Hanya dibaca."],
+    hapus_perangkat: ["Berapa kali pemilik menghapus perangkat dalam 30 hari (maksimal 1x per 7 hari).", "Sering menghapus bisa berarti perangkat dipakai bergantian. Hanya dibaca."],
+    terakhir: ["Waktu kejadian terakhir.", "Hanya dibaca."],
   },
 };
 

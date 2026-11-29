@@ -23,7 +23,7 @@ Whatever the first message is (even "hi"), do this first:
      6. Arsipkan soal yang salah atau dobel
      7. Cek masalah (sheet, database, aplikasi) dan perbaiki
      8. Jelaskan isi sheet: tab, kolom, warna, menu **TuntasIn**
-   - **Yang tidak bisa saya lakukan**: one line: mengubah harga, promo, atau blog; menghapus baris; menghapus data dari aplikasi.
+   - **Yang tidak bisa saya lakukan**: one line: mengubah harga, promo, atau blog; membekukan akun; menghapus baris; menghapus data dari aplikasi.
    - End with: "Mau mulai dari saran saya, atau nomor lain?"
 
 If the first message is already a concrete task, still run the status, give the short summary, then do the task.
@@ -102,6 +102,7 @@ The sheet shows friendly tab names; commands, drafts files and `CMS_GUIDE.md` us
 | Janji Layanan | `t_sla` |
 | Laporan Soal | `t_feedback_soal` |
 | Rekap Penjualan | `rekap_pembayaran` |
+| Akun Mencurigakan | `akun_mencurigakan` (imported as `rekap_akun`) |
 | Log Perubahan | `log_perubahan` |
 
 ## Explaining the sheet
@@ -127,6 +128,7 @@ Explain like to someone new: what it is, an example, and what to click. No code,
 | `t_sla` | Service promises shown on the site | Human | Within 1 hour |
 | `t_feedback_soal` | Student reports on questions (Import only). Click `id_soal` to jump to the question | Read-only | - |
 | `rekap_pembayaran` | Daily payment summary (Import only) | Read-only | - |
+| `akun_mencurigakan` | Accounts that look shared in the last 30 days (other devices refused at the 2-device limit, repeated device removals) and every frozen account (Import only). Panel button **Bekukan akun** / **Aktifkan lagi** | Humans only: the AI never freezes or unfreezes. Explain the columns and suggest warning the user first | Immediately (a frozen account can log in, but cannot start tryouts or open pembahasan) |
 | `log_perubahan` | Every edit made by the AI: time, row, column, old → new | Automatic | - |
 | `json_builder` (hidden) | Formulas that build `rule_komposisi` | Never touch | - |
 | `Master Soal`, `Timeline`, `Website`, `Marketing` | Team notes (official category list, CPNS schedule, product to-dos). Light grey tabs | Humans | Never sent |
@@ -140,7 +142,7 @@ The **TuntasIn panel** (right side) opens with the sheet and follows the active 
 - **View Soal**: one question window (opens on Belum aktif when there are inactive questions) with filters Belum aktif / Aktif / Arsip / Semua, app-identical preview, and per-state buttons (**Setujui**, **Arsipkan**, **Aktifkan lagi**, **Edit**). Archive = status 0 + row hidden. There is no add-question form: new questions come only through you (`sheet:push`).
 - **Atur Paket Tryout**: one form for an exam and its question sections (kategori, jumlah, plain-language difficulty and scoring presets, live "Tersedia" count). It writes `t_blueprint_ujian` and the rules tab; it refuses to activate an exam that lacks questions, and lists rules that have no exam so they can be turned into one.
 - **Penjualan & Promo**: one dialog with tabs Harga Paket / Kode Promo / Aturan Referral. Each row is described in plain words; **Edit** opens a checked form. Humans only: you cannot change these tabs, so point the user here.
-- Importing from the app is a button in that tab's panel: **Ambil laporan terbaru** on `t_feedback_soal`, **Ambil penjualan terbaru** on `rekap_pembayaran`.
+- Importing from the app is a button in that tab's panel: **Ambil laporan terbaru** on `t_feedback_soal`, **Ambil penjualan terbaru** on `rekap_pembayaran`, **Ambil data terbaru** on `akun_mencurigakan`. That tab's panel also has **Bekukan akun** / **Aktifkan lagi** for the selected row (two clicks to confirm, logged in Log Perubahan).
 - **Kirim ke aplikasi**: compares every app tab with the app, shows what changed (new / changed / deleted), sends only those, then checks the app matches. The one button every workflow ends with.
 - **Pengaturan → Sinkron manual per tab**: the old per-tab import/export sidebar, for rare cases.
 - **Cek kesehatan sekarang**: lists problems that break a tryout.

@@ -92,7 +92,7 @@ function describeRow_(sheetName, get, ss) {
     const id = String(get("id_jenis")).trim();
     const rules = readTable_(getTab_(ss, "rule_komposisi__t_blueprint_ujian")).rows.filter((r) => String(r.id_jenis).trim() === id);
     const total = rules.reduce((a, r) => a + (Number(r.jumlah) || 0), 0);
-    const flags = [on_(get("status_aktif")) ? "Paket aktif" : "Paket nonaktif", on_(get("free_trial")) ? "Free trial" : "", on_(get("subscriber_only")) ? "Subscriber only" : "", on_(get("featured")) ? "Featured" : ""].filter(Boolean).join(", ");
+    const flags = [on_(get("status_aktif")) ? "Paket aktif" : "Paket nonaktif", on_(get("free_trial")) ? "Free trial" : "", on_(get("subscriber_only")) ? "Latihan singkat" : "", on_(get("featured")) ? "Featured" : ""].filter(Boolean).join(", ");
     const parts = rules.length ? `${rules.length} bagian, ${total} soal` : "belum ada bagian soal";
     return `${get("nama_ujian") || id}: ${Math.round(num("durasi_detik") / 60)} menit, ${parts}. ${flags}.`;
   }

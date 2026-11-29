@@ -78,6 +78,11 @@ function importFromD1(table, offset, limit) {
   return fetchWorker("/export", payload);
 }
 
+/** Freezes or unfreezes one account (t_users.dibekukan only). */
+function setAccountFrozen_(email, frozen) {
+  return fetchWorker("/freeze", { email: email, dibekukan: !!frozen });
+}
+
 /**
  * Exports data to a D1 table using batch operations.
  */

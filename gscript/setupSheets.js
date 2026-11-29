@@ -224,7 +224,7 @@ function protectFormulaAreas_(ss) {
 // (orange), website (teal), log (grey), team notes (light grey).
 const TAB_GROUPS = [
   { color: "#6aa84f", tabs: ["t_bank_soal", "t_blueprint_ujian", "rule_komposisi__t_blueprint_ujian", "t_feedback_soal"] },
-  { color: "#e69138", tabs: ["t_paket_ujian", "t_promo", "t_referral_config", "rekap_pembayaran"] },
+  { color: "#e69138", tabs: ["t_paket_ujian", "t_promo", "t_referral_config", "rekap_pembayaran", "akun_mencurigakan"] },
   { color: "#45818e", tabs: ["t_blogs", "t_sla"] },
   { color: "#999999", tabs: ["log_perubahan"] },
 ];

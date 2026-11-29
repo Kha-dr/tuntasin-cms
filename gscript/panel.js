@@ -113,10 +113,30 @@ function getPanelContext() {
     out.item = { id: get("id_blog"), judul: get("judul") };
   } else if (name === "t_feedback_soal" && get("id_soal")) {
     out.item = { id: get("id_soal"), desc: describeRow_(name, raw, ss) };
+  } else if (name === "akun_mencurigakan" && get("email")) {
+    out.item = { email: get("email"), nama: get("nama"), frozen: get("dibekukan") === "1" };
   } else if (["t_paket_ujian", "t_promo", "t_referral_config"].indexOf(name) !== -1) {
     out.item = { desc: describeRow_(name, raw, ss), nama: get("nama_paket"), kode: get("kode_promo") };
   }
   return out;
+}
+
+/**
+ * Panel, Akun Mencurigakan: freezes or unfreezes the account on this row in the app,
+ * then updates the row and the change log. Humans only (not in the AI webhook).
+ */
+function setAccountFrozenAtRow(row, frozen) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = getTab_(ss, "akun_mencurigakan");
+  const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  const email = String(sh.getRange(row, headers.indexOf("email") + 1).getValue()).trim();
+  if (!email) throw new Error("Baris ini bukan akun.");
+  setAccountFrozen_(email, frozen);
+  const col = headers.indexOf("dibekukan") + 1;
+  const before = col ? sh.getRange(row, col).getValue() : "";
+  if (col) sh.getRange(row, col).setValue(frozen ? 1 : 0);
+  changeLogSheet_(ss).appendRow([new Date(), "akun_mencurigakan", email, "dibekukan", before, frozen ? 1 : 0]);
+  return { email: email, frozen: !!frozen };
 }
 
 /** Panel: the question on this row, retired or approved in one click. */
@@ -149,6 +169,7 @@ function importReports(table) {
   const all = [
     { id: "t_feedback_soal", label: "Laporan pengguna" },
     { id: "t_log_transaksi", label: "Penjualan" },
+    { id: "rekap_akun", label: "Akun mencurigakan" },
   ];
   const tables = all.filter((t) => t.id === table);
   if (!tables.length) throw new Error(`Tidak bisa mengambil ${table}.`);

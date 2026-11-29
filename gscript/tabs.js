@@ -15,6 +15,7 @@ const TAB_NAMES = {
   t_sla: "Janji Layanan",
   t_feedback_soal: "Laporan Soal",
   rekap_pembayaran: "Rekap Penjualan",
+  akun_mencurigakan: "Akun Mencurigakan",
   log_perubahan: "Log Perubahan",
 };
 

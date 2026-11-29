@@ -11,6 +11,7 @@ const TABLE_TO_SHEET_MAP = {
   t_blogs: "t_blogs",
   t_sla: "t_sla",
   t_referral_config: "t_referral_config",
+  rekap_akun: "akun_mencurigakan",
 };
 
 /**
@@ -23,6 +24,7 @@ const DATE_COLUMNS = {
   t_promo: ["batas_waktu"],
   t_blogs: ["timestamp"],
   t_feedback_soal: ["timestamp"],
+  rekap_akun: ["terakhir"],
 };
 
 /** Sheet date serial (days since 1899-12-30, wall clock in tz) -> UTC ISO string. */
@@ -45,7 +47,7 @@ function isoToSerial_(value, tz) {
 // Import clears the whole tab, which would delete the rule_komposisi formula.
 const IMPORT_BLOCKED = ["t_blueprint_ujian"];
 // D1 holds data the sheet only displays; exporting them would overwrite real records.
-const EXPORT_BLOCKED = ["t_log_transaksi", "t_feedback_soal"];
+const EXPORT_BLOCKED = ["t_log_transaksi", "t_feedback_soal", "rekap_akun"];
 
 function readChunkFromD1ToSheet(tableName, offset, limit, isFirstChunk) {
   const sheetName = TABLE_TO_SHEET_MAP[tableName];
