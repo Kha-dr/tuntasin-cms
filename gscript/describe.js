@@ -78,6 +78,39 @@ function describeRow_(sheetName, get, ss) {
     return `Teman yang memakai kode referral dapat potongan ${off}. Setiap ${Math.max(1, num("min_penggunaan") || 5)} kali kode dipakai, pemilik kode dapat ${bonus}. ${on_(get("status_aktif")) ? "Program aktif" : "Program nonaktif"}.`;
   }
 
+  if (sheetName === "t_archetype_rules") {
+    const order = get("urutan") || "100";
+    const conds = [];
+    if (get("min_accuracy") || get("max_accuracy")) conds.push(`akurasi ${get("min_accuracy") || "0"}–${get("max_accuracy") || "100"}%`);
+    if (get("min_efficiency") || get("max_efficiency")) conds.push(`efisiensi ${get("min_efficiency") || "0"}–${get("max_efficiency") || "∞"}`);
+    if (get("min_avg_views") || get("max_avg_views")) conds.push(`dilihat ${get("min_avg_views") || "0"}–${get("max_avg_views") || "∞"}x`);
+    let firstName = get("id");
+    let count = 0;
+    try {
+      const arr = JSON.parse(get("variants_json") || "[]");
+      if (Array.isArray(arr) && arr.length) {
+        count = arr.length;
+        firstName = arr[0].name || firstName;
+      }
+    } catch (e) {}
+    return `Urutan #${order} · ${firstName}${count > 1 ? ` (+${count - 1} variasi)` : ""}: ${conds.length ? conds.join(", ") : "aturan bawaan/default"}. ${on_(get("status_aktif")) ? "Aktif" : "Nonaktif"}.`;
+  }
+
+  if (sheetName === "t_insight_rules") {
+    const order = get("urutan") || "100";
+    const mode = get("mode") || "ALL";
+    const condType = get("condition_type") || "threshold";
+    const conds = [`mode ${mode}`, `kondisi ${condType}`];
+    if (get("min_ratio") || get("max_ratio")) conds.push(`rasio ${get("min_ratio") || "0"}–${get("max_ratio") || "∞"}x`);
+    if (get("min_score_pct") || get("max_score_pct")) conds.push(`skor ${get("min_score_pct") || "0"}–${get("max_score_pct") || "100"}%`);
+    let count = 0;
+    try {
+      const arr = JSON.parse(get("variants_json") || "[]");
+      if (Array.isArray(arr)) count = arr.length;
+    } catch (e) {}
+    return `Urutan #${order} · ${get("icon") || ""} ${get("id")} (${conds.join(", ")}), ${count} variasi pesan. ${on_(get("status_aktif")) ? "Aktif" : "Nonaktif"}.`;
+  }
+
   if (sheetName === "t_feedback_soal") {
     const when = get("timestamp") ? ` pada ${tanggal_(get("timestamp"), tz)}` : "";
     return `Laporan untuk soal ${get("id_soal")}${when}: "${String(get("feedback")).slice(0, 200)}"`;
@@ -92,7 +125,14 @@ function describeRow_(sheetName, get, ss) {
     const id = String(get("id_jenis")).trim();
     const rules = readTable_(getTab_(ss, "rule_komposisi__t_blueprint_ujian")).rows.filter((r) => String(r.id_jenis).trim() === id);
     const total = rules.reduce((a, r) => a + (Number(r.jumlah) || 0), 0);
-    const flags = [on_(get("status_aktif")) ? "Paket aktif" : "Paket nonaktif", on_(get("free_trial")) ? "Free trial" : "", on_(get("subscriber_only")) ? "Latihan singkat" : "", on_(get("featured")) ? "Featured" : ""].filter(Boolean).join(", ");
+    const flags = [
+      on_(get("status_aktif")) ? "Paket aktif" : "Paket nonaktif",
+      on_(get("new")) ? "Baru" : "",
+      on_(get("free_trial")) ? "Free trial" : "",
+      on_(get("subscriber_only")) ? "Latihan singkat" : "",
+      on_(get("featured")) ? "Featured" : "",
+      on_(get("fixed_questions")) ? "Soal tetap" : "",
+    ].filter(Boolean).join(", ");
     const parts = rules.length ? `${rules.length} bagian, ${total} soal` : "belum ada bagian soal";
     return `${get("nama_ujian") || id}: ${Math.round(num("durasi_detik") / 60)} menit, ${parts}. ${flags}.`;
   }

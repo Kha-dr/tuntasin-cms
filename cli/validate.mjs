@@ -12,6 +12,13 @@ export const SERVER_COLUMNS = {
   [SOAL]: ["id", "status_aktif"],
   [BLUEPRINT]: ["rule_komposisi", "status_aktif"],
   [RULE]: [],
+  [PAKET]: [],
+  t_promo: [],
+  t_referral_config: [],
+  t_blogs: [],
+  t_sla: [],
+  t_archetype_rules: ["status_aktif"],
+  t_insight_rules: ["status_aktif"],
 };
 
 // Columns that identify a row for an update. They cannot be changed by one.
@@ -19,6 +26,13 @@ export const KEY_COLUMNS = {
   [SOAL]: ["id"],
   [BLUEPRINT]: ["id_jenis"],
   [RULE]: ["id_jenis", "kategori"],
+  [PAKET]: ["id_paket"],
+  t_promo: ["id"],
+  t_referral_config: ["id"],
+  t_blogs: ["id_blog"],
+  t_sla: ["id"],
+  t_archetype_rules: ["id"],
+  t_insight_rules: ["id"],
 };
 
 const SOAL_REQUIRED = [
@@ -32,7 +46,11 @@ const OPTION_PREFIX = /^\s*\(?[A-Ea-e][.)]\s+/;
 
 const str = (v) => (v === null || v === undefined ? "" : String(v).trim());
 const isInt = (v) => /^-?\d+$/.test(str(v));
-const isActive = (row) => str(row.status_aktif) === "1" || str(row.status_aktif).toUpperCase() === "TRUE";
+const isFiniteKesulitan = (v) => {
+  const s = str(v);
+  return s !== "" && Number.isFinite(Number(s));
+};
+export const isActive = (row) => str(row?.status_aktif) === "1" || str(row?.status_aktif).toUpperCase() === "TRUE";
 const normText = (s) => str(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 // Same stem with different options is legitimate (e.g. picture questions), so compare both.
 const soalKey = (r) => (str(r.soal) ? normText([r.soal, ...OPTION_COLS.map((c) => r[c])].join(" ")) : "");
@@ -90,6 +108,209 @@ function keyType(raw) {
   return null;
 }
 
+function evaluateRuleStock(bp, ruleRow, activeSoal, pendingSoal = []) {
+  const kat = str(ruleRow.kategori);
+  const jumlah = Number(ruleRow.jumlah);
+  const k = parseKesulitan(ruleRow.kesulitan);
+  if (!kat || !isInt(ruleRow.jumlah) || jumlah <= 0 || k.error) return null;
+  const isFixed = isActive({ status_aktif: bp.fixed_questions });
+  const inCat = activeSoal.filter((s) => matchesKategori(str(s.kategori), kat));
+  const pending = pendingSoal.filter((s) => matchesKategori(str(s.kategori), kat)).length;
+  const pendingNote = pending ? ` (+${pending} pending review)` : "";
+  const totalHave = inCat.length;
+  const totalFailed = isFixed ? totalHave !== jumlah : totalHave < jumlah;
+  const totalDetail = isFixed
+    ? `requires exact 1:1 (${jumlah} questions), found ${totalHave} active${pendingNote} -> fixed_questions must match rule 1:1`
+    : `needs ${jumlah} questions, only ${totalHave} active${pendingNote} -> session will be short`;
+  const bands = k.bands.map((b) => {
+    const need = Math.round((b.pct / 100) * jumlah);
+    const have = inCat.filter((s) => isFiniteKesulitan(s.kesulitan) && b.test(Number(s.kesulitan))).length;
+    const failed = isFixed ? have !== need : have < need;
+    const detail = isFixed
+      ? `requires exact 1:1 (${need}), found ${have} active${pendingNote} -> fixed_questions must match rule 1:1`
+      : `needs ${need}, only ${have} active${pendingNote} -> matching questions do not meet rule`;
+    return { pct: b.pct, cond: b.cond, need, have, failed, detail };
+  });
+  return {
+    id: str(bp.id_jenis),
+    namaUjian: str(bp.nama_ujian),
+    kategori: kat,
+    jumlah,
+    isFixed,
+    pending,
+    pendingNote,
+    totalHave,
+    totalFailed,
+    totalDetail,
+    bands,
+  };
+}
+
+function didMetricRegress(isFixed, need, beforeEval, beforeHave, afterHave) {
+  if (isFixed ? afterHave === need : afterHave >= need) return false;
+  if (!beforeEval) return true;
+  const beforeFailed = isFixed ? beforeHave !== need : beforeHave < need;
+  if (!beforeFailed) return true;
+  if (afterHave < need && afterHave < beforeHave) return true;
+  if (isFixed && afterHave > need && afterHave > beforeHave) return true;
+  return false;
+}
+
+function snapshotTableRows(snapshot, name) {
+  const sheet = snapshot?.sheets?.[name];
+  if (!sheet) return [];
+  const key = sheet.headers?.[0];
+  return (sheet.rows ?? []).filter((r) => !key || str(r[key]) !== "");
+}
+
+/**
+ * Simulates retiring `ids` (setting status_aktif = 0) against all active blueprints.
+ * Returns { unknownIds, issues }.
+ */
+export function simulateRetire(snapshot, ids) {
+  const wanted = [...new Set((ids ?? []).map((x) => str(x)).filter(Boolean))];
+  const soalRows = snapshotTableRows(snapshot, SOAL);
+  const bpRows = snapshotTableRows(snapshot, BLUEPRINT);
+  const ruleRows = snapshotTableRows(snapshot, RULE);
+
+  const byId = new Map(soalRows.map((r) => [str(r.id), r]));
+  const unknownIds = wanted.filter((id) => !byId.has(id));
+  const wantedSet = new Set(wanted);
+
+  const beforeActive = soalRows.filter(isActive);
+  const afterActive = soalRows.filter((r) => !wantedSet.has(str(r.id)) && isActive(r));
+  const pendingAfter = soalRows.filter((r) => wantedSet.has(str(r.id)) || !isActive(r));
+
+  const issues = [];
+  for (const bp of bpRows) {
+    if (!isActive(bp)) continue;
+    const idJenis = str(bp.id_jenis);
+    const bpLabel = str(bp.nama_ujian) ? `${idJenis} (${str(bp.nama_ujian)})` : idJenis;
+    const ownRules = ruleRows.filter((r) => str(r.id_jenis) === idJenis);
+    for (const ruleRow of ownRules) {
+      const beforeEval = evaluateRuleStock(bp, ruleRow, beforeActive);
+      const afterEval = evaluateRuleStock(bp, ruleRow, afterActive, pendingAfter);
+      if (!afterEval) continue;
+      if (didMetricRegress(afterEval.isFixed, afterEval.jumlah, beforeEval, beforeEval?.totalHave ?? 0, afterEval.totalHave)) {
+        const modeNote = afterEval.isFixed ? " (fixed_questions 1:1)" : "";
+        issues.push({
+          id_jenis: idJenis,
+          kategori: afterEval.kategori,
+          type: "total",
+          need: afterEval.jumlah,
+          beforeHave: beforeEval.totalHave,
+          afterHave: afterEval.totalHave,
+          message: `Blueprint aktif ${bpLabel} · aturan "${afterEval.kategori}"${modeNote}: butuh ${afterEval.jumlah} soal aktif, tersisa ${afterEval.totalHave} (sebelumnya ${beforeEval.totalHave})`,
+        });
+      }
+      for (let i = 0; i < afterEval.bands.length; i++) {
+        const ab = afterEval.bands[i];
+        const bb = beforeEval?.bands?.[i];
+        if (didMetricRegress(afterEval.isFixed, ab.need, beforeEval, bb?.have ?? 0, ab.have)) {
+          const modeNote = afterEval.isFixed ? " (fixed_questions 1:1)" : "";
+          issues.push({
+            id_jenis: idJenis,
+            kategori: afterEval.kategori,
+            type: "band",
+            band: `${ab.pct}%:${ab.cond}`,
+            need: ab.need,
+            beforeHave: bb.have,
+            afterHave: ab.have,
+            message: `Blueprint aktif ${bpLabel} · aturan "${afterEval.kategori}" band ${ab.pct}%:${ab.cond}${modeNote}: butuh ${ab.need} soal aktif, tersisa ${ab.have} (sebelumnya ${bb.have})`,
+          });
+        }
+      }
+    }
+  }
+  return { unknownIds, issues };
+}
+
+/**
+ * Checks whether active blueprints in `snapshot` have sufficient active questions
+ * before exporting `t_bank_soal` or `t_blueprint_ujian`.
+ */
+export function checkExportCapacity(snapshot, { tables = [], ids } = {}) {
+  const scope = tables?.length ? tables : [SOAL, BLUEPRINT];
+  const touchesContent = scope.includes(SOAL) || scope.includes(BLUEPRINT);
+  if (!touchesContent) return { errors: [] };
+
+  const soalRows = snapshotTableRows(snapshot, SOAL);
+  const bpRows = snapshotTableRows(snapshot, BLUEPRINT);
+  const ruleRows = snapshotTableRows(snapshot, RULE);
+  const errors = [];
+
+  if (ids?.length) {
+    const soalById = new Map(soalRows.map((r) => [str(r.id), r]));
+    const missing = ids.filter((id) => !soalById.has(str(id)));
+    if (missing.length) {
+      errors.push(`t_bank_soal: id ${missing.join(", ")} tidak ditemukan di sheet`);
+      return { errors };
+    }
+    // Partial export: block only if an exported inactive/changed question leaves an active blueprint short in the sheet.
+    const activeSoal = soalRows.filter(isActive);
+    const pendingSoal = soalRows.filter((r) => !isActive(r));
+    const pickedInactive = ids.map((id) => soalById.get(str(id))).filter((r) => r && !isActive(r));
+    if (!pickedInactive.length) return { errors };
+    for (const bp of bpRows) {
+      if (!isActive(bp)) continue;
+      const idJenis = str(bp.id_jenis);
+      const bpLabel = str(bp.nama_ujian) ? `${idJenis} (${str(bp.nama_ujian)})` : idJenis;
+      const ownRules = ruleRows.filter((r) => str(r.id_jenis) === idJenis);
+      for (const ruleRow of ownRules) {
+        const ev = evaluateRuleStock(bp, ruleRow, activeSoal, pendingSoal);
+        if (!ev) continue;
+        const touchesRule = pickedInactive.some((q) => matchesKategori(str(q.kategori), ev.kategori));
+        if (!touchesRule) continue;
+        if (ev.totalFailed) {
+          errors.push(`Blueprint aktif ${bpLabel} · "${ev.kategori}": ${ev.totalDetail}`);
+        } else {
+          for (const b of ev.bands) {
+            if (b.failed) errors.push(`Blueprint aktif ${bpLabel} · "${ev.kategori}" band ${b.pct}%:${b.cond}: ${b.detail}`);
+          }
+        }
+      }
+    }
+    return { errors };
+  }
+
+  const activeSoal = soalRows.filter(isActive);
+  const pendingSoal = soalRows.filter((r) => !isActive(r));
+  for (const bp of bpRows) {
+    if (!isActive(bp)) continue;
+    const idJenis = str(bp.id_jenis);
+    const bpLabel = str(bp.nama_ujian) ? `${idJenis} (${str(bp.nama_ujian)})` : idJenis;
+    if (str(bp.rule_komposisi).startsWith("#")) {
+      errors.push(`Blueprint aktif ${bpLabel}: kolom rule_komposisi error (${str(bp.rule_komposisi)})`);
+      continue;
+    }
+    const ownRules = ruleRows.filter((r) => str(r.id_jenis) === idJenis);
+    if (!ownRules.length) {
+      errors.push(`Blueprint aktif ${bpLabel} tidak memiliki aturan soal (rule_komposisi = [])`);
+      continue;
+    }
+    for (const ruleRow of ownRules) {
+      const k = parseKesulitan(ruleRow.kesulitan);
+      if (k.error) {
+        errors.push(`Blueprint aktif ${bpLabel} · "${str(ruleRow.kategori)}": kesulitan tidak valid (${k.error})`);
+        continue;
+      }
+      const ev = evaluateRuleStock(bp, ruleRow, activeSoal, pendingSoal);
+      if (!ev) {
+        errors.push(`Blueprint aktif ${bpLabel}: aturan tidak valid (${str(ruleRow.kategori)})`);
+        continue;
+      }
+      if (ev.totalFailed) {
+        errors.push(`Blueprint aktif ${bpLabel} · "${ev.kategori}": ${ev.totalDetail}`);
+      } else {
+        for (const b of ev.bands) {
+          if (b.failed) errors.push(`Blueprint aktif ${bpLabel} · "${ev.kategori}" band ${b.pct}%:${b.cond}: ${b.detail}`);
+        }
+      }
+    }
+  }
+  return { errors };
+}
+
 /**
  * snapshot: { sheets: { name: { headers, rows } } } from the webhook.
  * drafts: null to audit the snapshot itself, or { sheetName: [rowObjects] } of new
@@ -100,6 +321,11 @@ export function validate(snapshot, drafts = null) {
   const errors = [];
   const warnings = [];
   const draftMode = drafts !== null;
+  const origRows = {
+    [SOAL]: snapshotTableRows(snapshot, SOAL),
+    [BLUEPRINT]: snapshotTableRows(snapshot, BLUEPRINT),
+    [RULE]: snapshotTableRows(snapshot, RULE),
+  };
   // Copy row lists: updates swap an existing row for its edited version.
   const sheets = Object.fromEntries(
     Object.entries(snapshot.sheets).map(([n, s]) => [n, { ...s, rows: [...(s.rows ?? [])] }]),
@@ -124,23 +350,32 @@ export function validate(snapshot, drafts = null) {
       }
       const keys = KEY_COLUMNS[name];
       const headers = sheets[name]?.headers ?? [];
-      const blocked = keys.concat(SERVER_COLUMNS[name]);
       list.forEach((u, i) => {
         const where = `updates.${name}[${i}]`;
         const missingKey = keys.filter((k) => str(u?.[k]) === "");
         if (missingKey.length) return errors.push(`${where}: needs ${missingKey.join(" and ")} to find the row`);
         if (!u.set || typeof u.set !== "object" || !Object.keys(u.set).length) return errors.push(`${where}: "set" must list the columns to change`);
+        const blocked = keys.concat(
+          u.allowStatus ? SERVER_COLUMNS[name].filter((c) => c !== "status_aktif") : SERVER_COLUMNS[name]
+        );
         const keyDesc = keys.map((k) => `${k}=${str(u[k])}`).join(", ");
         const bad = Object.keys(u.set).filter((c) => !headers.includes(c) || blocked.includes(c));
         if (bad.length) return errors.push(`${where} (${keyDesc}): cannot change ${bad.map((c) => `"${c}"`).join(", ")}`);
         const rows = sheets[name].rows;
-        const matches = rows.filter((r) => keys.every((k) => str(r[k]) === str(u[k])));
+        const extraKeys =
+          name === RULE && str(u.kesulitan) !== "" ? keys.concat(["kesulitan"]) : keys;
+        const matches =
+          str(u._row) !== ""
+            ? rows.filter((r) => String(r._row) === str(u._row) && extraKeys.every((k) => str(r[k]) === str(u[k])))
+            : rows.filter((r) => extraKeys.every((k) => str(r[k]) === str(u[k])));
         if (matches.length !== 1) return errors.push(`${where} (${keyDesc}): ${matches.length ? "matches several rows" : "no such row"}`);
         const orig = matches[0];
         rows.splice(rows.indexOf(orig), 1);
-        const merged = { ...orig, ...u.set, _label: `${name} update (${keyDesc})`, _draft: true, _update: true, _setCols: Object.keys(u.set), _key: Object.fromEntries(keys.map((k) => [k, orig[k]])) };
-        // The webhook sends edited questions and exams back to review.
-        if (headers.includes("status_aktif")) merged.status_aktif = 0;
+        const keyObj = Object.fromEntries(keys.map((k) => [k, orig[k]]));
+        if (str(u._row) !== "") keyObj._row = Number(u._row);
+        if (name === RULE && str(u.kesulitan) !== "") keyObj.kesulitan = orig.kesulitan;
+        const merged = { ...orig, ...u.set, _label: `${name} update (${keyDesc})`, _draft: true, _update: true, _setCols: Object.keys(u.set), _key: keyObj };
+        if (headers.includes("status_aktif") && !u.allowStatus) merged.status_aktif = 0;
         (clean[name] ||= []).push(merged);
       });
     }
@@ -196,7 +431,7 @@ export function validate(snapshot, drafts = null) {
     if (!str(r.nama_ujian)) errors.push(`${L}: nama_ujian is empty`);
     if (!isInt(r.durasi_detik) || Number(r.durasi_detik) <= 0) errors.push(`${L}: durasi_detik must be a positive integer`);
     if (!r._draft && !["0", "1"].includes(str(r.status_aktif))) errors.push(`${L}: status_aktif must be 0 or 1`);
-    for (const flag of ["free_trial", "featured", "subscriber_only"]) {
+    for (const flag of ["free_trial", "featured", "subscriber_only", "new", "fixed_questions"]) {
       if (str(r[flag]) !== "" && !["0", "1"].includes(str(r[flag]))) {
         errors.push(`${L}: ${flag} must be 0 or 1`);
       }
@@ -229,9 +464,11 @@ export function validate(snapshot, drafts = null) {
   for (const [id, r] of bpIds) {
     const hasRules = parsedRules.some((p) => p.id === id);
     if (hasRules) continue;
-    if (r._draft) warnings.push(`${label(BLUEPRINT, r)}: "${id}" has no rules yet`);
-    else if (isActive(r)) crossIssue(`${label(BLUEPRINT, r)}: active blueprint "${id}" has no rules (rule_komposisi = [])`, true);
-    else if (!draftMode) warnings.push(`${label(BLUEPRINT, r)}: inactive blueprint "${id}" has no rules`);
+    if (r._draft && !(r._update && isActive(r))) warnings.push(`${label(BLUEPRINT, r)}: "${id}" has no rules yet`);
+    else if (isActive(r)) {
+      const target = r._draft || !draftMode ? errors : warnings;
+      target.push(`${label(BLUEPRINT, r)}: active blueprint "${id}" has no rules (rule_komposisi = [])`);
+    } else if (!draftMode) warnings.push(`${label(BLUEPRINT, r)}: inactive blueprint "${id}" has no rules`);
   }
 
   // ---- t_bank_soal
@@ -327,26 +564,52 @@ export function validate(snapshot, drafts = null) {
   }
 
   // ---- capacity: can generateSession() fill every rule from active questions?
-  const activeSoal = existing(SOAL).filter(isActive);
+  const activeSoal = all(SOAL).filter(isActive);
   const pendingSoal = all(SOAL).filter((r) => !isActive(r));
+  const beforeActiveSoal = draftMode ? origRows[SOAL].filter(isActive) : [];
+  const beforeBpById = draftMode ? new Map(origRows[BLUEPRINT].map((r) => [str(r.id_jenis), r])) : null;
   for (const p of parsedRules) {
     const bp = bpIds.get(p.id);
     if (!bp || !p.bands || !p.kategori || !(p.jumlah > 0)) continue;
     const relevant = !draftMode || bp._draft || p.row._draft || isActive(bp);
     if (!relevant) continue;
     const L = label(RULE, p.row);
-    const inCat = activeSoal.filter((s) => matchesKategori(str(s.kategori), p.kategori));
-    const pending = pendingSoal.filter((s) => matchesKategori(str(s.kategori), p.kategori)).length;
-    const pendingNote = pending ? ` (+${pending} pending review)` : "";
-    if (inCat.length < p.jumlah) {
-      crossIssue(`${L}: "${p.kategori}" needs ${p.jumlah} questions, only ${inCat.length} active${pendingNote} -> session will be short`, isActive(bp));
+    const ev = evaluateRuleStock(bp, p.row, activeSoal, pendingSoal);
+    if (!ev) continue;
+
+    if (!draftMode) {
+      if (ev.totalFailed) {
+        crossIssue(`${L}: "${p.kategori}" ${ev.totalDetail}`, isActive(bp));
+        continue;
+      }
+      for (const b of ev.bands) {
+        if (b.failed) crossIssue(`${L}: band ${b.pct}%:${b.cond} ${b.detail}`, isActive(bp));
+      }
       continue;
     }
-    for (const b of p.bands) {
-      const need = Math.round((b.pct / 100) * p.jumlah);
-      const have = inCat.filter((s) => b.test(Number(s.kesulitan))).length;
-      if (have < need) {
-        warnings.push(`${L}: band ${b.pct}%:${b.cond} needs ${need}, only ${have} active${pendingNote} -> app fills the gap with other difficulties`);
+
+    const beforeBp = beforeBpById.get(p.id);
+    const beforeRule = beforeBp && isActive(beforeBp)
+      ? origRows[RULE].find((r) => str(r.id_jenis) === p.id && str(r.kategori) === p.kategori)
+      : null;
+    const beforeEval = beforeBp && isActive(beforeBp) && beforeRule
+      ? evaluateRuleStock(beforeBp, beforeRule, beforeActiveSoal)
+      : null;
+    const forceError = Boolean(bp._draft || p.row._draft);
+    const activeBp = isActive(bp);
+
+    if (ev.totalFailed) {
+      const regressed = activeBp && (forceError || didMetricRegress(ev.isFixed, ev.jumlah, beforeEval, beforeEval?.totalHave ?? 0, ev.totalHave));
+      (regressed ? errors : warnings).push(`${L}: "${p.kategori}" ${ev.totalDetail}`);
+    }
+    for (let i = 0; i < ev.bands.length; i++) {
+      const b = ev.bands[i];
+      if (!b.failed) continue;
+      const bb = beforeEval?.bands?.[i];
+      const sameBand = bb && bb.pct === b.pct && bb.cond === b.cond ? bb : null;
+      const regressed = activeBp && (forceError || didMetricRegress(ev.isFixed, b.need, sameBand ? beforeEval : null, sameBand?.have ?? 0, b.have));
+      if (regressed || !ev.totalFailed) {
+        (regressed ? errors : warnings).push(`${L}: band ${b.pct}%:${b.cond} ${b.detail}`);
       }
     }
   }
@@ -359,12 +622,61 @@ export function validate(snapshot, drafts = null) {
       const L = label(PAKET, r);
       if (pIds.has(str(r.id_paket))) errors.push(`${L}: duplicate id_paket "${str(r.id_paket)}"`);
       pIds.add(str(r.id_paket));
-      for (const c of ["harga", "kuota", "jangka_waktu_hari", "jangka_waktu_jam"]) {
+      for (const c of ["harga", "jangka_waktu_hari", "jangka_waktu_jam"]) {
         if (str(r[c]) !== "" && (!isInt(r[c]) || Number(r[c]) < 0)) errors.push(`${L}: ${c} must be a non-negative integer or empty`);
+      }
+      if (!isInt(r.kuota) || Number(r.kuota) < 1) {
+        errors.push(`${L}: kuota must be an integer >= 1`);
       }
       if (isActive({ status_aktif: r.featured })) featured++;
     }
     if (featured > 1) errors.push(`${PAKET}: ${featured} packages have featured = 1 (max 1)`);
+
+    // ---- t_archetype_rules & t_insight_rules (human/AI-edited; audited when present)
+    const archCatchAllCols = [
+      "min_accuracy", "max_accuracy", "min_avg_views", "max_avg_views",
+      "min_efficiency", "max_efficiency", "min_change_rate", "max_change_rate",
+      "min_second_half_share", "max_second_half_share",
+    ];
+    for (const table of ["t_archetype_rules", "t_insight_rules"]) {
+      const seenIds = new Set();
+      const rows = existing(table);
+      let catchAllUrutan = Infinity;
+      if (table === "t_archetype_rules") {
+        for (const r of rows) {
+          if (isActive(r) && archCatchAllCols.every((c) => str(r[c]) === "")) {
+            catchAllUrutan = Math.min(catchAllUrutan, Number(r.urutan) || 100);
+          }
+        }
+      }
+      for (const r of rows) {
+        const L = label(table, r);
+        const rid = str(r.id);
+        if (!rid) errors.push(`${L}: missing id`);
+        else if (seenIds.has(rid)) errors.push(`${L}: duplicate id "${rid}"`);
+        seenIds.add(rid);
+        if (str(r.urutan) !== "" && !isInt(r.urutan)) errors.push(`${L}: urutan must be an integer`);
+        if (table === "t_archetype_rules" && Number(r.urutan || 100) > catchAllUrutan) {
+          warnings.push(`${L}: urutan ${r.urutan || 100} is after catch-all rule (${catchAllUrutan}) and will be shadowed`);
+        }
+        try {
+          const v = JSON.parse(str(r.variants_json) || "[]");
+          if (!Array.isArray(v) || v.length === 0) errors.push(`${L}: variants_json must be a non-empty JSON array`);
+        } catch {
+          errors.push(`${L}: variants_json is invalid JSON`);
+        }
+        if (table === "t_insight_rules") {
+          const ct = str(r.condition_type) || "threshold";
+          if (!["threshold", "blank", "first_correct_changed", "gradasi_downgrade", "left_page"].includes(ct)) {
+            errors.push(`${L}: invalid condition_type "${ct}"`);
+          }
+          const mode = str(r.mode) || "ALL";
+          if (!["ALL", "MUTLAK", "GRADASI"].includes(mode)) {
+            errors.push(`${L}: invalid mode "${mode}"`);
+          }
+        }
+      }
+    }
   }
 
   const out = {};

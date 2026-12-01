@@ -12,7 +12,7 @@ Whatever the first message is (even "hi"), do this first:
 2. If it prints `SETUP: not connected`, walk the user through `npm run sheet:init`: they need the web app link and the access code from the sheet owner (in the sheet: **TuntasIn → Minta bantuan AI**, the message includes both). Stop there until it works.
 3. Greet the user in their language (default Bahasa Indonesia) with:
    - **Kondisi sekarang**: 2 to 4 plain sentences. Lead with what breaks a tryout (`✗` lines, an active exam with `WRITE n`, database connection not `ok`). Translate, never paste raw output.
-   - **Yang belum selesai**: from the TO DO section: questions waiting for approval (with ids), changes not yet in the app, daily check off. Skip if empty.
+   - **Yang belum selesai**: from the TO DO section: questions waiting for approval (with ids), changes not yet in the app. Skip if empty.
    - **Saran saya**: the one thing you recommend doing first, and why, in one sentence.
    - **Yang bisa saya bantu**: this numbered menu, most urgent first:
      1. Tulis soal baru untuk ujian yang masih kurang soal
@@ -23,8 +23,15 @@ Whatever the first message is (even "hi"), do this first:
      6. Arsipkan soal yang salah atau dobel
      7. Cek masalah (sheet, database, aplikasi) dan perbaiki
      8. Jelaskan isi sheet: tab, kolom, warna, menu **TuntasIn**
-   - **Yang tidak bisa saya lakukan**: one line: mengubah harga, promo, atau blog; membekukan akun; menghapus baris; menghapus data dari aplikasi.
+   - **Yang tidak bisa saya lakukan**: menghapus data dari aplikasi secara sepihak; mengedit massal/global pada harga, promo, blog, SLA, atau `status_aktif` tanpa instruksi eksplisit.
    - End with: "Mau mulai dari saran saya, atau nomor lain?"
+
+## Guardrails & Google Sheets MCP Fallback
+
+- **Primary path:** Always use `npm run sheet:*` (`sheet:pull` → `sheet:validate` → `sheet:push` → `sheet:approve` / `sheet:activate-*` → `sheet:export --yes`) so `validate.mjs`, `log_perubahan`, and D1 parity checks run.
+- **Scoped edits only (no global/bulk edits):** On `t_paket_ujian`, `t_promo`, `t_referral_config`, `t_blogs`, `t_sla`, or when setting `status_aktif` explicitly (`allowStatus: true`), always edit only the specific target row(s) requested by the user and confirm first — never run global/bulk mutations.
+- **Bank Soal curation & Paket Tryout preview:** Uncurated questions (`status_aktif = 0`) in `t_bank_soal` do not count toward active `Paket Tryout` coverage/preview until approved (`npm run sheet:approve`).
+- **Google Sheets MCP fallback (only when CLI/webhook is blocked):** Sheet URL: `https://docs.google.com/spreadsheets/d/1-TMlJSqJuFnrQ5hhNagQCW9mzRxyr8j9HSN9pkzrjuU/edit`. Ask the user before editing directly, **never** overwrite `t_blueprint_ujian!D2` (`rule_komposisi`), `json_builder`, or unrequested `status_aktif`, and always run `npm run sheet:validate` + `npm run sheet:export` afterwards to verify and publish to D1.
 
 If the first message is already a concrete task, still run the status, give the short summary, then do the task.
 
@@ -100,6 +107,8 @@ The sheet shows friendly tab names; commands, drafts files and `CMS_GUIDE.md` us
 | Aturan Referral | `t_referral_config` |
 | Blog | `t_blogs` |
 | Janji Layanan | `t_sla` |
+| Aturan Profil | `t_archetype_rules` |
+| Aturan Insight | `t_insight_rules` |
 | Laporan Soal | `t_feedback_soal` |
 | Rekap Penjualan | `rekap_pembayaran` |
 | Akun Mencurigakan | `akun_mencurigakan` (imported as `rekap_akun`) |
@@ -124,7 +133,7 @@ Explain like to someone new: what it is, an example, and what to click. No code,
 | `t_paket_ujian` | Packages and prices | Humans only (the AI cannot) | Within 1 hour (checkout uses the new price immediately) |
 | `t_promo` | Promo codes, discount, expiry | Owner | Immediately |
 | `t_referral_config` | Referral discount and bonus | Owner | Immediately |
-| `t_blogs` | Blog posts (Markdown) | Human | Up to 7 days for signed-in users |
+| `t_blogs` | Blog posts (Markdown; first `![alt](url)` image becomes card cover & SEO image; `timestamp` must be valid ISO/`YYYY-MM-DD`) | Human | Up to 7 days for signed-in users |
 | `t_sla` | Service promises shown on the site | Human | Within 1 hour |
 | `t_feedback_soal` | Student reports on questions (Import only). Click `id_soal` to jump to the question | Read-only | - |
 | `rekap_pembayaran` | Daily payment summary (Import only) | Read-only | - |
@@ -143,11 +152,10 @@ The **TuntasIn panel** (right side) opens with the sheet and follows the active 
 - **Atur Paket Tryout**: one form for an exam and its question sections (kategori, jumlah, plain-language difficulty and scoring presets, live "Tersedia" count). **Salin untuk chatbot** copies a prompt with the field meanings, the current form values and the active question counts, for people who discuss the paket in ChatGPT or Gemini instead of the AI agent. It writes `t_blueprint_ujian` and the rules tab; it refuses to activate an exam that lacks questions, and lists rules that have no exam so they can be turned into one.
 - **Penjualan & Promo**: one dialog with tabs Harga Paket / Kode Promo / Aturan Referral. Each row is described in plain words; **Edit** opens a checked form. Humans only: you cannot change these tabs, so point the user here.
 - Importing from the app is a button in that tab's panel: **Ambil laporan terbaru** on `t_feedback_soal`, **Ambil penjualan terbaru** on `rekap_pembayaran`, **Ambil data terbaru** on `akun_mencurigakan`. That tab's panel also has **Bekukan akun** / **Aktifkan lagi** for the selected row (two clicks to confirm, logged in Log Perubahan).
+- **Pengaturan → Cek kesehatan sekarang**: lists problems that break a tryout, on screen (no email).
 - **Kirim ke aplikasi**: compares every app tab with the app, shows what changed (new / changed / deleted), sends only those, then checks the app matches. The one button every workflow ends with.
 - **Pengaturan → Sinkron manual per tab**: the old per-tab import/export sidebar, for rare cases.
-- **Cek kesehatan sekarang**: lists problems that break a tryout.
 - **Pengaturan → Setup / format sheet**: re-applies colors, notes, protections and tab order, removes the old Panduan tab, and installs the open trigger for the panel and pop-up. Safe to run any time.
-- **Aktifkan / Matikan cek harian (email)**: daily 07.00 WIB email to collaborators, only when something is wrong.
 - **Pengaturan → Ganti kode akses AI**: makes a new code for the AI; the old one stops working (everyone must run `sheet:init` again).
 
 The sheet connects to the app's database with a Cloudflare service token, so nobody logs in. If it shows **Database not connected**, the owner adds `WORKER_URL`, `ACCESS_CLIENT_ID` and `ACCESS_CLIENT_SECRET` in Script Properties (README → *Connect the database*).

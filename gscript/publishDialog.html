@@ -222,7 +222,7 @@
 
     $("cmpActive").addEventListener("click", () => compare([ACTIVE.id]));
     // Bank Soal is compared on its own (from its tab), never in "all".
-    const ALL_BUT_SOAL = ["t_blueprint_ujian", "t_paket_ujian", "t_promo", "t_referral_config", "t_blogs", "t_sla"];
+    const ALL_BUT_SOAL = ["t_blueprint_ujian", "t_paket_ujian", "t_promo", "t_referral_config", "t_blogs", "t_sla", "t_archetype_rules", "t_insight_rules"];
     $("cmpAll").addEventListener("click", () => compare(ALL_BUT_SOAL));
     $("back").addEventListener("click", () => { show("start"); $("send").hidden = true; });
     $("list").addEventListener("change", updateSend);

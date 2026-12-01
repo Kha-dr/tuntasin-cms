@@ -33,22 +33,32 @@ function onEdit(e) {
 
   if (name === "t_blueprint_ujian") {
     const col = 4;
-    if (r.getColumn() > col || r.getLastColumn() < col || r.getLastRow() < 2)
+    if (r.getColumn() <= col && r.getLastColumn() >= col && r.getLastRow() >= 2) {
+      const top = Math.max(r.getRow(), 2);
+      sheet.getRange(top, col, r.getLastRow() - top + 1, 1).clearContent();
+      sheet.getRange("D2").setFormula(guardedFormulas_().t_blueprint_ujian.D2);
+      if (r.getRow() === 1) sheet.getRange("D1").setValue("rule_komposisi");
+      e.source.toast(
+        "Kolom rule_komposisi otomatis dari rule_komposisi__t_blueprint_ujian.",
+        "Dibatalkan",
+        5,
+      );
       return;
-    const top = Math.max(r.getRow(), 2);
-    sheet.getRange(top, col, r.getLastRow() - top + 1, 1).clearContent();
-    sheet.getRange("D2").setFormula(guardedFormulas_().t_blueprint_ujian.D2);
-    if (r.getRow() === 1) sheet.getRange("D1").setValue("rule_komposisi");
-    e.source.toast(
-      "Kolom rule_komposisi otomatis dari rule_komposisi__t_blueprint_ujian.",
-      "Dibatalkan",
-      5,
-    );
+    }
+    if (r.getLastRow() >= 2) {
+      guardManualStockEdit_(e, sheet, name, ["status_aktif", "fixed_questions"]);
+    }
     return;
   }
 
   if (name === "t_bank_soal" && r.getLastRow() >= 2) {
     defaultStatusZero_(sheet, Math.max(r.getRow(), 2), r.getLastRow());
+    guardManualStockEdit_(e, sheet, name, ["status_aktif", "kategori", "kesulitan"]);
+    return;
+  }
+
+  if (name === "rule_komposisi__t_blueprint_ujian" && r.getLastRow() >= 2) {
+    guardManualStockEdit_(e, sheet, name, ["id_jenis", "kategori", "jumlah", "kesulitan"]);
     return;
   }
 
@@ -144,6 +154,8 @@ function ensureColumns_(ss) {
       "featured",
       "subscriber_only",
       "free_trial",
+      "new",
+      "fixed_questions",
       "status_aktif",
     ],
     t_paket_ujian: [
@@ -225,7 +237,7 @@ function protectFormulaAreas_(ss) {
 const TAB_GROUPS = [
   { color: "#6aa84f", tabs: ["t_bank_soal", "t_blueprint_ujian", "rule_komposisi__t_blueprint_ujian", "t_feedback_soal"] },
   { color: "#e69138", tabs: ["t_paket_ujian", "t_promo", "t_referral_config", "rekap_pembayaran", "akun_mencurigakan"] },
-  { color: "#45818e", tabs: ["t_blogs", "t_sla"] },
+  { color: "#45818e", tabs: ["t_blogs", "t_sla", "t_archetype_rules", "t_insight_rules"] },
   { color: "#999999", tabs: ["log_perubahan"] },
 ];
 // Tabs the app never reads. Kept, labelled, and moved to the end.
@@ -305,11 +317,13 @@ function setFormats_(ss) {
 // Columns that really are 0/1. Any other column carrying the 0/1 dropdown is a stray.
 const BOOL_COLUMNS = {
   t_bank_soal: ["status_aktif"],
-  t_blueprint_ujian: ["status_aktif", "featured", "subscriber_only", "free_trial"],
+  t_blueprint_ujian: ["status_aktif", "featured", "subscriber_only", "free_trial", "new", "fixed_questions"],
   t_paket_ujian: ["featured", "status_aktif"],
   t_promo: ["status_aktif"],
   t_referral_config: ["status_aktif"],
   t_sla: ["status_aktif"],
+  t_archetype_rules: ["status_aktif"],
+  t_insight_rules: ["status_aktif", "is_correct", "is_flagged", "requires_timer"],
 };
 
 function clearStray01_(sh, boolCols) {
@@ -370,7 +384,7 @@ function setValidation_(ss) {
   }
 
   if (bp) {
-    ["featured", "subscriber_only", "free_trial", "status_aktif"].forEach((h) => {
+    ["featured", "subscriber_only", "free_trial", "new", "fixed_questions", "status_aktif"].forEach((h) => {
       try {
         colRange_(bp, h).setDataValidation(bool01);
       } catch (err) {
@@ -441,6 +455,14 @@ function setValidation_(ss) {
         // column may not exist yet
       }
     });
+
+    try {
+      colRange_(paket, "kuota").setDataValidation(
+        numberRule(1, undefined, "Minimal 1 kuota (paket langganan juga wajib memiliki kuota tryout baru)"),
+      );
+    } catch (err) {
+      // column may not exist yet
+    }
   }
 }
 
@@ -544,7 +566,8 @@ function agentPrompt_() {
   const token =
     PropertiesService.getScriptProperties().getProperty("SHEET_WEBHOOK_TOKEN") ||
     "<SHEET_WEBHOOK_TOKEN belum diisi>";
-  return `${AGENT_PROMPT_PREFIX}, lalu jalankan: npm run sheet:init -- --url=${WEBHOOK_URL} --token=${token}\nSetelah itu ikuti AGENTS.md: jalankan npm run sheet:status, jelaskan kondisi sheet, apa yang belum selesai, dan apa saja yang bisa kamu bantu.`;
+  const sheetUrl = SpreadsheetApp.getActiveSpreadsheet().getUrl();
+  return `${AGENT_PROMPT_PREFIX}, lalu jalankan: npm run sheet:init -- --url=${WEBHOOK_URL} --token=${token}\nSheet: ${sheetUrl}\nSetelah itu ikuti AGENTS.md: jalankan npm run sheet:status, jelaskan kondisi sheet, apa yang belum selesai, dan apa saja yang bisa kamu bantu.`;
 }
 
 /** Menu: TuntasIn -> Pengaturan -> Ganti kode akses AI. Replaces SHEET_WEBHOOK_TOKEN. */

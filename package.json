@@ -6,6 +6,7 @@
     "node": ">=20.12"
   },
   "scripts": {
+    "test": "node --test tests/*.test.mjs",
     "sheet:init": "node cli/sheet.mjs init",
     "sheet:status": "node cli/sheet.mjs status",
     "sheet:pull": "node cli/sheet.mjs pull",
@@ -15,6 +16,8 @@
     "sheet:approve": "node cli/sheet.mjs approve",
     "sheet:retire": "node cli/sheet.mjs retire",
     "sheet:activate-exam": "node cli/sheet.mjs activate-exam",
+    "sheet:activate-rule": "node cli/sheet.mjs activate-rule",
+    "sheet:replace-sections": "node cli/sheet.mjs replace-sections",
     "sheet:export": "node cli/sheet.mjs export",
     "sheet:doctor": "node cli/sheet.mjs doctor",
     "sheet:delete-orphans": "node cli/sheet.mjs delete-orphans"

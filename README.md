@@ -46,8 +46,7 @@ The tabs have plain names. The developer and the AI use the table names on the r
 
 ## Staying safe
 
-- **Daily check:** click **TuntasIn → Pengaturan → Aktifkan cek harian (email)** once. Every morning at 07.00 WIB the sheet checks for problems that would break a tryout (an active exam without enough questions, a broken formula) and emails everyone the sheet is shared with. On a good day it sends nothing. It is free.
-- **Check now:** **TuntasIn → Cek kesehatan sekarang** shows the same check on screen.
+- **Health check:** **TuntasIn → Pengaturan → Cek kesehatan sekarang** lists problems that would break a tryout (an active exam without enough questions or rules, a broken formula), on screen. The AI agent runs the same check with `npm run sheet:doctor`. The sheet sends no email.
 - **Undo a bad export:** before every export, the database keeps a copy of the previous version of that table (named `bak_<table>`). The developer can put it back for that one table without touching student data, see below.
 
 ## Using an AI assistant

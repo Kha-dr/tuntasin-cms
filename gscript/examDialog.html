@@ -240,7 +240,9 @@
           <label><input type="checkbox" id="aktif"${e.status_aktif ? " checked" : ""}> Aktif</label>
           <label><input type="checkbox" id="trial"${e.free_trial ? " checked" : ""}> Gratis dicoba</label>
           <label><input type="checkbox" id="featured"${e.featured ? " checked" : ""}> Ditonjolkan</label>
+          <label><input type="checkbox" id="baru"${e.new ? " checked" : ""}> Baru</label>
           <label><input type="checkbox" id="subs"${e.subscriber_only ? " checked" : ""}> Latihan singkat (tidak memakai kuota)</label>
+          <label><input type="checkbox" id="fixed"${e.fixed_questions ? " checked" : ""}> Soal tetap (harus cocok 1:1 dengan rule, nonaktifkan Ambil Set Soal Baru)</label>
         </div>
         <h3>Bagian soal</h3>
         <table>
@@ -269,7 +271,9 @@
       e.status_aktif = $("aktif").checked;
       e.free_trial = $("trial").checked;
       e.featured = $("featured").checked;
+      e.new = $("baru").checked;
       e.subscriber_only = $("subs").checked;
+      e.fixed_questions = $("fixed").checked;
       e.sections = [...document.querySelectorAll("#sections tr")].map((tr) => {
         const pick = (cls) => {
           const sel = tr.querySelector(`select.${cls}`).value;
@@ -313,9 +317,11 @@
       const per = n && menit ? Math.floor((menit * 60) / n) : 0;
       const badges = [
         `<span class="badge${e.status_aktif ? " on" : ""}">${e.status_aktif ? "Paket aktif" : "Paket nonaktif"}</span>`,
+        e.new ? `<span class="badge flag">Baru</span>` : "",
         e.free_trial ? `<span class="badge flag">Free trial</span>` : "",
         e.subscriber_only ? `<span class="badge flag">Latihan singkat</span>` : "",
         e.featured ? `<span class="badge flag">Featured</span>` : "",
+        e.fixed_questions ? `<span class="badge flag">Soal tetap</span>` : "",
       ].join("");
       const isi = e.sections.length
         ? `Paket ini berisi <b>${n} soal</b> dalam <b>${e.sections.length} bagian</b>, dikerjakan dalam <b>${menit} menit</b>${per ? ` (sekitar ${per} detik per soal)` : ""}.`
@@ -376,7 +382,7 @@
 
     function blank(id = "", sections) {
       return { original_id: null, id_jenis: id, nama_ujian: "", durasi_menit: "", deskripsi: "", status_aktif: false,
-        free_trial: false, featured: false, subscriber_only: false,
+        free_trial: false, featured: false, new: false, subscriber_only: false, fixed_questions: false,
         sections: sections && sections.length ? sections : [{ kategori: "", jumlah: "", kesulitan: "100%:1-10", skoring: "MUTLAK:5:0", budget_detik: "" }] };
     }
 
@@ -552,7 +558,9 @@
         "- Aktif: hanya paket aktif yang tampil dan bisa dikerjakan.",
         "- Gratis dicoba: pengguna dengan akun Google bisa mengerjakan tanpa kuota, satu kali saja untuk semua paket gratis.",
         "- Ditonjolkan: paket disorot di dashboard pengguna sebagai rekomendasi.",
-        "- Latihan singkat (tidak memakai kuota): bisa dikerjakan selama masa aktif langganan. Pengguna yang hanya punya kuota tidak bisa memulainya, supaya kuotanya tidak habis untuk latihan pendek.",
+        "- Baru: menampilkan lencana Baru di kartu paket pada beranda dan dashboard.",
+        "- Latihan singkat (tidak memakai kuota): bisa dikerjakan selama masa aktif langganan. Pengguna yang hanya punya kuota tidak bisa memulainya, supaya kuota tidak habis untuk latihan pendek.",
+        "- Soal tetap: set soal tetap (tombol Ambil Set Soal Baru dinonaktifkan; harus cocok 1:1 dengan rule).",
         "",
         "ARTI ISIAN BAGIAN SOAL (satu paket bisa punya beberapa bagian)",
         "- Kategori: kategori soal dengan '/', mis. SKD/TIU/Analitis. Soal di kategori ini dan turunannya ikut terpilih.",
@@ -564,7 +572,7 @@
         `Nama ujian: ${e.nama_ujian || "(kosong)"}`,
         `Durasi: ${e.durasi_menit ? `${e.durasi_menit} menit` : "(kosong)"}`,
         `Deskripsi: ${desk ? (desk.length > 400 ? desk.slice(0, 400) + "..." : desk) : "(kosong)"}`,
-        `Aktif: ${yn(e.status_aktif)} | Gratis dicoba: ${yn(e.free_trial)} | Ditonjolkan: ${yn(e.featured)} | Latihan singkat: ${yn(e.subscriber_only)}`,
+        `Aktif: ${yn(e.status_aktif)} | Baru: ${yn(e.new)} | Gratis dicoba: ${yn(e.free_trial)} | Ditonjolkan: ${yn(e.featured)} | Latihan singkat: ${yn(e.subscriber_only)} | Soal tetap: ${yn(e.fixed_questions)}`,
         "Bagian soal:",
         secs,
         totals() || "Total: belum ada soal",

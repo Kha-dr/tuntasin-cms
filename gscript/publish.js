@@ -12,6 +12,8 @@ const PUBLISH_TABLES = [
   { id: "t_referral_config", label: "Aturan Referral", inApp: "langsung" },
   { id: "t_blogs", label: "Blog", inApp: "paling lama 7 hari untuk yang sudah login" },
   { id: "t_sla", label: "Janji Layanan", inApp: "paling lama 1 jam" },
+  { id: "t_archetype_rules", label: "Aturan Profil", inApp: "paling lama 24 jam" },
+  { id: "t_insight_rules", label: "Aturan Insight", inApp: "paling lama 24 jam" },
 ];
 
 function showPublishDialog() {
@@ -28,22 +30,27 @@ function showPublishDialog() {
 function getPublishPreview(ids) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const wanted = Array.isArray(ids) && ids.length ? ids : PUBLISH_TABLES.map((t) => t.id);
+  const d1Cache = {};
   return PUBLISH_TABLES.filter((t) => wanted.indexOf(t.id) !== -1 && getTab_(ss, TABLE_TO_SHEET_MAP[t.id])).map((t) => {
     try {
       const data = getSheetDataForExport(t.id);
-      return summarize_(t, data);
+      return summarize_(t, data, wanted, d1Cache);
     } catch (e) {
       return { id: t.id, label: t.label, error: friendlyError_(e) };
     }
   });
 }
 
-function summarize_(t, data) {
+function summarize_(t, data, batchTables, d1Cache, skipStockCheck) {
   const d = data.diff || { added: 0, changed: 0, unchanged: 0, onlyInD1: 0 };
   const upsert = t.id === "t_bank_soal";
   const out = { id: t.id, label: t.label, inApp: t.inApp, added: d.added, changed: d.changed, unchanged: d.unchanged };
   if (!data.rows.length) out.blocked = "Tab kosong, tidak dikirim.";
   else if (!upsert && data.hiddenRows) out.blocked = `${data.hiddenRows} baris tersembunyi oleh filter. Hapus filter dulu.`;
+  else if (!skipStockCheck) {
+    const stockBlock = exportBlueprintBlockReason_(t.id, data, null, batchTables, d1Cache);
+    if (stockBlock) out.blocked = stockBlock;
+  }
   out.deleted = upsert ? 0 : d.onlyInD1;
   if (data.keylessRows) out.note = `${data.keylessRows} baris tanpa ${data.headers[0]} tidak dikirim. Isi kolom ${data.headers[0]} kalau baris itu memang dipakai.`;
   out.changes = !out.blocked && (d.added + d.changed + out.deleted > 0);
@@ -84,15 +91,21 @@ function publishChanges(ids, soalIds) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
+    const d1Cache = {};
     const results = ids.map((id) => {
       const t = PUBLISH_TABLES.find((x) => x.id === id);
       try {
         let data = getSheetDataForExport(id);
-        const s = summarize_(t, data);
-        if (s.blocked) return { id: id, label: t.label, ok: false, text: s.blocked };
         const picked = id === "t_bank_soal" && Array.isArray(soalIds) && soalIds.length ? soalIds.map(String) : null;
-        if (picked) data = onlyRows_(data, picked);
-        sendTable_(id, data, picked ? `dari menu Kirim ke aplikasi (${picked.length} soal dipilih)` : "dari menu Kirim ke aplikasi");
+        const s = summarize_(t, data, ids, d1Cache, Boolean(picked));
+        if (s.blocked) return { id: id, label: t.label, ok: false, text: s.blocked };
+        if (picked) {
+          data = onlyRows_(data, picked);
+          const stockBlock = exportBlueprintBlockReason_(id, data, picked, ids, d1Cache);
+          if (stockBlock) return { id: id, label: t.label, ok: false, text: stockBlock };
+        }
+        sendTable_(id, data, picked ? `dari menu Kirim ke aplikasi (${picked.length} soal dipilih)` : "dari menu Kirim ke aplikasi", ids, d1Cache);
+        delete d1Cache[id];
         const after = getSheetDataForExport(id).diff;
         // Only the picked questions have to match; unpicked ones are expected to differ.
         const left = picked ? (after.pending || []).filter((p) => picked.indexOf(p.key) !== -1) : null;
@@ -112,7 +125,8 @@ function publishChanges(ids, soalIds) {
 }
 
 /** Writes one tab to D1 like the sidebar does, and logs it. Caller checks guards. */
-function sendTable_(table, data, who) {
+function sendTable_(table, data, who, batchTables, d1Cache) {
+  assertExportAllowed_(table, data, batchTables, d1Cache);
   // Questions go in chunks (insert = upsert, never deletes); other tables are
   // replaced in one D1 batch, so a failure leaves the old table untouched.
   const upsert = table === "t_bank_soal";

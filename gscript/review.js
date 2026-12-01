@@ -125,6 +125,7 @@ function approveQuestions(ids) {
       if (empty.length) missing.push(`soal ${values[r][idCol]}: ${empty.join(", ")} kosong`);
     }
     if (missing.length) throw new Error(`Belum bisa disetujui. ${missing.join("; ")}.`);
+    assertQuestionStatusChangeSafe_(ss, Array.from(wanted), 1, "Belum bisa menyetujui soal");
     const now = new Date();
     const logRows = [];
     const done = [];
@@ -154,8 +155,10 @@ function retireQuestionIds(ids) {
 function restoreQuestionIds(ids) {
   return withLock_(() => {
     const list = idList_(ids);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    assertQuestionStatusChangeSafe_(ss, list, 1, "Belum bisa mengaktifkan lagi soal");
     const done = setStatus_(SOAL_SHEET, "id", list, 1, "diaktifkan lagi", false);
-    const sheet = getTab_(SpreadsheetApp.getActiveSpreadsheet(), SOAL_SHEET);
+    const sheet = getTab_(ss, SOAL_SHEET);
     const last = lastDataRow_(sheet);
     const ids2 = sheet.getRange(1, 1, last, 1).getValues().map((r) => String(r[0]).trim());
     list.forEach((id) => {
@@ -226,6 +229,19 @@ function saveQuestion(q) {
     const r = ids.indexOf(String(q.id).trim());
     if (r < 1) throw new Error(`Soal ${q.id} tidak ditemukan.`);
     const current = sheet.getRange(r + 1, 1, 1, width).getValues()[0];
+    const statusCol = headers.indexOf("status_aktif");
+    const katCol = headers.indexOf("kategori");
+    const kesCol = headers.indexOf("kesulitan");
+    const newKat = String(q.kategori === undefined ? "" : q.kategori).trim();
+    const newKes = Number(q.kesulitan);
+    if (
+      statusCol !== -1 &&
+      isTruthyFlag_(current[statusCol]) &&
+      ((katCol !== -1 && String(current[katCol]).trim() !== newKat) ||
+        (kesCol !== -1 && Number(current[kesCol]) !== newKes))
+    ) {
+      assertQuestionEditSafe_(ss, String(q.id).trim(), { kategori: newKat, kesulitan: newKes });
+    }
     const logRows = [];
     EDIT_FIELDS.forEach((f) => {
       const c = headers.indexOf(f);

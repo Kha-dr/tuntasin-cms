@@ -1,4 +1,6 @@
 .env
+.dev.vars
+.wrangler/
 .cache/
 node_modules/
 drafts/

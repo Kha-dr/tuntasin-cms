@@ -10,6 +10,8 @@ const TABLE_TO_SHEET_MAP = {
   t_promo: "t_promo",
   t_blogs: "t_blogs",
   t_sla: "t_sla",
+  t_archetype_rules: "t_archetype_rules",
+  t_insight_rules: "t_insight_rules",
   t_referral_config: "t_referral_config",
   rekap_akun: "akun_mencurigakan",
 };
@@ -335,7 +337,11 @@ function diffWithD1_(tableName, headers, rows) {
 /** The export data limited to the given keys (first column), e.g. selected question ids. */
 function onlyRows_(data, keys) {
   const want = new Set((keys || []).map((k) => String(k).trim()));
-  return Object.assign({}, data, { rows: data.rows.filter((r) => want.has(String(r[0]).trim())) });
+  return Object.assign({}, data, {
+    rows: data.rows.filter((r) => want.has(String(r[0]).trim())),
+    _allRows: data._allRows || data.rows,
+    _partialIds: Array.from(want),
+  });
 }
 
 /**
@@ -347,5 +353,9 @@ function onlyRows_(data, keys) {
  * @param {boolean} isFirstChunk
  */
 function writeChunkToD1(tableName, action, headers, rows, isFirstChunk) {
+  if (isFirstChunk && (tableName === "t_bank_soal" || tableName === "t_blueprint_ujian")) {
+    const data = getSheetDataForExport(tableName);
+    assertExportAllowed_(tableName, data, [tableName]);
+  }
   return exportToD1(action, tableName, headers, rows, isFirstChunk);
 }

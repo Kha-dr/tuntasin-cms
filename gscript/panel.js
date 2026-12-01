@@ -67,6 +67,7 @@ const TOOLS = {
   soal: { sheet: "t_bank_soal", open: () => showQuestionSearch() },
   paket: { sheet: "t_blueprint_ujian", open: () => showExamDialog() },
   sales: { sheet: "t_paket_ujian", open: () => showSalesDialog() },
+  rules: { sheet: "t_archetype_rules", open: () => showRulesDialog() },
   kirim: { sheet: null, open: () => showPublishDialog() },
 };
 
@@ -115,7 +116,7 @@ function getPanelContext() {
     out.item = { id: get("id_soal"), desc: describeRow_(name, raw, ss) };
   } else if (name === "akun_mencurigakan" && get("email")) {
     out.item = { email: get("email"), nama: get("nama"), frozen: get("dibekukan") === "1" };
-  } else if (["t_paket_ujian", "t_promo", "t_referral_config"].indexOf(name) !== -1) {
+  } else if (["t_paket_ujian", "t_promo", "t_referral_config", "t_archetype_rules", "t_insight_rules"].indexOf(name) !== -1) {
     out.item = { desc: describeRow_(name, raw, ss), nama: get("nama_paket"), kode: get("kode_promo") };
   }
   return out;
@@ -190,4 +191,20 @@ function importReports(table) {
       return { label: t.label, ok: false, text: friendlyError_(e) };
     }
   });
+}
+
+/** Panel, Penjualan: triggers stale PENDING payment reconciliation without D1 pruning. */
+function runPendingReconcile() {
+  try {
+    const res = triggerPendingReconcile_("reconcile_only");
+    const r = (res && res.result && res.result.reconcile) || {};
+    const summary = `${r.checked || 0} dicek, ${r.activated || 0} diaktifkan, ${r.expired || 0} kedaluwarsa, ${r.stillPending || 0} masih pending${r.mismatches ? `, ${r.mismatches} selisih nominal` : ""}${r.skippedOffline ? `, ${r.skippedOffline} dilewati` : ""}${r.errors ? `, ${r.errors} gagal` : ""}`;
+    try {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      if (ss) changeLogSheet_(ss).appendRow([new Date(), "rekap_pembayaran", "-", "reconcile_pending", "", summary]);
+    } catch (ignore) {}
+    return [{ label: "Rekonsiliasi Pembayaran Pending", ok: true, text: summary }];
+  } catch (e) {
+    return [{ label: "Rekonsiliasi Pembayaran Pending", ok: false, text: friendlyError_(e) }];
+  }
 }

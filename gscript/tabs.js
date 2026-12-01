@@ -13,6 +13,8 @@ const TAB_NAMES = {
   t_referral_config: "Aturan Referral",
   t_blogs: "Blog",
   t_sla: "Janji Layanan",
+  t_archetype_rules: "Aturan Profil",
+  t_insight_rules: "Aturan Insight",
   t_feedback_soal: "Laporan Soal",
   rekap_pembayaran: "Rekap Penjualan",
   akun_mencurigakan: "Akun Mencurigakan",

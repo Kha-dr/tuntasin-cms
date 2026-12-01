@@ -1,7 +1,9 @@
 import { handleImport } from './routes/import.js';
 import { handleExport } from './routes/export.js';
 import { handleFreeze } from './routes/freeze.js';
+import { handleReconcile } from './routes/reconcile.js';
 import { verifyAccess } from './access.js';
+import { runMonthlyHousekeeping } from './cron/housekeeping.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -28,6 +30,14 @@ export default {
       return handleFreeze(request, env);
     }
 
+    if (request.method === 'POST' && path === '/reconcile') {
+      return handleReconcile(request, env);
+    }
+
     return new Response('Not Found', { status: 404 });
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runMonthlyHousekeeping(env, { nowMs: event?.scheduledTime }));
   }
 };

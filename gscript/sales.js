@@ -70,7 +70,7 @@ function checkSales_(kind, row, all) {
     if (!s(row.id_paket)) e.push("Kode paket kosong.");
     if (!s(row.nama_paket)) e.push("Nama paket kosong.");
     if (s(row.harga) === "") e.push("Harga kosong.");
-    whole("harga", "Harga"); whole("kuota", "Kuota"); whole("jangka_waktu_hari", "Masa langganan (hari)"); whole("jangka_waktu_jam", "Masa langganan (jam)");
+    whole("harga", "Harga"); whole("kuota", "Kuota", 1); whole("jangka_waktu_hari", "Masa langganan (hari)"); whole("jangka_waktu_jam", "Masa langganan (jam)");
     if (!row._row && all.paket.some((p) => s(p.id_paket) === s(row.id_paket))) e.push(`Kode paket ${row.id_paket} sudah dipakai.`);
   }
   if (kind === "promo") {

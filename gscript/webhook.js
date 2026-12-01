@@ -10,6 +10,12 @@ const WEBHOOK_READ_SHEETS = [
   "t_blueprint_ujian",
   "rule_komposisi__t_blueprint_ujian",
   "t_paket_ujian",
+  "t_promo",
+  "t_referral_config",
+  "t_blogs",
+  "t_sla",
+  "t_archetype_rules",
+  "t_insight_rules",
 ];
 
 // Sheets the CLI may append to, and the columns it must never write.
@@ -17,6 +23,13 @@ const WEBHOOK_APPEND_RULES = {
   t_bank_soal: { blocked: ["id"] },
   t_blueprint_ujian: { blocked: ["rule_komposisi"] },
   rule_komposisi__t_blueprint_ujian: { blocked: [] },
+  t_paket_ujian: { blocked: [] },
+  t_promo: { blocked: [] },
+  t_referral_config: { blocked: [] },
+  t_blogs: { blocked: [] },
+  t_sla: { blocked: [] },
+  t_archetype_rules: { blocked: [] },
+  t_insight_rules: { blocked: [] },
 };
 
 const WEBHOOK_MAX_ROWS = 500;
@@ -26,6 +39,13 @@ const WEBHOOK_UPDATE_KEYS = {
   t_bank_soal: ["id"],
   t_blueprint_ujian: ["id_jenis"],
   rule_komposisi__t_blueprint_ujian: ["id_jenis", "kategori"],
+  t_paket_ujian: ["id_paket"],
+  t_promo: ["id"],
+  t_referral_config: ["id"],
+  t_blogs: ["id_blog"],
+  t_sla: ["id"],
+  t_archetype_rules: ["id"],
+  t_insight_rules: ["id"],
 };
 const CHANGE_LOG_SHEET = "log_perubahan";
 // Highest t_bank_soal id ever handed out, so deleted ids are never reused.
@@ -232,7 +252,9 @@ function updateRows_(body) {
   const last = lastDataRow_(sheet);
   const values = sheet.getRange(1, 1, last, sheet.getLastColumn()).getValues();
   const headers = values[0].map(String);
-  const blocked = keys.concat(WEBHOOK_APPEND_RULES[body.sheet].blocked, ["status_aktif"]);
+  const blocked = keys
+    .concat(WEBHOOK_APPEND_RULES[body.sheet].blocked)
+    .concat(body.allowStatus === true ? [] : ["status_aktif"]);
   const statusCol = headers.indexOf("status_aktif");
   const same = (a, b) => String(a).trim() === String(b).trim();
 
@@ -250,15 +272,28 @@ function updateRows_(body) {
       if (!headers.includes(c)) throw new Error(`updates[${i}]: unknown column "${c}"`);
       if (blocked.includes(c)) throw new Error(`updates[${i}]: column "${c}" is not editable`);
     });
+    const extraKeys =
+      body.sheet === "rule_komposisi__t_blueprint_ujian" && u.key.kesulitan !== undefined && u.key.kesulitan !== ""
+        ? keys.concat(["kesulitan"])
+        : keys;
     const hits = [];
-    for (let r = 1; r < values.length; r++) {
-      if (keys.every((k) => same(values[r][headers.indexOf(k)], u.key[k]))) hits.push(r);
+    if (u.key._row !== undefined && u.key._row !== "") {
+      const idx = Number(u.key._row) - 1;
+      if (idx >= 1 && idx < values.length && extraKeys.every((k) => same(values[idx][headers.indexOf(k)], u.key[k]))) {
+        hits.push(idx);
+      }
+    } else {
+      for (let r = 1; r < values.length; r++) {
+        if (extraKeys.every((k) => same(values[r][headers.indexOf(k)], u.key[k]))) hits.push(r);
+      }
     }
     if (hits.length !== 1) {
       throw new Error(`updates[${i}] ${JSON.stringify(u.key)}: ${hits.length ? "matches several rows" : "no such row"}`);
     }
     return { row: hits[0], key: u.key, set: u.set };
   });
+
+  assertWebhookUpdatesSafe_(ss, body.sheet, plan, values, headers);
 
   const log = changeLogSheet_(ss);
   const now = new Date();

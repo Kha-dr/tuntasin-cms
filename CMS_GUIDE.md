@@ -4,8 +4,11 @@ Content for the TuntasIn tryout app lives in a Google Sheet and is exported to C
 
 **Agents: what you may and may not do**
 
-- You may **append** and **edit** rows in `t_bank_soal`, `t_blueprint_ujian` and `rule_komposisi__t_blueprint_ujian` through `npm run sheet:push`. New and edited rows land with `status_aktif = 0`.
-- After the user has seen the questions and said yes, you may **approve** them (`sheet:approve`), **activate an exam** (`sheet:activate-exam`), **retire** questions (`sheet:retire`), and **send** `t_bank_soal` / `t_blueprint_ujian` to the app (`sheet:export --yes`).
+- You may **append** and **edit** rows in `t_bank_soal`, `t_blueprint_ujian`, `rule_komposisi__t_blueprint_ujian`, `t_archetype_rules`, `t_insight_rules`, and (with scoped single-target edits and explicit user confirmation) `t_paket_ujian`, `t_promo`, `t_referral_config`, `t_blogs`, and `t_sla` through `npm run sheet:push`.
+- New/edited rows land with `status_aktif = 0` unless `allowStatus: true` is used under explicit user instruction for specific rows. Never do global/bulk edits on pricing, promos, SLA, blogs, or `status_aktif`.
+- Uncurated (`status_aktif = 0`) questions in `t_bank_soal` are excluded from `Paket Tryout` active counts/preview until approved (`sheet:approve`).
+- After the user has seen the changes and said yes, you may **approve** questions (`sheet:approve`), **activate an exam** (`sheet:activate-exam`), **activate rules** (`sheet:activate-rule`), **replace exam sections** (`sheet:replace-sections`), **retire** questions (`sheet:retire`), and **send** allowed tables to the app (`sheet:export --yes`).
+- **Google Sheets MCP fallback:** Sheet URL `https://docs.google.com/spreadsheets/d/1-TMlJSqJuFnrQ5hhNagQCW9mzRxyr8j9HSN9pkzrjuU/edit`. Only use direct Sheets MCP when CLI/webhook is blocked, ask user first, never overwrite `t_blueprint_ujian!D2` (`rule_komposisi`) or `json_builder`, and run `sheet:validate` + `sheet:export` afterwards.
 - Every change is recorded in the `log_perubahan` tab.
 - You cannot delete rows, change `id`, `rule_komposisi` or key columns, export any other tab (prices, promos, blogs…), or remove rows from the app. The webhook refuses all of these.
 - Never print or commit `.env`.
@@ -32,9 +35,10 @@ This writes `.env` (gitignored) and runs a test pull. Requires Node 20.12+. No `
 Other commands:
 
 - `npm run sheet:activate-exam -- SKD_TWK`: sets an exam's `status_aktif = 1`. Refused (nothing changes) when the exam has no sections or any section has fewer active questions than `jumlah`.
+- `npm run sheet:activate-rule -- t_archetype_rules arch_new`: sets `status_aktif = 1` on rules in `t_archetype_rules` or `t_insight_rules`. Export that table afterwards.
 - `npm run sheet:retire -- 115 119`: sets `status_aktif = 0` and hides the row. Export `t_bank_soal` afterwards.
 - `npm run sheet:delete-orphans [-- SKD_CPNS]`: deletes sections whose paket no longer exists (all orphans when no id is given). Refuses an id whose paket exists.
-- `npm run sheet:doctor`: database connection, health issues, sheet vs app, daily email check. Use it first when anything fails.
+- `npm run sheet:doctor`: database connection, health issues, sheet vs app. Use it first when anything fails.
 
 Export of `t_blueprint_ujian` is refused when it would delete exams from the app (rows only in the app, or rows hidden by a filter). A human must do that from the sheet.
 

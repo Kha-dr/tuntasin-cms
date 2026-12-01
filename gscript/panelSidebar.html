@@ -82,6 +82,7 @@
         <button type="button" data-tool="soal">View Soal</button>
         <button type="button" data-tool="paket">Atur Paket Tryout</button>
         <button type="button" data-tool="sales">Penjualan &amp; Promo</button>
+        <button type="button" data-tool="rules">Aturan Profil &amp; Insight</button>
       </div>
       <div class="msg" id="taskMsg" role="status"></div>
     </details>
@@ -113,6 +114,8 @@
       t_referral_config: "Aturan program referral: potongan untuk teman, bonus untuk pemilik kode.",
       t_blogs: "Tulisan blog di website.",
       t_sla: "Janji layanan yang tampil di website.",
+      t_archetype_rules: "Aturan profil belajar pengguna berdasarkan akurasi dan ritme.",
+      t_insight_rules: "Aturan insight per soal di halaman pembahasan.",
       t_feedback_soal: "Laporan pengguna tentang soal yang salah atau membingungkan.",
       rekap_pembayaran: "Ringkasan penjualan per hari.",
       akun_mencurigakan: "Akun yang terlihat dipakai bersama dalam 30 hari terakhir, dan semua akun yang dibekukan.",
@@ -152,17 +155,27 @@
         "min_penggunaan: jumlah pemakaian sebelum pemilik kode dapat bonus.",
         "Klik Kirim ke aplikasi."] },
       t_blogs: { title: "Blog", steps: [
-        "Satu baris per tulisan. id_blog = alamat halaman (huruf kecil, pakai -).",
-        "Isi di konten_markdown.",
+        "Satu baris per tulisan. id_blog = alamat halaman (huruf kecil, pakai -), timestamp format valid (mis. 2026-12-01).",
+        "Isi di konten_markdown. Gambar Markdown pertama (![alt](url)) otomatis dipakai sebagai cover kartu.",
         "Klik Kirim ke aplikasi."] },
       t_sla: { title: "SLA", steps: [
         "Satu baris per layanan. urutan = posisi.",
         "status_aktif 0 = disembunyikan.",
         "Klik Kirim ke aplikasi."] },
+      t_archetype_rules: { title: "Aturan Profil", steps: [
+        "Aturan dicek berurutan dari urutan terkecil ke terbesar.",
+        "Kolom batas yang kosong diabaikan; status_aktif 0 = nonaktif.",
+        "Klik Kirim ke aplikasi."] },
+      t_insight_rules: { title: "Aturan Insight", steps: [
+        "Aturan dicek berurutan dari urutan terkecil ke terbesar.",
+        "Pesan di variants_json boleh memakai {points}, {maxPoints}, {firstPoints}.",
+        "Klik Kirim ke aplikasi."] },
       t_feedback_soal: { title: "Laporan pengguna", steps: [
         "Data dari aplikasi. Jangan diubah.",
         "Klik baris laporan, lalu Lihat soal."] },
-      rekap_pembayaran: { title: "Penjualan", steps: ["Penjualan per hari dari aplikasi. Hanya dibaca."] },
+      rekap_pembayaran: { title: "Penjualan", steps: [
+        "Penjualan per hari dari aplikasi. Hanya dibaca.",
+        "Klik Rekonsiliasi Pembayaran Pending untuk mengecek pembayaran pending ke Duitku kapan saja, lalu klik Ambil penjualan terbaru."] },
       akun_mencurigakan: { title: "Akun mencurigakan", steps: [
         "Klik Ambil data terbaru.",
         "Lihat perangkat_ditolak: perangkat lain yang mencoba memakai akun ini.",
@@ -231,7 +244,11 @@
         case "t_feedback_soal":
           return it.id ? [`Baca laporan untuk soal ${it.id}. Kalau soalnya memang salah, perbaiki; kalau dobel, arsipkan.`] : ["Rangkum laporan soal terbaru dan perbaiki soal yang dilaporkan salah."];
         case "t_blogs":
-          return ["Buat draf tulisan blog tentang strategi mengerjakan TIU. Saya akan menempelkannya sendiri ke tab Blog."];
+          return ["Buat draf tulisan blog tentang strategi mengerjakan TIU dengan timestamp format YYYY-MM-DD dan gambar Markdown ![alt](url) di konten_markdown (gambar pertama otomatis menjadi cover kartu). Saya akan menempelkannya sendiri ke tab Blog."];
+        case "t_archetype_rules":
+          return ["Tinjau urutan dan ambang batas aturan profil di tab Aturan Profil, lalu rapikan variasi bahasanya."];
+        case "t_insight_rules":
+          return ["Tinjau aturan insight soal di tab Aturan Insight dan pastikan variasi pesan tidak tumpang tindih."];
         default:
           return ["Jelaskan kondisi sheet sekarang dan apa yang belum selesai."];
       }
@@ -268,7 +285,8 @@
         if (c.sheet === "t_blogs" && c.item) extra = `<div class="btns">${btn('data-act="blog"', `Pratinjau "${esc(c.item.judul || c.item.id)}"`, "primary")}</div>`;
         if (c.sheet === "t_feedback_soal") extra = `<div class="btns">${c.item ? btn('data-act="reported"', "Lihat soal", "primary") : ""}${btn('data-run="importReports" data-arg="t_feedback_soal" data-wait="1"', "Ambil laporan terbaru")}</div>`;
         if (["t_paket_ujian", "t_promo", "t_referral_config"].includes(c.sheet)) extra = `<div class="btns">${btn('data-act="sales"', "Buka Penjualan & Promo", "primary")}</div>`;
-        if (c.sheet === "rekap_pembayaran") extra = `<div class="btns">${btn('data-run="importReports" data-arg="t_log_transaksi" data-wait="1"', "Ambil penjualan terbaru", "primary")}</div>`;
+        if (["t_archetype_rules", "t_insight_rules"].includes(c.sheet)) extra = `<div class="btns">${btn('data-act="rules"', "Buka Aturan Profil & Insight", "primary")}</div>`;
+        if (c.sheet === "rekap_pembayaran") extra = `<div class="btns">${btn('data-run="importReports" data-arg="t_log_transaksi" data-wait="1"', "Ambil penjualan terbaru", "primary")}${btn('data-run="runPendingReconcile" data-wait="1"', "Rekonsiliasi Pembayaran Pending")}</div>`;
         if (c.sheet === "akun_mencurigakan") {
           const acct = c.item ? `<p class="sub"><b>${esc(c.item.nama || c.item.email)}</b> · ${esc(c.item.email)} · ${c.item.frozen ? "Dibekukan" : "Aktif"}</p>` : "";
           const toggle = c.item ? (c.item.frozen ? btn('data-act="unfreeze"', "Aktifkan lagi", "primary") : btn('data-act="freeze"', "Bekukan akun", "danger")) : "";
@@ -337,6 +355,7 @@
         if (act === "edit") return await run("showQuestionForm", ctx.item.id);
         if (act === "blog") return await run("previewBlogAtRow", ctx.row);
         if (act === "sales") return await run("showSalesDialogAtRow", ctx.sheet, ctx.row);
+        if (act === "rules") return await run("showRulesDialogAtRow", ctx.sheet, ctx.row);
         if (act === "reported") return await run("showQuestionBrowser", { filter: "semua", focusId: ctx.item.id });
         if (act === "freeze" || act === "unfreeze") {
           if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = act === "freeze" ? "Yakin bekukan?" : "Yakin aktifkan?"; return; }

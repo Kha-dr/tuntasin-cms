@@ -83,6 +83,11 @@ function setAccountFrozen_(email, frozen) {
   return fetchWorker("/freeze", { email: email, dibekukan: !!frozen });
 }
 
+/** Triggers stale PENDING payment reconciliation via the Worker. */
+function triggerPendingReconcile_(mode) {
+  return fetchWorker("/reconcile", { mode: mode || "reconcile_only" });
+}
+
 /**
  * Exports data to a D1 table using batch operations.
  */

@@ -4,9 +4,15 @@ compatibility_date = "2023-12-01"
 
 # Cloudflare Access app guarding this Worker (Workers & Pages -> tuntasin-cms -> Access).
 # Not secret: used to verify the signed Cf-Access-Jwt-Assertion on every request.
+# For Cron housekeeping, set secret via: npx wrangler secret put CRON_RECONCILE_SECRET
 [vars]
 ACCESS_TEAM_DOMAIN = "https://khad.cloudflareaccess.com"
 ACCESS_AUD = "8642772473e5f403db87c6858122e9b80fee3348a913cc1bf8580bc48bedad55"
+PAGES_RECONCILE_URL = "https://tuntasin.site/api/internal/reconcile-pending"
+
+# Scheduled Cron: runs monthly at 03:00 WIB on the 20th (20:00 UTC on the 19th).
+[triggers]
+crons = ["0 20 19 * *"]
 
 [[d1_databases]]
 binding = "DB"

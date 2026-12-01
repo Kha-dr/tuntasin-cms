@@ -53,6 +53,8 @@ function getExamBuilderData() {
       featured: s(r.featured) === "1",
       subscriber_only: s(r.subscriber_only) === "1",
       free_trial: s(r.free_trial) === "1",
+      new: s(r.new) === "1",
+      fixed_questions: s(r.fixed_questions) === "1",
       sections: sectionsOf(s(r.id_jenis)),
     }));
   // [kategori, kesulitan, active] per question: small enough to send whole.
@@ -66,30 +68,6 @@ function getExamBuilderData() {
   return { exams: exams, questions: questions, orphans: orphans };
 }
 
-// Same rules as cli/validate.mjs parseKesulitan (copied from the app's generateSession).
-function parseKesulitan_(text) {
-  const bands = [];
-  const parts = String(text).split(",").map((p) => p.trim());
-  for (let i = 0; i < parts.length; i++) {
-    const m = parts[i].match(/^(\d+)%:(.+)$/);
-    if (!m) return { error: `"${parts[i]}" bukan format N%:kondisi` };
-    const c = m[2].trim();
-    let test;
-    if (/^<\d+$/.test(c)) { const n = Number(c.slice(1)); test = (k) => k < n; }
-    else if (/^>\d+$/.test(c)) { const n = Number(c.slice(1)); test = (k) => k > n; }
-    else if (/^\d+-\d+$/.test(c)) {
-      const ab = c.split("-").map(Number);
-      if (ab[0] > ab[1]) return { error: `"${c}": angka awal lebih besar dari akhir` };
-      test = (k) => k >= ab[0] && k <= ab[1];
-    } else if (/^\d+$/.test(c)) { const n = Number(c); test = (k) => k === n; }
-    else return { error: `"${c}" harus <x, >x, a-b, atau x (tanpa >= atau <=)` };
-    bands.push({ pct: Number(m[1]), test: test });
-  }
-  const total = bands.reduce((a, b) => a + b.pct, 0);
-  if (total !== 100) return { error: `total persentase ${total}%, harus 100%` };
-  return { bands: bands };
-}
-
 const SKORING_RE = /^(MUTLAK(:-?\d+:-?\d+)?|GRADASI(:\d+:\d+:\d+:\d+:\d+)?)$/;
 
 /**
@@ -97,17 +75,10 @@ const SKORING_RE = /^(MUTLAK(:-?\d+:-?\d+)?|GRADASI(:\d+:\d+:\d+:\d+:\d+)?)$/;
  * aktif, baru ada 0"). Shared by the form and the AI's activate-exam, so both
  * refuse to switch on a paket that would give users a short tryout.
  */
-function shortSections_(ss, sections) {
+function shortSections_(ss, sections, fixedQuestions) {
   const s = (v) => String(v === null || v === undefined ? "" : v).trim();
-  if (!sections.length) return ["paket belum punya bagian soal"];
-  const active = readTable_(getTab_(ss, "t_bank_soal")).rows.filter((q) => s(q.id) && s(q.status_aktif) === "1");
-  const out = [];
-  sections.forEach((x) => {
-    const kat = s(x.kategori);
-    const have = active.filter((q) => s(q.kategori) === kat || s(q.kategori).indexOf(kat + "/") === 0).length;
-    if (have < Number(x.jumlah)) out.push(`"${kat}" butuh ${x.jumlah} soal aktif, baru ada ${have}`);
-  });
-  return out;
+  const active = readTable_(getTab_(ss, "t_bank_soal")).rows.filter((q) => s(q.id) && isTruthyFlag_(q.status_aktif));
+  return evaluateSectionsStock_(sections, active, fixedQuestions);
 }
 
 /** Validates and saves one exam. Returns the saved id_jenis. */
@@ -143,7 +114,7 @@ function saveExam(exam) {
 
   // An active paket that can't be filled gives users a short tryout: refuse.
   if (exam.status_aktif && !errors.length) {
-    shortSections_(ss, sections).forEach((m) => errors.push(`Belum bisa diaktifkan: ${m}. Simpan tanpa centang Aktif dulu.`));
+    shortSections_(ss, sections, Boolean(exam.fixed_questions)).forEach((m) => errors.push(`Belum bisa diaktifkan: ${m}. Simpan tanpa centang Aktif dulu.`));
   }
   if (errors.length) throw new Error(errors.join("\n"));
 
@@ -161,6 +132,8 @@ function saveExam(exam) {
       featured: exam.featured ? 1 : 0,
       subscriber_only: exam.subscriber_only ? 1 : 0,
       free_trial: exam.free_trial ? 1 : 0,
+      new: exam.new ? 1 : 0,
+      fixed_questions: exam.fixed_questions ? 1 : 0,
     };
     let row = existing ? existing._row : lastDataRow_(bpSheet) + 1;
     if (row > bpSheet.getMaxRows()) bpSheet.insertRowsAfter(bpSheet.getMaxRows(), row - bpSheet.getMaxRows() + 5);

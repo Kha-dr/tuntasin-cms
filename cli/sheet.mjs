@@ -4,15 +4,17 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } fr
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
-import { validate, parseKesulitan, matchesKategori, SOAL, BLUEPRINT, RULE } from "./validate.mjs";
+import { validate, parseKesulitan, matchesKategori, simulateRetire, checkExportCapacity, SOAL, BLUEPRINT, RULE } from "./validate.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_FILE = resolve(ROOT, ".env");
-const SNAPSHOT = resolve(ROOT, ".cache", "snapshot.json");
+const SNAPSHOT = process.env.CMS_SNAPSHOT_PATH ? resolve(process.env.CMS_SNAPSHOT_PATH) : resolve(ROOT, ".cache", "snapshot.json");
 const PUSH_ORDER = [BLUEPRINT, RULE, SOAL];
 
 function loadEnv() {
-  if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
+  if ((!process.env.SHEET_WEBHOOK_URL || !process.env.SHEET_WEBHOOK_TOKEN) && existsSync(ENV_FILE)) {
+    process.loadEnvFile(ENV_FILE);
+  }
   const url = process.env.SHEET_WEBHOOK_URL;
   const token = process.env.SHEET_WEBHOOK_TOKEN;
   if (!url || !token) fail("SHEET_WEBHOOK_URL / SHEET_WEBHOOK_TOKEN missing. Run: npm run sheet:init");
@@ -206,7 +208,6 @@ async function cmdStatus() {
     if (!d.ok) throw new Error(d.error);
     console.log(`  Database connection: ${d.worker.status}`);
     if (d.tables) printTables(d.tables);
-    if (!d.dailyCheck) console.log("  Daily email check is off (TuntasIn → Pengaturan → Aktifkan cek harian)");
   } catch (e) {
     console.log(`  Could not compare with the app: ${e.message}. Run npm run sheet:doctor.`);
   }
@@ -282,7 +283,18 @@ async function cmdApprove() {
 }
 
 async function cmdRetire() {
-  const data = await post({ action: "retire", ids: ids() });
+  const wanted = ids();
+  console.log("Pulling fresh snapshot...");
+  const snapshot = await pull({ quiet: true });
+  const { unknownIds, issues } = simulateRetire(snapshot, wanted);
+  if (unknownIds.length) {
+    fail(`t_bank_soal: id ${unknownIds.join(", ")} tidak ditemukan di sheet. Tidak ada yang diubah.`);
+  }
+  if (issues.length) {
+    issues.forEach((issue) => console.log(`  ✗ ${issue.message}`));
+    fail("Penonaktifan dibatalkan: blueprint aktif akan kekurangan soal atau melanggar aturan fixed_questions 1:1. Tidak ada yang diubah.");
+  }
+  const data = await post({ action: "retire", ids: wanted });
   console.log(`✓ Retired (status_aktif = 0, row hidden): ${data.retired.join(", ") || "none changed"}`);
   console.log("Next: npm run sheet:export -- t_bank_soal --yes, so the app stops using them.");
 }
@@ -291,6 +303,28 @@ async function cmdActivateExam() {
   const data = await post({ action: "activateExam", ids: ids() });
   console.log(`✓ Activated exam(s): ${data.activated.join(", ") || "none changed"}`);
   console.log("Next: npm run sheet:export -- t_blueprint_ujian --yes");
+}
+
+async function cmdActivateRule() {
+  const [table, ...rest] = ARGS.filter((a) => !a.startsWith("--"));
+  if (table !== "t_archetype_rules" && table !== "t_insight_rules") {
+    fail("Give table (t_archetype_rules or t_insight_rules) followed by rule id(s)");
+  }
+  const wanted = rest.flatMap((a) => a.split(",")).map((a) => a.trim()).filter(Boolean);
+  if (!wanted.length) fail("Give one or more rule ids");
+  const data = await post({ action: "activateRule", sheet: table, ids: wanted });
+  console.log(`✓ Activated rule(s) in ${table}: ${data.activated.join(", ") || "none changed"}`);
+  console.log(`Next: npm run sheet:export -- ${table} --yes`);
+}
+
+async function cmdReplaceSections() {
+  const [idJenis, draftFile] = ARGS.filter((a) => !a.startsWith("--"));
+  if (!idJenis || !draftFile) fail("Usage: npm run sheet:replace-sections -- <id_jenis> <drafts/file.json>");
+  const drafts = JSON.parse(readFileSync(draftFile, "utf8"));
+  const list = (drafts[RULE] || []).filter((r) => String(r.id_jenis).trim() === idJenis);
+  if (!list.length) fail(`No ${RULE} rows for "${idJenis}" found in ${draftFile}`);
+  const data = await post({ action: "replaceSections", id_jenis: idJenis, sections: list });
+  console.log(`✓ ${data.result.id_jenis}: replaced ${data.result.deleted} old section(s) with ${data.result.added} new section(s)`);
 }
 
 function printTables(tables) {
@@ -314,9 +348,26 @@ async function cmdExport() {
   const idsArg = ARGS.find((a) => a.startsWith("--ids="));
   const ids = idsArg ? idsArg.slice(6).split(",").map((s) => s.trim()).filter(Boolean) : undefined;
   if (ids && (tables.length !== 1 || tables[0] !== "t_bank_soal")) fail("--ids only works with t_bank_soal alone.");
+  const touchesContent = !tables.length || tables.includes(SOAL) || tables.includes(BLUEPRINT);
+  if (touchesContent) {
+    console.log("Pulling fresh snapshot...");
+    const snapshot = await pull({ quiet: true });
+    const { errors } = checkExportCapacity(snapshot, { tables, ids });
+    if (errors.length) {
+      errors.forEach((e) => console.log(`  ✗ ${e}`));
+      fail("Export dibatalkan: kondisi sheet akan membuat blueprint aktif kekurangan soal atau melanggar aturan fixed_questions 1:1.");
+    }
+  }
   const preview = await post({ action: "preview", tables, ids });
   console.log("Sheet vs app:");
   printTables(preview.tables);
+  const blockedTables = preview.tables.filter((t) => t.blocked);
+  if (blockedTables.length) {
+    const blockingRequested = ARGS.includes("--yes") || blockedTables.some((t) => (!tables.length ? (t.table === SOAL || t.table === BLUEPRINT) : tables.includes(t.table)));
+    if (blockingRequested) {
+      fail("Export dibatalkan karena ada tabel yang diblokir (lihat detail di atas).");
+    }
+  }
   if (!ARGS.includes("--yes")) {
     console.log("\nNothing sent. Run again with --yes to send.");
     return;
@@ -326,6 +377,9 @@ async function cmdExport() {
   console.log(`\nSending ${sendable.join(", ")}…`);
   const sent = await post({ action: "export", tables: sendable, ids });
   printTables(sent.tables);
+  if (sent.tables.some((t) => t.error || t.blocked)) {
+    fail("Export gagal dikirim (lihat detail di atas).");
+  }
   const after = await post({ action: "preview", tables: sendable, ids });
   const off = after.tables.filter((t) => t.diff && (t.diff.added || t.diff.changed));
   if (off.length) {
@@ -367,13 +421,12 @@ async function cmdDoctor() {
   }
   if (d.tables) { console.log("SHEET VS APP:"); printTables(d.tables); }
   console.log(`OPEN POP-UP + PANEL: ${d.openPopup ? "installed" : "not installed (TuntasIn → Pengaturan → Setup / format sheet)"}`);
-  console.log(`DAILY EMAIL CHECK: ${d.dailyCheck ? "on" : "off (TuntasIn → Pengaturan → Aktifkan cek harian)"}`);
 }
 
 const [cmd, file] = process.argv.slice(2);
 const commands = {
   init: cmdInit, status: cmdStatus, pull: () => pull(), validate: () => cmdValidate(file), push: () => cmdPush(file), coverage: cmdCoverage,
-  approve: cmdApprove, retire: cmdRetire, "activate-exam": cmdActivateExam, export: cmdExport, doctor: cmdDoctor,
+  approve: cmdApprove, retire: cmdRetire, "activate-exam": cmdActivateExam, "activate-rule": cmdActivateRule, "replace-sections": cmdReplaceSections, export: cmdExport, doctor: cmdDoctor,
   "delete-orphans": cmdDeleteOrphans,
 };
 if (!commands[cmd]) fail(`Usage: node cli/sheet.mjs <${Object.keys(commands).join("|")}> [args]`);

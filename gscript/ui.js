@@ -12,16 +12,18 @@ function onOpen() {
     .addSeparator()
     .addItem("Atur Paket Tryout", "showExamDialog")
     .addItem("Penjualan & Promo", "showSalesDialog")
+    .addItem("Aturan Profil & Insight", "showRulesDialog")
     .addSeparator()
     .addItem("Kirim ke aplikasi", "showPublishDialog")
     .addSubMenu(ui.createMenu("Pengaturan")
       .addItem("Setup / format sheet", "setupSheets")
       .addItem("Sinkron manual per tab", "showSidebar")
       .addItem("Cek kesehatan sekarang", "runHealthCheckNow")
-      .addItem("Aktifkan cek harian (email)", "enableDailyHealthCheck")
-      .addItem("Matikan cek harian", "disableDailyHealthCheck")
       .addItem("Ganti kode akses AI", "rotateAccessCode"))
     .addToUi();
+  try {
+    showPanel();
+  } catch (e) {}
 }
 
 /** Opens the manual per-tab import/export sidebar. */
