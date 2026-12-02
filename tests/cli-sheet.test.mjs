@@ -92,8 +92,8 @@ describe("CLI sheet:retire and sheet:export guards", () => {
     }
   });
 
-  it("sheet:retire rejects before calling webhook retire when active blueprint becomes short or violates 1:1", async () => {
-    const snapshot = makeTestSnapshot({ fixed: 1 });
+  it("sheet:retire rejects before calling webhook retire when an active section would be empty", async () => {
+    const snapshot = makeTestSnapshot({ fixed: 0 });
     const mock = await startMockWebhook((req, body) => {
       if (req.method === "GET") return snapshot;
       return { ok: true, retired: body.ids };
@@ -104,7 +104,7 @@ describe("CLI sheet:retire and sheet:export guards", () => {
       rmSync(dir, { recursive: true, force: true });
     });
 
-    const res = await runCli(["retire", "1"], {
+    const res = await runCli(["retire", "1,2,3,4"], {
       SHEET_WEBHOOK_URL: mock.url,
       SHEET_WEBHOOK_TOKEN: "test-token-123456789012345678901234",
       CMS_SNAPSHOT_PATH: resolve(dir, "snapshot.json"),
@@ -138,9 +138,9 @@ describe("CLI sheet:retire and sheet:export guards", () => {
     assert.equal(mock.calls.filter((c) => c.body?.action === "retire").length, 1);
   });
 
-  it("sheet:export blocks before sending when sheet has short active blueprint or preview is blocked", async () => {
+  it("sheet:export blocks before sending when an active section has no active questions", async () => {
     const shortSnapshot = makeTestSnapshot({ fixed: 0 });
-    shortSnapshot.sheets.t_bank_soal.rows.pop(); // only 3 active left for jumlah=4
+    shortSnapshot.sheets.t_bank_soal.rows.forEach((r) => (r.status_aktif = 0)); // section TWK left empty
 
     const mock = await startMockWebhook((req, body) => {
       if (req.method === "GET") return shortSnapshot;

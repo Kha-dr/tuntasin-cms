@@ -13,6 +13,7 @@
     body { margin: 0; font: 13px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; color: var(--text); background: var(--bg); display: flex; flex-direction: column; }
     header { padding: 14px 14px 10px; }
     .wordmark { font-weight: 800; font-size: 16px; color: var(--blue); }
+    .bigview { display: block; font-size: 12px; font-weight: 600; color: var(--blue); margin-top: 2px; }
     main { flex: 1; overflow-y: auto; padding: 0 12px 12px; }
     .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
     .card h2 { font-size: 13px; margin: 0 0 6px; }
@@ -47,7 +48,7 @@
     .btn.block { display: block; width: 100%; padding: 9px; font-size: 13px; }
     .btn:disabled { opacity: .5; cursor: default; }
     button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-    .msg { font-size: 12px; margin-top: 6px; }
+    .msg { font-size: 12px; margin-top: 6px; white-space: pre-line; overflow-wrap: anywhere; }
     .msg.ok { color: var(--green); font-weight: 600; }
     .msg.fail { color: var(--red); }
     footer { position: relative; padding: 10px 12px 12px; border-top: 1px solid var(--line); background: var(--surface); display: grid; gap: 6px; }
@@ -72,7 +73,7 @@
 </head>
 
 <body>
-  <header><span class="wordmark">TuntasIn</span></header>
+  <header><span class="wordmark">TuntasIn</span><a class="bigview" id="bigView" target="_blank" rel="noopener" hidden>Tampilan besar ↗</a></header>
   <main>
     <section class="card" id="context" aria-live="polite"><p class="sub">Memuat…</p></section>
     <details class="card acc" id="allTools">
@@ -83,6 +84,8 @@
         <button type="button" data-tool="paket">Atur Paket Tryout</button>
         <button type="button" data-tool="sales">Penjualan &amp; Promo</button>
         <button type="button" data-tool="rules">Aturan Profil &amp; Insight</button>
+        <button type="button" data-tool="blog">Blog</button>
+        <button type="button" data-tool="support">Support</button>
       </div>
       <div class="msg" id="taskMsg" role="status"></div>
     </details>
@@ -156,7 +159,8 @@
         "Klik Kirim ke aplikasi."] },
       t_blogs: { title: "Blog", steps: [
         "Satu baris per tulisan. id_blog = alamat halaman (huruf kecil, pakai -), timestamp format valid (mis. 2026-12-01).",
-        "Isi di konten_markdown. Gambar Markdown pertama (![alt](url)) otomatis dipakai sebagai cover kartu.",
+        "Isi di konten_markdown (Markdown).",
+        "Gambar: klik Unggah gambar di panel ini, lalu tempel kode yang tersalin di konten_markdown. Gambar pertama jadi sampul kartu. Jangan pakai link Google Drive atau situs lain: sering tidak tampil.",
         "Klik Kirim ke aplikasi."] },
       t_sla: { title: "SLA", steps: [
         "Satu baris per layanan. urutan = posisi.",
@@ -244,7 +248,7 @@
         case "t_feedback_soal":
           return it.id ? [`Baca laporan untuk soal ${it.id}. Kalau soalnya memang salah, perbaiki; kalau dobel, arsipkan.`] : ["Rangkum laporan soal terbaru dan perbaiki soal yang dilaporkan salah."];
         case "t_blogs":
-          return ["Buat draf tulisan blog tentang strategi mengerjakan TIU dengan timestamp format YYYY-MM-DD dan gambar Markdown ![alt](url) di konten_markdown (gambar pertama otomatis menjadi cover kartu). Saya akan menempelkannya sendiri ke tab Blog."];
+          return ["Buat draf tulisan blog tentang strategi mengerjakan TIU untuk tab Blog: id_blog (huruf kecil, pakai -), judul, timestamp YYYY-MM-DD, dan konten_markdown. Tandai tempat gambar dengan [GAMBAR: deskripsi singkat], jangan isi link gambar. Saya unggah gambarnya lewat tombol Unggah gambar di panel Blog, lalu menggantinya dengan kode yang tersalin."];
         case "t_archetype_rules":
           return ["Tinjau urutan dan ambang batas aturan profil di tab Aturan Profil, lalu rapikan variasi bahasanya."];
         case "t_insight_rules":
@@ -266,7 +270,7 @@
         $("copySrc").value = text;
         $("copySrc").select();
         document.execCommand("copy");
-        $("copySrc").value = prompt;
+        $("copySrc").value = "";
       }
     }
 
@@ -282,15 +286,15 @@
       } else if (INFO[c.sheet]) {
         const info = INFO[c.sheet];
         let extra = "";
-        if (c.sheet === "t_blogs" && c.item) extra = `<div class="btns">${btn('data-act="blog"', `Pratinjau "${esc(c.item.judul || c.item.id)}"`, "primary")}</div>`;
+        if (c.sheet === "t_blogs") extra = `<div class="btns">${c.item ? btn('data-act="blog"', `Pratinjau "${esc(c.item.judul || c.item.id)}"`, "primary") : ""}<label class="btn">Unggah gambar<input type="file" id="imgFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label></div><p class="sub">Gambar disimpan di server TuntasIn. Kode gambarnya tersalin otomatis: tempel di <b>konten_markdown</b>. Gambar pertama jadi sampul.</p>`;
         if (c.sheet === "t_feedback_soal") extra = `<div class="btns">${c.item ? btn('data-act="reported"', "Lihat soal", "primary") : ""}${btn('data-run="importReports" data-arg="t_feedback_soal" data-wait="1"', "Ambil laporan terbaru")}</div>`;
         if (["t_paket_ujian", "t_promo", "t_referral_config"].includes(c.sheet)) extra = `<div class="btns">${btn('data-act="sales"', "Buka Penjualan & Promo", "primary")}</div>`;
         if (["t_archetype_rules", "t_insight_rules"].includes(c.sheet)) extra = `<div class="btns">${btn('data-act="rules"', "Buka Aturan Profil & Insight", "primary")}</div>`;
-        if (c.sheet === "rekap_pembayaran") extra = `<div class="btns">${btn('data-run="importReports" data-arg="t_log_transaksi" data-wait="1"', "Ambil penjualan terbaru", "primary")}${btn('data-run="runPendingReconcile" data-wait="1"', "Rekonsiliasi Pembayaran Pending")}</div>`;
+        if (c.sheet === "rekap_pembayaran") extra = `<div class="btns">${btn('data-run="importReports" data-arg="t_log_transaksi" data-wait="1"', "Ambil penjualan terbaru", "primary")}${btn('data-tool="support"', "Support (rekonsiliasi, kompensasi)")}</div>`;
         if (c.sheet === "akun_mencurigakan") {
           const acct = c.item ? `<p class="sub"><b>${esc(c.item.nama || c.item.email)}</b> · ${esc(c.item.email)} · ${c.item.frozen ? "Dibekukan" : "Aktif"}</p>` : "";
           const toggle = c.item ? (c.item.frozen ? btn('data-act="unfreeze"', "Aktifkan lagi", "primary") : btn('data-act="freeze"', "Bekukan akun", "danger")) : "";
-          extra = `${acct}<div class="btns">${toggle}${btn('data-run="importReports" data-arg="rekap_akun" data-wait="1"', "Ambil data terbaru", c.item ? "" : "primary")}</div>`;
+          extra = `${acct}<div class="btns">${toggle}${btn('data-run="importReports" data-arg="rekap_akun" data-wait="1"', "Ambil data terbaru", c.item ? "" : "primary")}${c.item ? btn('data-tool="support"', "Support akun ini") : ""}</div>`;
         }
         html = `<h2>${esc(info.title)}</h2>${about(c.sheet)}${info.note ? `<p class="sub">${esc(info.note)}</p>` : ""}${desc(c)}${extra}<div class="msg" id="ctxMsg" role="status"></div>${columns(c)}${steps(info.steps)}`;
       } else {
@@ -324,6 +328,26 @@
     }
 
     // Buttons that open a dialog or run a task on the server.
+    // Blog image: read the file, send it to the Worker (R2), copy the Markdown to paste.
+    document.addEventListener("change", async (e) => {
+      if (e.target.id !== "imgFile" || !e.target.files.length) return;
+      const file = e.target.files[0];
+      const out = $("ctxMsg");
+      if (file.size > 5 * 1024 * 1024) { out.textContent = "Ukuran gambar maksimal 5 MB. Perkecil dulu."; return; }
+      out.textContent = `Mengunggah ${file.name}…`;
+      try {
+        const base64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(file); });
+        const url = await run("uploadBlogImage", file.name, file.type, base64);
+        const md = `![${file.name.replace(/\.[^.]+$/, "")}](${url})`;
+        await copyText(md);
+        out.textContent = `Tersalin, tempel di konten_markdown:
+${md}`;
+      } catch (err) {
+        out.textContent = `Gagal mengunggah: ${err.message}`;
+      }
+      e.target.value = "";
+    });
+
     document.addEventListener("click", async (e) => {
       const b = e.target.closest("button");
       if (!b || b.disabled) return;
@@ -334,6 +358,12 @@
           b.textContent = "Tersalin ✓";
           setTimeout(() => (b.textContent = "Salin"), 2000);
           return;
+        }
+        // Web page: switch the main area instead of opening a dialog in the sheet.
+        if (window.__WEB) {
+          const view = WEB_ROUTE(b);
+          if (view) return toShell(view[0], view[1]);
+          if (b.dataset.tool || (b.dataset.run && !b.dataset.wait) || b.dataset.exam || b.dataset.go) return say(msgId, "Belum tersedia di halaman web. Buka dari sheet: menu TuntasIn.", "fail");
         }
         if (b.dataset.tool) return await run("openTool", b.dataset.tool);
         if (b.dataset.go) return await run("goToSheet", b.dataset.go);
@@ -403,7 +433,29 @@
       $("promptBox").addEventListener("toggle", () => localStorage.setItem("tuntasin.prompts", $("promptBox").open ? "1" : "0"));
     } catch (e) {}
 
-    tick();
+    // Web page: there is no selected row to follow, so the panel shows the tools only.
+    function toShell(view, focus) {
+      for (let w = window; w !== w.parent; ) { w = w.parent; w.postMessage({ tuntasinView: view, focus: focus || null }, "*"); }
+    }
+    function WEB_ROUTE(b) {
+      if (b.dataset.tool === "soal" || b.dataset.run === "showQuestionSearch") return ["soal"];
+      if (b.dataset.tool === "paket" || b.dataset.run === "showExamDialog") return ["paket"];
+      if (b.dataset.exam) return ["paket", b.dataset.exam === "__new" ? "" : b.dataset.exam];
+      if (b.dataset.tool === "sales" || b.dataset.run === "showSalesDialog") return ["sales"];
+      if (b.dataset.tool === "rules" || b.dataset.run === "showRulesDialog") return ["rules"];
+      if (b.dataset.tool === "blog") return ["blog"];
+      if (b.dataset.tool === "kirim" || b.dataset.run === "showPublishDialog") return ["kirim"];
+      if (b.dataset.tool === "support") return ["support"];
+      return null;
+    }
+    // Sheet panel: link to the full-page CMS (set by npm run sheet:deploy-ui).
+    if (!window.__WEB) run("getCmsPageUrl").then((u) => { if (u) { $("bigView").href = u; $("bigView").hidden = false; } }).catch(() => {});
+    if (window.__WEB) {
+      $("context").hidden = true;
+      $("allTools").open = true;
+    } else {
+      tick();
+    }
   </script>
 </body>
 

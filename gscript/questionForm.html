@@ -116,7 +116,7 @@
       setMsg("Menyimpan…");
       try {
         savedId = await run("saveQuestion", read());
-        if (thenView) return run("showQuestionBrowser", { filter: "semua", focusId: savedId });
+        if (thenView) return window.__WEB ? toShell("soal", savedId) : run("showQuestionBrowser", { filter: "semua", focusId: savedId });
         setMsg(`Soal ${savedId} disimpan.`, "ok");
       } catch (e) {
         setMsg(String(e.message).replace(/^Error: /, ""), "fail");
@@ -131,7 +131,7 @@
     });
     $("save").addEventListener("click", () => save(false));
     $("saveView").addEventListener("click", () => save(true));
-    $("back").addEventListener("click", () => run("showQuestionBrowser", { filter: "semua", focusId: ID }));
+    $("back").addEventListener("click", () => (window.__WEB ? toShell("soal", ID) : run("showQuestionBrowser", { filter: "semua", focusId: ID })));
 
     run("getQuestionForm", ID)
       .then((d) => {

@@ -22,6 +22,7 @@ const HEADERS = {
     "subscriber_only",
     "new",
     "fixed_questions",
+    "segera_hadir",
   ],
   [RULE]: [
     "id_jenis",
@@ -100,6 +101,7 @@ function makeBlueprint(overrides = {}) {
     subscriber_only: 0,
     new: 0,
     fixed_questions: 0,
+    segera_hadir: 0,
     ...overrides,
   };
 }
@@ -167,7 +169,7 @@ function makeSnapshot({
 }
 
 describe("CMS validator", () => {
-  it("rejects active t_blueprint_ujian when active t_bank_soal count is less than jumlah", () => {
+  it("only warns when an active section has fewer active questions than jumlah, rejects an empty one", () => {
     const snapshot = makeSnapshot({
       blueprints: [makeBlueprint({ status_aktif: 1 })],
       rules: [makeRule({ jumlah: 4 })],
@@ -180,15 +182,20 @@ describe("CMS validator", () => {
     });
 
     const result = validate(snapshot);
+    assert.deepEqual(result.errors, []);
     assert.ok(
-      result.errors.some((e) =>
-        e.includes('needs 4 questions, only 2 active'),
-      ),
-      `Expected short-session error, got: ${JSON.stringify(result.errors)}`,
+      result.warnings.some((e) => e.includes("needs 4 questions, only 2 active")),
+      `Expected short-session warning, got: ${JSON.stringify(result.warnings)}`,
+    );
+
+    const empty = validate(makeSnapshot({ soal: [makeSoal(1, { status_aktif: 0 })] }));
+    assert.ok(
+      empty.errors.some((e) => e.includes("has no active questions")),
+      `Expected empty-section error, got: ${JSON.stringify(empty.errors)}`,
     );
   });
 
-  it("rejects active t_blueprint_ujian when a difficulty band has have < need", () => {
+  it("only warns when a difficulty band has have < need (the app fills it from other levels)", () => {
     const snapshot = makeSnapshot({
       blueprints: [makeBlueprint({ status_aktif: 1 })],
       rules: [makeRule({ jumlah: 4, kesulitan: "50%:<5,50%:5-10" })],
@@ -201,89 +208,26 @@ describe("CMS validator", () => {
     });
 
     const result = validate(snapshot);
+    assert.deepEqual(result.errors, []);
     assert.ok(
-      result.errors.some((e) =>
-        e.includes("band 50%:<5 needs 2, only 1 active"),
-      ),
-      `Expected difficulty band shortage error, got: ${JSON.stringify(result.errors)}`,
+      result.warnings.some((e) => e.includes("band 50%:<5 needs 2, only 1 active")),
+      `Expected difficulty band shortage warning, got: ${JSON.stringify(result.warnings)}`,
     );
   });
 
-  describe("fixed_questions = 1 and status_aktif = 1 (exact 1:1 enforcement)", () => {
-    it("rejects when active t_bank_soal count < jumlah", () => {
-      const snapshot = makeSnapshot({
-        blueprints: [makeBlueprint({ status_aktif: 1, fixed_questions: 1 })],
-        rules: [makeRule({ jumlah: 4 })],
-        soal: [
-          makeSoal(1, { kesulitan: 2 }),
-          makeSoal(2, { kesulitan: 4 }),
-          makeSoal(3, { kesulitan: 6 }),
-        ],
-      });
-
-      const result = validate(snapshot);
-      assert.ok(
-        result.errors.some((e) =>
-          e.includes("requires exact 1:1 (4 questions), found 3 active"),
-        ),
-        `Expected exact 1:1 count < jumlah error, got: ${JSON.stringify(result.errors)}`,
-      );
-    });
-
-    it("rejects when active t_bank_soal count > jumlah", () => {
-      const snapshot = makeSnapshot({
-        blueprints: [makeBlueprint({ status_aktif: 1, fixed_questions: 1 })],
-        rules: [makeRule({ jumlah: 4 })],
-        soal: [
-          makeSoal(1, { kesulitan: 2 }),
-          makeSoal(2, { kesulitan: 4 }),
-          makeSoal(3, { kesulitan: 6 }),
-          makeSoal(4, { kesulitan: 8 }),
-          makeSoal(5, { kesulitan: 9 }),
-        ],
-      });
-
-      const result = validate(snapshot);
-      assert.ok(
-        result.errors.some((e) =>
-          e.includes("requires exact 1:1 (4 questions), found 5 active"),
-        ),
-        `Expected exact 1:1 count > jumlah error, got: ${JSON.stringify(result.errors)}`,
-      );
-    });
-
-    it("rejects when difficulty band has have < need or have > need even if total count matches", () => {
-      const snapshot = makeSnapshot({
-        blueprints: [makeBlueprint({ status_aktif: 1, fixed_questions: 1 })],
-        rules: [makeRule({ jumlah: 4, kesulitan: "50%:<5,50%:5-10" })],
-        soal: [
-          makeSoal(1, { kesulitan: 2 }),
-          makeSoal(2, { kesulitan: 3 }),
-          makeSoal(3, { kesulitan: 4 }),
-          makeSoal(4, { kesulitan: 8 }),
-        ],
-      });
-
-      const result = validate(snapshot);
-      assert.ok(
-        result.errors.some((e) =>
-          e.includes("band 50%:<5 requires exact 1:1 (2), found 3 active"),
-        ),
-        `Expected band > need error, got: ${JSON.stringify(result.errors)}`,
-      );
-      assert.ok(
-        result.errors.some((e) =>
-          e.includes("band 50%:5-10 requires exact 1:1 (2), found 1 active"),
-        ),
-        `Expected band < need error, got: ${JSON.stringify(result.errors)}`,
-      );
-    });
+  it("does not require an exact 1:1 match for fixed_questions", () => {
+    for (const n of [3, 5]) {
+      const soal = Array.from({ length: n }, (_, k) => makeSoal(k + 1, { kesulitan: k % 2 ? 7 : 2 }));
+      const result = validate(makeSnapshot({ blueprints: [makeBlueprint({ status_aktif: 1, fixed_questions: 1 })], soal }));
+      assert.ok(!result.errors.some((e) => e.includes("1:1")), `n=${n}: ${JSON.stringify(result.errors)}`);
+    }
   });
 
-  it("validates 0/1 flags for new, fixed_questions, free_trial, featured, and subscriber_only", () => {
+  it("validates 0/1 flags for new, fixed_questions, segera_hadir, free_trial, featured, and subscriber_only", () => {
     const flags = [
       "new",
       "fixed_questions",
+      "segera_hadir",
       "free_trial",
       "featured",
       "subscriber_only",
@@ -383,8 +327,8 @@ describe("CMS validator", () => {
   });
 
   describe("drafts.updates stock-sufficiency guards", () => {
-    it("rejects t_bank_soal update without allowStatus (implicit status_aktif=0) when active blueprint becomes short", () => {
-      const snapshot = makeSnapshot();
+    it("rejects t_bank_soal update without allowStatus (implicit status_aktif=0) when an active section becomes empty", () => {
+      const snapshot = makeSnapshot({ soal: [makeSoal(1, { kesulitan: 2 })] });
       const result = validate(snapshot, {
         updates: {
           [SOAL]: [
@@ -393,12 +337,12 @@ describe("CMS validator", () => {
         },
       });
       assert.ok(
-        result.errors.some((e) => e.includes('needs 4 questions, only 3 active')),
+        result.errors.some((e) => e.includes("has no active questions")),
         `Expected blocking error for implicit status_aktif=0, got errors=${JSON.stringify(result.errors)} warnings=${JSON.stringify(result.warnings)}`,
       );
     });
 
-    it("rejects t_bank_soal update with allowStatus changing kategori or kesulitan when active blueprint fails band or 1:1", () => {
+    it("allows kategori and kesulitan changes on a fixed_questions paket while the section keeps questions", () => {
       const snapshot = makeSnapshot({
         blueprints: [makeBlueprint({ status_aktif: 1, fixed_questions: 1 })],
         rules: [makeRule({ jumlah: 4, kesulitan: "50%:<5,50%:5-10" })],
@@ -411,10 +355,7 @@ describe("CMS validator", () => {
           ],
         },
       });
-      assert.ok(
-        katChange.errors.some((e) => e.includes("requires exact 1:1 (4 questions), found 3 active")),
-        `Expected 1:1 error on kategori change, got: ${JSON.stringify(katChange.errors)}`,
-      );
+      assert.deepEqual(katChange.errors, []);
 
       const kesChange = validate(snapshot, {
         updates: {
@@ -423,17 +364,10 @@ describe("CMS validator", () => {
           ],
         },
       });
-      assert.ok(
-        kesChange.errors.some((e) => e.includes("band 50%:<5 requires exact 1:1 (2), found 1 active")),
-        `Expected 1:1 band shortage error on kesulitan change, got: ${JSON.stringify(kesChange.errors)}`,
-      );
-      assert.ok(
-        kesChange.errors.some((e) => e.includes("band 50%:5-10 requires exact 1:1 (2), found 3 active")),
-        `Expected 1:1 band excess error on kesulitan change, got: ${JSON.stringify(kesChange.errors)}`,
-      );
+      assert.deepEqual(kesChange.errors, []);
     });
 
-    it("rejects activating extra question via allowStatus when fixed_questions=1 is already 1:1", () => {
+    it("allows activating an extra question on a fixed_questions paket", () => {
       const snapshot = makeSnapshot({
         blueprints: [makeBlueprint({ status_aktif: 1, fixed_questions: 1 })],
         rules: [makeRule({ jumlah: 4, kesulitan: "50%:<5,50%:5-10" })],
@@ -450,10 +384,7 @@ describe("CMS validator", () => {
           [SOAL]: [{ id: 5, allowStatus: true, set: { status_aktif: 1 } }],
         },
       });
-      assert.ok(
-        result.errors.some((e) => e.includes("requires exact 1:1 (4 questions), found 5 active")),
-        `Expected 1:1 excess error, got: ${JSON.stringify(result.errors)}`,
-      );
+      assert.deepEqual(result.errors, []);
     });
 
     it("does not block pushing new draft questions even when an existing active blueprint has pre-existing shortage", () => {
@@ -491,7 +422,7 @@ describe("CMS validator", () => {
   });
 
   describe("simulateRetire & checkExportCapacity", () => {
-    it("blocks retiring active questions when active blueprint drops below total, band, or 1:1", () => {
+    it("blocks retiring only when an active section would be empty or fixed 1:1 breaks", () => {
       const spareEasySnapshot = makeSnapshot({
         soal: [
           makeSoal(1, { kesulitan: 2 }),
@@ -506,16 +437,14 @@ describe("CMS validator", () => {
       assert.deepEqual(okSpare.unknownIds, []);
       assert.deepEqual(okSpare.issues, []);
 
-      const bandFail = simulateRetire(spareEasySnapshot, ["4"]);
-      assert.ok(
-        bandFail.issues.some((i) => i.type === "band" && i.band === "50%:5-10" && i.afterHave === 1),
-        `Expected band shortage issue, got: ${JSON.stringify(bandFail.issues)}`,
-      );
+      // A short band or total is allowed (shorter tryout / filled from other levels).
+      assert.deepEqual(simulateRetire(spareEasySnapshot, ["4"]).issues, []);
+      assert.deepEqual(simulateRetire(spareEasySnapshot, ["1", "2"]).issues, []);
 
-      const totalFail = simulateRetire(spareEasySnapshot, ["1", "2"]);
+      const totalFail = simulateRetire(spareEasySnapshot, ["1", "2", "3", "4", "5"]);
       assert.ok(
-        totalFail.issues.some((i) => i.type === "total" && i.afterHave === 3),
-        `Expected total shortage issue, got: ${JSON.stringify(totalFail.issues)}`,
+        totalFail.issues.some((i) => i.type === "total" && i.afterHave === 0),
+        `Expected empty-section issue, got: ${JSON.stringify(totalFail.issues)}`,
       );
 
       const fixedSnapshot = makeSnapshot({
@@ -538,15 +467,29 @@ describe("CMS validator", () => {
       assert.deepEqual(res.unknownIds, ["999"]);
     });
 
-    it("checkExportCapacity blocks exporting when active blueprint in sheet is short or violates 1:1", () => {
+    it("checkExportCapacity blocks exporting only when an active section is empty", () => {
       const shortSnap = makeSnapshot({
         soal: [makeSoal(1, { kesulitan: 2 }), makeSoal(2, { kesulitan: 6 }), makeSoal(3, { kesulitan: 8 })],
       });
-      const fullRes = checkExportCapacity(shortSnap, { tables: [SOAL] });
-      assert.ok(fullRes.errors.length > 0);
+      assert.deepEqual(checkExportCapacity(shortSnap, { tables: [SOAL] }).errors, []);
+      const emptySnap = makeSnapshot({ soal: [makeSoal(1, { status_aktif: 0 })] });
+      assert.ok(checkExportCapacity(emptySnap, { tables: [SOAL] }).errors.length > 0);
 
       const partialMissing = checkExportCapacity(makeSnapshot(), { tables: [SOAL], ids: ["999"] });
       assert.ok(partialMissing.errors.some((e) => e.includes("999")));
+    });
+
+    it("skips active stock checks when blueprint has segera_hadir = 1", () => {
+      const comingSoonSnap = makeSnapshot({
+        blueprints: [makeBlueprint({ status_aktif: 1, segera_hadir: 1 })],
+        soal: [makeSoal(1, { status_aktif: 0 })],
+      });
+      assert.deepEqual(validate(comingSoonSnap).errors, []);
+      assert.deepEqual(checkExportCapacity(comingSoonSnap, { tables: [SOAL, BLUEPRINT] }).errors, []);
+      assert.deepEqual(simulateRetire(makeSnapshot({
+        blueprints: [makeBlueprint({ status_aktif: 1, segera_hadir: 1 })],
+        soal: [makeSoal(1, { status_aktif: 1 })],
+      }), ["1"]).issues, []);
     });
   });
 });

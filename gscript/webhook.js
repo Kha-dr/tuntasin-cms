@@ -106,7 +106,13 @@ function readSheet_(ss, name) {
   return { headers, rows };
 }
 
+/** GET with ?token= is the AI webhook; without it, the full-page CMS (webapp.js). */
 function doGet(e) {
+  if (e && e.parameter && e.parameter.token !== undefined) return webhookGet_(e);
+  return webUi_(e);
+}
+
+function webhookGet_(e) {
   try {
     checkWebhookToken_(e && e.parameter && e.parameter.token);
     const ss = SpreadsheetApp.getActiveSpreadsheet();

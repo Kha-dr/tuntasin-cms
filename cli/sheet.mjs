@@ -327,6 +327,50 @@ async function cmdReplaceSections() {
   console.log(`✓ ${data.result.id_jenis}: replaced ${data.result.deleted} old section(s) with ${data.result.added} new section(s)`);
 }
 
+// ---- Bagian Soal Paket, one paket at a time (read-only list + removing chosen rows).
+// Both only add commands: edits still go through sheet:push (key id_jenis + kategori,
+// plus kesulitan or _row when a paket has several sections with the same kategori).
+function paketSections(snapshot, idJenis) {
+  const rows = snapshot.sheets?.[RULE]?.rows || [];
+  return rows.filter((r) => String(r.id_jenis).trim() === idJenis);
+}
+
+async function cmdSections() {
+  const [idJenis] = ARGS.filter((a) => !a.startsWith("--"));
+  if (!idJenis) fail("Usage: npm run sheet:sections -- <id_jenis>");
+  const snapshot = await pull({ quiet: true });
+  const list = paketSections(snapshot, idJenis);
+  if (!list.length) fail(`"${idJenis}" has no sections in ${RULE}.`);
+  const active = (snapshot.sheets?.[SOAL]?.rows || []).filter((q) => String(q.status_aktif).trim() === "1");
+  let total = 0;
+  console.log(`${idJenis}: ${list.length} section(s)`);
+  for (const r of list) {
+    const k = parseKesulitan(r.kesulitan);
+    const fit = active.filter((q) => matchesKategori(String(q.kategori).trim(), String(r.kategori).trim())
+      && (!k.bands || k.bands.some((b) => b.test(Number(q.kesulitan))))).length;
+    total += Number(r.jumlah) || 0;
+    console.log(`  _row ${r._row} · ${r.kategori} · jumlah ${r.jumlah} · kesulitan ${r.kesulitan} · ${r.skoring} · budget ${r.budget_detik}s · ${fit} active match`);
+  }
+  console.log(`Total: ${total} questions.`);
+  console.log(`Edit one: sheet:push with updates key { id_jenis, kategori, _row } (or kesulitan instead of _row).`);
+  console.log(`Remove some: npm run sheet:remove-sections -- ${idJenis} <_row,_row>`);
+}
+
+async function cmdRemoveSections() {
+  const [idJenis, rowsArg] = ARGS.filter((a) => !a.startsWith("--"));
+  if (!idJenis || !rowsArg) fail("Usage: npm run sheet:remove-sections -- <id_jenis> <_row,_row>");
+  const drop = new Set(rowsArg.split(",").map((s) => Number(s.trim())).filter(Boolean));
+  const snapshot = await pull({ quiet: true });
+  const list = paketSections(snapshot, idJenis);
+  const unknown = [...drop].filter((n) => !list.some((r) => Number(r._row) === n));
+  if (unknown.length) fail(`_row ${unknown.join(", ")} is not a section of "${idJenis}". Run npm run sheet:sections -- ${idJenis}`);
+  const keep = list.filter((r) => !drop.has(Number(r._row))).map(({ _row, ...r }) => r);
+  if (!keep.length) fail(`That would leave "${idJenis}" with no sections. Deactivate the paket instead.`);
+  // Same server action as replace-sections: the stock guard and Log Perubahan apply.
+  const data = await post({ action: "replaceSections", id_jenis: idJenis, sections: keep });
+  console.log(`✓ ${data.result.id_jenis}: removed ${drop.size} section(s), ${data.result.added} left`);
+}
+
 function printTables(tables) {
   for (const t of tables) {
     if (t.error) { console.log(`  ✗ ${t.table}: ${t.error}`); continue; }
@@ -335,6 +379,7 @@ function printTables(tables) {
     if (t.blocked) console.log(`  ✗ ${t.table}: ${counts}. Cannot send: ${t.blocked}`);
     else if ("sent" in t) console.log(`  ✓ ${t.table}: sent ${t.sent} rows (${counts})`);
     else console.log(`  ${d.added || d.changed ? "•" : "✓"} ${t.table}: ${d.added || d.changed ? counts : "app already matches the sheet"}`);
+    if (t.warning) console.log(t.warning.split("\n").map((l) => `      ⚠ ${l}`).join("\n"));
     for (const r of (d.changes || []).slice(0, 3)) {
       for (const c of r.cols) console.log(`      ${d.key} ${r.key} · ${c.col}: sheet ${JSON.stringify(c.sheet)} vs app ${c.missingInApp ? "(column missing in the app)" : JSON.stringify(c.app)}`);
     }
@@ -344,10 +389,15 @@ function printTables(tables) {
 // Preview by default; --yes sends, then re-checks that the app matches.
 async function cmdExport() {
   const tables = TABLE_ARGS();
+  // Bank Soal and Paket Tryout check each other (enough active questions per paket): always sent together, Bank Soal first.
+  if (tables.includes(SOAL) || tables.includes(BLUEPRINT)) {
+    const rest = tables.filter((t) => t !== SOAL && t !== BLUEPRINT);
+    tables.splice(0, tables.length, SOAL, BLUEPRINT, ...rest);
+  }
   // --ids=54,60: send only these Bank Soal questions (others stay as they are in the app).
   const idsArg = ARGS.find((a) => a.startsWith("--ids="));
   const ids = idsArg ? idsArg.slice(6).split(",").map((s) => s.trim()).filter(Boolean) : undefined;
-  if (ids && (tables.length !== 1 || tables[0] !== "t_bank_soal")) fail("--ids only works with t_bank_soal alone.");
+  if (ids && tables.some((t) => t !== SOAL && t !== BLUEPRINT)) fail("--ids only works with t_bank_soal (Paket Tryout is added automatically).");
   const touchesContent = !tables.length || tables.includes(SOAL) || tables.includes(BLUEPRINT);
   if (touchesContent) {
     console.log("Pulling fresh snapshot...");
@@ -427,7 +477,7 @@ const [cmd, file] = process.argv.slice(2);
 const commands = {
   init: cmdInit, status: cmdStatus, pull: () => pull(), validate: () => cmdValidate(file), push: () => cmdPush(file), coverage: cmdCoverage,
   approve: cmdApprove, retire: cmdRetire, "activate-exam": cmdActivateExam, "activate-rule": cmdActivateRule, "replace-sections": cmdReplaceSections, export: cmdExport, doctor: cmdDoctor,
-  "delete-orphans": cmdDeleteOrphans,
+  "delete-orphans": cmdDeleteOrphans, sections: cmdSections, "remove-sections": cmdRemoveSections,
 };
 if (!commands[cmd]) fail(`Usage: node cli/sheet.mjs <${Object.keys(commands).join("|")}> [args]`);
 await commands[cmd]();

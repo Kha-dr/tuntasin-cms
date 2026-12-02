@@ -56,6 +56,7 @@ function summarize_(t, data, batchTables, d1Cache, skipStockCheck) {
   out.changes = !out.blocked && (d.added + d.changed + out.deleted > 0);
   // Bank Soal: the questions that would be sent, so the dialog can offer them one by one.
   if (upsert) out.pending = d.pending || [];
+  if (t.id === "t_blueprint_ujian" && !out.blocked) out.warning = stockWarningText_(SpreadsheetApp.getActiveSpreadsheet());
   return out;
 }
 
@@ -82,12 +83,17 @@ function friendlyError_(e) {
   return m;
 }
 
-/** Sends the given tabs, re-checks them, and logs one line per tab. soalIds: send only these questions. */
-function publishChanges(ids, soalIds) {
+/**
+ * Sends the given tabs, re-checks them, and logs one line per tab. soalIds: send only these questions.
+ * batchIds: every tab being sent in this round (the dialog sends one tab per call), so Bank Soal and
+ * Paket Tryout are checked against each other's sheet version instead of the old one in the app.
+ */
+function publishChanges(ids, soalIds, batchIds) {
   const allowed = PUBLISH_TABLES.map((t) => t.id);
   (ids || []).forEach((id) => {
     if (allowed.indexOf(id) === -1) throw new Error(`Tab tidak dikenal: ${id}`);
   });
+  const batch = Array.isArray(batchIds) && batchIds.length ? batchIds.filter((id) => allowed.indexOf(id) !== -1) : ids;
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
@@ -97,14 +103,14 @@ function publishChanges(ids, soalIds) {
       try {
         let data = getSheetDataForExport(id);
         const picked = id === "t_bank_soal" && Array.isArray(soalIds) && soalIds.length ? soalIds.map(String) : null;
-        const s = summarize_(t, data, ids, d1Cache, Boolean(picked));
+        const s = summarize_(t, data, batch, d1Cache, Boolean(picked));
         if (s.blocked) return { id: id, label: t.label, ok: false, text: s.blocked };
         if (picked) {
           data = onlyRows_(data, picked);
-          const stockBlock = exportBlueprintBlockReason_(id, data, picked, ids, d1Cache);
+          const stockBlock = exportBlueprintBlockReason_(id, data, picked, batch, d1Cache);
           if (stockBlock) return { id: id, label: t.label, ok: false, text: stockBlock };
         }
-        sendTable_(id, data, picked ? `dari menu Kirim ke aplikasi (${picked.length} soal dipilih)` : "dari menu Kirim ke aplikasi", ids, d1Cache);
+        sendTable_(id, data, picked ? `dari menu Kirim ke aplikasi (${picked.length} soal dipilih)` : "dari menu Kirim ke aplikasi", batch, d1Cache);
         delete d1Cache[id];
         const after = getSheetDataForExport(id).diff;
         // Only the picked questions have to match; unpicked ones are expected to differ.

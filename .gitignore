@@ -4,3 +4,6 @@
 .cache/
 node_modules/
 drafts/
+
+# Deployment id of the full-page CMS (npm run sheet:deploy-ui)
+.ui-deployment

@@ -127,10 +127,11 @@ function describeRow_(sheetName, get, ss) {
     const total = rules.reduce((a, r) => a + (Number(r.jumlah) || 0), 0);
     const flags = [
       on_(get("status_aktif")) ? "Paket aktif" : "Paket nonaktif",
+      on_(get("segera_hadir")) ? "Segera Hadir" : "",
       on_(get("new")) ? "Baru" : "",
       on_(get("free_trial")) ? "Free trial" : "",
       on_(get("subscriber_only")) ? "Latihan singkat" : "",
-      on_(get("featured")) ? "Featured" : "",
+      on_(get("featured")) ? "Direkomendasikan" : "",
       on_(get("fixed_questions")) ? "Soal tetap" : "",
     ].filter(Boolean).join(", ");
     const parts = rules.length ? `${rules.length} bagian, ${total} soal` : "belum ada bagian soal";

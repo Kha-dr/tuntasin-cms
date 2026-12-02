@@ -46,6 +46,8 @@ The tabs have plain names. The developer and the AI use the table names on the r
 
 ## Staying safe
 
+- **Full-page CMS:** Soal and Paket Tryout also open as a web page (main area + the TuntasIn panel on the right), only for people who can edit the sheet. The developer deploys it with `npm run sheet:deploy-ui` (prints the link; the deployment id is kept in `.ui-deployment`). Each person approves the Google permission once.
+- **Blog images:** on the Blog tab, click **Unggah gambar** in the panel. The image is stored at `img.tuntasin.site` (Cloudflare R2 bucket `tuntasin-img`) and the Markdown is copied; paste it into `konten_markdown`. The first image becomes the card cover.
 - **Health check:** **TuntasIn → Pengaturan → Cek kesehatan sekarang** lists problems that would break a tryout (an active exam without enough questions or rules, a broken formula), on screen. The AI agent runs the same check with `npm run sheet:doctor`. The sheet sends no email.
 - **Undo a bad export:** before every export, the database keeps a copy of the previous version of that table (named `bak_<table>`). The developer can put it back for that one table without touching student data, see below.
 

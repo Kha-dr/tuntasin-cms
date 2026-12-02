@@ -261,8 +261,12 @@ function rowsToD1Objects(tab) {
   });
 }
 
+// One active TWK question for a rule that wants 4: short (a warning), but not empty.
+// Removing or moving that question leaves the section empty, which is what blocks.
+const ONE_SOAL = [[1, "TWK/Nasionalisme", 2, "Soal 1?", "A1", "B1", "C1", "D1", "E1", "A", "Bahasan 1", "a", "b", "c", "d", "e", 1]];
+
 describe("Google Apps Script CMS stock guards", () => {
-  it("findHealthIssues_ detects total shortage, difficulty band shortage, and fixed_questions 1:1 violations", () => {
+  it("findHealthIssues_ blocks empty sections, only warns about short bands, ignores fixed_questions", () => {
     const bandShortTabs = defaultTabs({
       soalRows: [
         [1, "TWK", 2, "S1", "a", "b", "c", "d", "e", "A", "p", "a", "b", "c", "d", "e", 1],
@@ -273,7 +277,12 @@ describe("Google Apps Script CMS stock guards", () => {
     });
     const env1 = createSheetEnv(bandShortTabs);
     const h1 = env1.context.findHealthIssues_();
-    assert.ok(h1.issues.some((i) => i.includes("50%:<5") && i.includes("butuh 2")), `Got: ${JSON.stringify(h1.issues)}`);
+    assert.deepEqual(Array.from(h1.issues), []);
+    assert.ok(h1.warnings.some((i) => i.includes("kesulitan di bawah 5 kurang 1")), `Got: ${JSON.stringify(h1.warnings)}`);
+
+    const emptyTabs = defaultTabs({ soalRows: [[1, "TIU", 2, "S1", "a", "b", "c", "d", "e", "A", "p", "a", "b", "c", "d", "e", 1]] });
+    const h0 = createSheetEnv(emptyTabs).context.findHealthIssues_();
+    assert.ok(h0.issues.some((i) => i.includes("TWK: belum ada soal aktif")), `Got: ${JSON.stringify(h0.issues)}`);
 
     const fixedExcessTabs = defaultTabs({
       bpRows: [["TO-1", "Tryout 1", 3600, "[]", 1, 1]],
@@ -287,10 +296,11 @@ describe("Google Apps Script CMS stock guards", () => {
     });
     const env2 = createSheetEnv(fixedExcessTabs);
     const h2 = env2.context.findHealthIssues_();
-    assert.ok(h2.issues.some((i) => i.includes("harus tepat 4") && i.includes("ada 5")), `Got: ${JSON.stringify(h2.issues)}`);
+    // fixed_questions no longer needs an exact 1:1 match: 5 active for jumlah 4 is fine.
+    assert.deepEqual(Array.from(h2.issues), []);
   });
 
-  it("retireQuestions_ and retireQuestionIds block retiring when active blueprint becomes short or breaks 1:1, and allow when spare exists", () => {
+  it("retireQuestions_ and retireQuestionIds block retiring when an active section would be empty, and allow shortages", () => {
     const env = createSheetEnv(defaultTabs({
       soalRows: [
         [1, "TWK/Nasionalisme", 2, "S1", "a", "b", "c", "d", "e", "A", "p", "a", "b", "c", "d", "e", 1],
@@ -307,25 +317,21 @@ describe("Google Apps Script CMS stock guards", () => {
     assert.deepEqual(Array.from(retiredDraft), []);
     assert.ok(env.tabs.t_bank_soal.hiddenRows.has(7));
 
-    // Retiring #4 breaks band 50%:5-10 (needs 2, would leave 1).
-    assert.throws(() => env.context.retireQuestions_(["4"]), /TO-1.*50%:5-10/);
+    // Retiring every active question empties the section: blocked.
+    assert.throws(() => env.context.retireQuestions_(["1", "2", "3", "4", "5"]), /Tryout 1/);
     assert.equal(env.tabs.t_bank_soal.rows[4][16], 1);
 
-    // Retiring spare easy #1 is allowed (leaves 2 easy, 2 hard).
+    // Retiring #1 leaves the section short but not empty: allowed.
     const retiredSpare = env.context.retireQuestions_(["1"]);
     assert.deepEqual(Array.from(retiredSpare), ["1"]);
     assert.equal(env.tabs.t_bank_soal.rows[1][16], 0);
   });
 
-  it("saveQuestion blocks changing kategori or kesulitan of active question when it breaks active blueprint", () => {
-    const env = createSheetEnv(defaultTabs({
-      bpRows: [["TO-1", "Tryout 1", 3600, "[]", 1, 1]],
-    }));
+  it("saveQuestion blocks moving the only active question out of an active section, allows kesulitan changes", () => {
+    const env = createSheetEnv(defaultTabs({ soalRows: ONE_SOAL }));
 
-    // Changing kesulitan from 2 -> 7 breaks 50%:<5 and 50%:5-10.
-    assert.throws(
-      () =>
-        env.context.saveQuestion({
+    // Changing kesulitan from 2 -> 7 only shifts the difficulty mix: allowed.
+    env.context.saveQuestion({
           id: 1,
           kategori: "TWK/Nasionalisme",
           kesulitan: 7,
@@ -333,12 +339,10 @@ describe("Google Apps Script CMS stock guards", () => {
           opsi_a: "A1", opsi_b: "B1", opsi_c: "C1", opsi_d: "D1", opsi_e: "E1",
           kunci_jawaban: "A",
           penjelasan_jawaban: "Bahasan 1",
-        }),
-      /TO-1/,
-    );
-    assert.equal(env.tabs.t_bank_soal.rows[1][2], 2);
+        });
+    assert.equal(env.tabs.t_bank_soal.rows[1][2], 7);
 
-    // Changing kategori to TIU breaks TWK total 4.
+    // Moving it to TIU leaves TWK with no active question: blocked.
     assert.throws(
       () =>
         env.context.saveQuestion({
@@ -350,7 +354,7 @@ describe("Google Apps Script CMS stock guards", () => {
           kunci_jawaban: "A",
           penjelasan_jawaban: "Bahasan 1",
         }),
-      /TO-1/,
+      /Tryout 1/,
     );
     assert.equal(env.tabs.t_bank_soal.rows[1][1], "TWK/Nasionalisme");
 
@@ -358,7 +362,7 @@ describe("Google Apps Script CMS stock guards", () => {
     env.context.saveQuestion({
       id: 1,
       kategori: "TWK/Nasionalisme",
-      kesulitan: 2,
+      kesulitan: 7,
       soal: "Soal 1 revisi teks?",
       opsi_a: "A1", opsi_b: "B1", opsi_c: "C1", opsi_d: "D1", opsi_e: "E1",
       kunci_jawaban: "A",
@@ -367,7 +371,7 @@ describe("Google Apps Script CMS stock guards", () => {
     assert.equal(env.tabs.t_bank_soal.rows[1][3], "Soal 1 revisi teks?");
   });
 
-  it("approveQuestions and restoreQuestionIds block exceeding fixed_questions 1:1", () => {
+  it("approveQuestions and restoreQuestionIds allow more questions than jumlah on a fixed_questions paket", () => {
     const env = createSheetEnv(defaultTabs({
       bpRows: [["TO-1", "Tryout 1", 3600, "[]", 1, 1]],
       soalRows: [
@@ -379,56 +383,45 @@ describe("Google Apps Script CMS stock guards", () => {
       ],
     }));
 
-    assert.throws(() => env.context.approveQuestions(["5"]), /harus tepat 4/);
-    assert.throws(() => env.context.restoreQuestionIds(["5"]), /harus tepat 4/);
-    assert.equal(env.tabs.t_bank_soal.rows[5][16], 0);
+    env.context.approveQuestions(["5"]);
+    assert.equal(env.tabs.t_bank_soal.rows[5][16], 1);
   });
 
-  it("updateRows_ rejects webhook edits to t_bank_soal or rule_komposisi that break active blueprint", () => {
-    const env = createSheetEnv(defaultTabs());
-    // t_bank_soal update resets status_aktif=0 for review, which would leave TO-1 with 3/4.
+  it("updateRows_ rejects webhook edits that empty an active section, allows raising jumlah", () => {
+    const env = createSheetEnv(defaultTabs({ soalRows: ONE_SOAL }));
+    // t_bank_soal update resets status_aktif=0 for review, which would leave TWK with no active question.
     assert.throws(
       () =>
         env.context.updateRows_({
           sheet: "t_bank_soal",
           updates: [{ key: { id: 1 }, set: { soal: "Ubah teks" } }],
         }),
-      /TO-1/,
+      /Tryout 1/,
     );
     assert.equal(env.tabs.t_bank_soal.rows[1][16], 1);
 
-    // Rule update increasing jumlah from 4 -> 6 when only 4 active exist.
-    assert.throws(
-      () =>
-        env.context.updateRows_({
-          sheet: "rule_komposisi__t_blueprint_ujian",
-          updates: [{ key: { id_jenis: "TO-1", kategori: "TWK" }, set: { jumlah: 6 } }],
-        }),
-      /TO-1/,
-    );
-    assert.equal(env.tabs.rule_komposisi__t_blueprint_ujian.rows[1][2], 4);
+    // Raising jumlah from 4 -> 6 only makes the tryout shorter than asked: allowed.
+    env.context.updateRows_({
+      sheet: "rule_komposisi__t_blueprint_ujian",
+      updates: [{ key: { id_jenis: "TO-1", kategori: "TWK" }, set: { jumlah: 6 } }],
+    });
+    assert.equal(env.tabs.rule_komposisi__t_blueprint_ujian.rows[1][2], 6);
   });
 
   it("publish.js and agentActions.js guard full and partial (--ids) exports against D1 and sheet stock", () => {
     const initTabs = defaultTabs({
       soalRows: [
         [1, "TWK/Nasionalisme", 2, "S1", "a", "b", "c", "d", "e", "A", "p", "a", "b", "c", "d", "e", 0], // retired in sheet
-        [2, "TWK/Nasionalisme", 4, "S2", "a", "b", "c", "d", "e", "B", "p", "a", "b", "c", "d", "e", 1],
-        [3, "TWK/Nasionalisme", 6, "S3", "a", "b", "c", "d", "e", "C", "p", "a", "b", "c", "d", "e", 1],
-        [4, "TWK/Nasionalisme", 8, "S4", "a", "b", "c", "d", "e", "D", "p", "a", "b", "c", "d", "e", 1],
         [5, "TWK/Nasionalisme", 3, "S5", "a", "b", "c", "d", "e", "E", "p", "a", "b", "c", "d", "e", 1], // replacement active in sheet, not yet in D1
       ],
     });
-    // D1 currently has #1..#4 active (no #5 yet).
+    // D1 currently has only #1 active (no #5 yet).
     const d1Seed = {
       t_blueprint_ujian: rowsToD1Objects(initTabs.t_blueprint_ujian),
       t_bank_soal: rowsToD1Objects({
         headers: initTabs.t_bank_soal.headers,
         rows: [
           [1, "TWK/Nasionalisme", 2, "S1", "a", "b", "c", "d", "e", "A", "p", "a", "b", "c", "d", "e", 1],
-          [2, "TWK/Nasionalisme", 4, "S2", "a", "b", "c", "d", "e", "B", "p", "a", "b", "c", "d", "e", 1],
-          [3, "TWK/Nasionalisme", 6, "S3", "a", "b", "c", "d", "e", "C", "p", "a", "b", "c", "d", "e", 1],
-          [4, "TWK/Nasionalisme", 8, "S4", "a", "b", "c", "d", "e", "D", "p", "a", "b", "c", "d", "e", 1],
         ],
       }),
     };
@@ -437,17 +430,17 @@ describe("Google Apps Script CMS stock guards", () => {
 
     // Partial export of ONLY #1 (retired) without #5 (replacement) must be blocked!
     const previewPartial = env.context.previewTable_("t_bank_soal", ["1"], ["t_bank_soal"], {});
-    assert.ok(previewPartial.blocked.includes("TO-1"), `Expected partial block, got: ${previewPartial.blocked}`);
+    assert.ok(previewPartial.blocked.includes("Tryout 1"), `Expected partial block, got: ${previewPartial.blocked}`);
     const pubPartial = env.context.publishChanges(["t_bank_soal"], ["1"]);
     assert.equal(pubPartial[0].ok, false);
     assert.equal(env.exportedBatches.length, 0);
 
     // Direct sendTable_ with partial _partialIds=['1'] also throws before exportToD1.
     const rawData = env.context.onlyRows_(env.context.getSheetDataForExport("t_bank_soal"), ["1"]);
-    assert.throws(() => env.context.sendTable_("t_bank_soal", rawData, "test"), /TO-1/);
+    assert.throws(() => env.context.sendTable_("t_bank_soal", rawData, "test"), /Tryout 1/);
     assert.equal(env.exportedBatches.length, 0);
 
-    // Partial export with BOTH #1 and #5 succeeds (D1 keeps 4/4 active)!
+    // Partial export with BOTH #1 and #5 succeeds (D1 keeps one active)!
     const pubBoth = env.context.publishChanges(["t_bank_soal"], ["1", "5"]);
     assert.equal(pubBoth[0].ok, true);
     assert.equal(env.exportedBatches.length, 1);
@@ -459,7 +452,7 @@ describe("Google Apps Script CMS stock guards", () => {
     const env = createSheetEnv(initTabs, { t_blueprint_ujian: [], t_bank_soal: [] });
 
     const preview = env.context.getPublishPreview(["t_blueprint_ujian"]);
-    assert.ok(preview[0].blocked.includes("TO-1"), `Expected block when D1 soal empty, got: ${preview[0].blocked}`);
+    assert.ok(preview[0].blocked.includes("Tryout 1"), `Expected block when D1 soal empty, got: ${preview[0].blocked}`);
 
     const pub = env.context.publishChanges(["t_blueprint_ujian"]);
     assert.equal(pub[0].ok, false);
@@ -491,7 +484,7 @@ describe("Google Apps Script CMS stock guards", () => {
 
     // Exporting t_bank_soal alone is blocked while TO-1 is still active in D1.
     const solo = env.context.previewTable_("t_bank_soal", null, ["t_bank_soal"], {});
-    assert.ok(solo.blocked.includes("TO-1"));
+    assert.ok(solo.blocked.includes("Tryout 1"));
 
     // Exporting both together succeeds, and exports t_blueprint_ujian before t_bank_soal!
     const res = env.context.agentAction_({ action: "export", tables: ["t_bank_soal", "t_blueprint_ujian"] });
@@ -501,8 +494,8 @@ describe("Google Apps Script CMS stock guards", () => {
     assert.equal(env.exportedBatches[1].table, "t_bank_soal");
   });
 
-  it("onEdit reverts manual single-cell edits in t_bank_soal that break an active blueprint", () => {
-    const env = createSheetEnv(defaultTabs());
+  it("onEdit reverts manual single-cell edits in t_bank_soal that empty an active section", () => {
+    const env = createSheetEnv(defaultTabs({ soalRows: ONE_SOAL }));
     const sheet = env.ss.getSheetByName("t_bank_soal");
     // Simulate user changing row 2, status_aktif (col 17) from 1 -> 0.
     env.tabs.t_bank_soal.rows[1][16] = 0;
@@ -513,6 +506,19 @@ describe("Google Apps Script CMS stock guards", () => {
     });
     // Should be reverted back to 1 and toasted!
     assert.equal(env.tabs.t_bank_soal.rows[1][16], 1);
-    assert.ok(env.toasts.some((t) => t.msg.includes("TO-1")));
+    assert.ok(env.toasts.some((t) => t.msg.includes("Tryout 1")));
+  });
+
+  it("skips active stock checks for segera_hadir = 1 blueprints in stockGuard.js", () => {
+    const tabs = defaultTabs({
+      bpRows: [["TO-1", "Tryout Segera Hadir", 3600, "[]", 1, 0, 1]],
+      soalRows: [[1, "TIU", 2, "S1", "a", "b", "c", "d", "e", "A", "p", "a", "b", "c", "d", "e", 1]],
+    });
+    tabs.t_blueprint_ujian.headers.push("segera_hadir");
+    const env = createSheetEnv(tabs);
+    const h = env.context.findHealthIssues_();
+    assert.deepEqual(Array.from(h.issues), []);
+    const preview = env.context.previewTable_("t_blueprint_ujian", null, ["t_blueprint_ujian"], {});
+    assert.equal(preview.blocked, "");
   });
 });

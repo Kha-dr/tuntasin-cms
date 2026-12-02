@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <base target="_top">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --text: #0f172a; --muted: #64748b; --line: #e2e8f0; --bg: #f8fafc; --surface: #fff; --blue: #0f5ed7; --blue-hover: #0c4ab6; --blue-soft: #eef4ff; --green: #15803d; --red: #dc2626; --amber-soft: #fffbeb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 13px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; color: var(--text); background: var(--bg); min-height: 100vh; display: flex; flex-direction: column; }
+    header { display: flex; gap: 4px; align-items: center; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .tab { font: 600 13px "Plus Jakarta Sans", system-ui, sans-serif; border: 0; border-radius: 8px; padding: 0 14px; min-height: 36px; cursor: pointer; background: transparent; color: #475569; }
+    .tab[aria-selected="true"] { background: var(--blue-soft); color: var(--blue); }
+    main { flex: 1; padding: 16px 20px; overflow-y: auto; }
+    section { max-width: 760px; }
+    h2 { font-size: 16px; margin: 0 0 4px; }
+    .lead { color: var(--muted); margin: 0 0 14px; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+    .grid .full { grid-column: 1 / -1; }
+    label { display: block; font-weight: 600; font-size: 12px; margin-bottom: 4px; }
+    input, select, textarea { font: inherit; width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); }
+    textarea { min-height: 90px; resize: vertical; }
+    input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+    .row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+    .btn { font: inherit; font-weight: 600; border-radius: 6px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--text); min-height: 36px; }
+    .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn.primary:hover:not(:disabled) { background: var(--blue-hover); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn.warn { border-color: #b45309; color: #b45309; background: var(--amber-soft); }
+    .msg { margin-top: 12px; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .msg.ok { color: var(--green); } .msg.fail { color: var(--red); }
+    .card { margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 12px/1.6 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .help { color: var(--muted); font-size: 11px; margin-top: 3px; }
+    footer { display: flex; padding: 10px 20px; border-top: 1px solid var(--line); background: var(--surface); }
+    .spacer { flex: 1; }
+    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+
+<body>
+  <header role="tablist" aria-label="Support">
+    <button type="button" class="tab" role="tab" data-tab="tiket">Kirim / Cek Tiket</button>
+    <button type="button" class="tab" role="tab" data-tab="kompensasi">Kompensasi Akses</button>
+    <button type="button" class="tab" role="tab" data-tab="rekon">Rekonsiliasi Pembayaran</button>
+  </header>
+  <main>
+    <section id="tab-tiket" hidden>
+      <h2>Kirim / Cek Tiket</h2>
+      <p class="lead">Untuk kasus yang tidak lewat email help@tuntasin.site. <b>Cek konteks</b> hanya menampilkan data akun. <b>Kirim tiket</b> juga mengirim ringkasan ke semua email pengelola.</p>
+      <div class="grid">
+        <div><label for="t-tag">Kategori</label><select id="t-tag">
+          <option value="PEMBAYARAN">Pembayaran</option><option value="PINDAH-AKUN">Pindah akun</option><option value="ERROR">Error</option>
+          <option value="PROMO-REFERRAL">Promo / referral</option><option value="UMUM">Umum</option></select></div>
+        <div><label for="t-email">Email akun</label><input id="t-email" type="email" autocomplete="off"></div>
+        <div><label for="t-order">Order ID</label><input id="t-order" placeholder="ORD-…"></div>
+        <div><label for="t-err">Kode referensi error</label><input id="t-err" placeholder="#ERR_… (opsional)"></div>
+        <div><label for="t-target">Email tujuan</label><input id="t-target" type="email" placeholder="opsional"></div>
+        <div><label for="t-promo">Kode promo / referral</label><input id="t-promo"></div>
+        <div class="full"><label for="t-page">Halaman</label><input id="t-page" placeholder="opsional, mis. /payment"></div>
+        <div class="full"><label for="t-notes">Isi pesan</label><textarea id="t-notes"></textarea></div>
+      </div>
+      <div class="row"><button type="button" class="btn" id="t-check">Cek konteks</button><button type="button" class="btn primary" id="t-send">Kirim tiket</button></div>
+      <div class="msg" id="t-msg" role="status" aria-live="polite"></div>
+      <div class="card" id="t-card" hidden></div>
+    </section>
+
+    <section id="tab-kompensasi" hidden>
+      <h2>Kompensasi Akses</h2>
+      <p class="lead">Untuk transfer ganda atau error yang merugikan. Tanpa refund tunai. Masa akses tidak ditumpuk: akhir akses jadi yang paling lama antara akhir sekarang dan sekarang + tambahan.</p>
+      <div class="grid">
+        <div class="full"><label for="k-email">Email akun</label><input id="k-email" type="email" autocomplete="off"></div>
+        <div><label for="k-quota">Tambah kuota</label><input id="k-quota" type="number" min="0" step="1" value="0"></div>
+        <div><label for="k-order">Order ID (opsional)</label><input id="k-order" placeholder="ORD-…"><div class="help">Dengan Order ID, kompensasi untuk order dan alasan yang sama hanya bisa diberikan sekali.</div></div>
+        <div><label for="k-days">Tambah masa akses (hari)</label><input id="k-days" type="number" min="0" step="1" value="0"></div>
+        <div><label for="k-hours">Tambah masa akses (jam)</label><input id="k-hours" type="number" min="0" step="1" value="0"></div>
+        <div class="full"><label for="k-reason">Alasan (wajib)</label><input id="k-reason" placeholder="mis. Transfer ganda ORD-…, atau #ERR_… memutus sesi"></div>
+      </div>
+      <div class="row"><button type="button" class="btn" id="k-check">Cek akun</button><button type="button" class="btn primary" id="k-go">Beri kompensasi</button></div>
+      <div class="msg" id="k-msg" role="status" aria-live="polite"></div>
+      <div class="card" id="k-card" hidden></div>
+    </section>
+
+    <section id="tab-rekon" hidden>
+      <h2>Rekonsiliasi Pembayaran</h2>
+      <p class="lead">Mengecek semua order PENDING ke Duitku: yang sudah dibayar diaktifkan, yang lewat 24 jam dikedaluwarsakan. Pakai saat ada laporan pembayaran atau daftar PENDING &gt; 1 jam di email digest.</p>
+      <div class="row"><button type="button" class="btn primary" id="r-go">Rekonsiliasi Pembayaran Pending</button></div>
+      <div class="msg" id="r-msg" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+  <footer><span class="spacer"></span><button type="button" class="btn" id="close">Tutup</button></footer>
+
+  <script type="application/json" id="tpl-prefill"><?!= prefill ?></script>
+  <script>
+    const PREFILL = JSON.parse(document.getElementById("tpl-prefill").textContent) || {};
+    const $ = (id) => document.getElementById(id);
+    const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
+    const say = (id, text, cls) => { $(id).textContent = text || ""; $(id).className = "msg" + (cls ? " " + cls : ""); };
+    const val = (id) => $(id).value.trim();
+    const num = (id) => Number($(id).value || 0);
+
+    function show(tab) {
+      document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === tab));
+      document.querySelectorAll("main section").forEach((s) => (s.hidden = s.id !== `tab-${tab}`));
+    }
+    document.querySelector("header").addEventListener("click", (e) => {
+      const b = e.target.closest(".tab");
+      if (b) show(b.dataset.tab);
+    });
+
+    // Prefill from the selected row (sheet) or the link (?email=&order=).
+    ["t-email", "k-email"].forEach((id) => ($(id).value = PREFILL.email || ""));
+    ["t-order", "k-order"].forEach((id) => ($(id).value = PREFILL.orderId || ""));
+    show(PREFILL.tab || "tiket");
+
+    // Two clicks for anything that changes an account.
+    function armed(btn, label) {
+      if (btn.dataset.sure === "1") { btn.dataset.sure = ""; btn.textContent = label; btn.classList.remove("warn"); return true; }
+      btn.dataset.sure = "1";
+      btn.textContent = "Klik lagi untuk yakin";
+      btn.classList.add("warn");
+      setTimeout(() => { if (btn.dataset.sure === "1") { btn.dataset.sure = ""; btn.textContent = label; btn.classList.remove("warn"); } }, 5000);
+      return false;
+    }
+    async function busy(btn, fn) {
+      btn.disabled = true;
+      try { await fn(); } finally { btn.disabled = false; }
+    }
+
+    const ticket = () => ({ tag: $("t-tag").value, email: val("t-email"), targetEmail: val("t-target"), orderId: val("t-order"), errorId: val("t-err"), promoCode: val("t-promo"), pageUrl: val("t-page"), notes: val("t-notes") });
+    const showCard = (id, text) => { $(id).textContent = text; $(id).hidden = !text; };
+
+    $("t-check").addEventListener("click", () => busy($("t-check"), async () => {
+      say("t-msg", "Mengambil data akun…");
+      try { const r = await run("runSupportIntake", ticket(), true); showCard("t-card", `${r.subject}\n\n${r.text}`); say("t-msg", ""); }
+      catch (e) { say("t-msg", e.message, "fail"); }
+    }));
+    $("t-send").addEventListener("click", () => {
+      if (!armed($("t-send"), "Kirim tiket")) return;
+      busy($("t-send"), async () => {
+        say("t-msg", "Mengirim…");
+        try {
+          const r = await run("runSupportIntake", ticket(), false);
+          showCard("t-card", `${r.subject}\n\n${r.text}`);
+          const d = r.delivery || {};
+          say("t-msg", d.skipped ? "Tiket dibuat, tapi email pengelola belum diatur di Worker (ADMIN_EMAILS). Tercatat di Log Perubahan." : `Terkirim ke ${d.sent} email pengelola${d.failed ? `, ${d.failed} gagal` : ""}.`, d.skipped || d.failed ? "fail" : "ok");
+        } catch (e) { say("t-msg", e.message, "fail"); }
+      });
+    });
+
+    const accountCard = async (email, cardId) => {
+      const r = await run("runSupportIntake", { email, tag: "UMUM" }, true);
+      return r.text.split("\n").filter((l) => /^(Profil D1|Order D1|Sesi Akhir)/.test(l)).join("\n");
+    };
+    $("k-check").addEventListener("click", () => busy($("k-check"), async () => {
+      try { showCard("k-card", `${val("k-email")}\n${await accountCard(val("k-email"))}`); say("k-msg", ""); }
+      catch (e) { say("k-msg", e.message, "fail"); }
+    }));
+    $("k-go").addEventListener("click", () => {
+      if (!armed($("k-go"), "Beri kompensasi")) return;
+      busy($("k-go"), async () => {
+        say("k-msg", "Menyimpan…");
+        try {
+          const r = await run("runSupportCompensate", { email: val("k-email"), addQuota: num("k-quota"), addDays: num("k-days"), addHours: num("k-hours"), reason: val("k-reason"), orderId: val("k-order") });
+          say("k-msg", `Selesai. ${r.email}: kuota sekarang ${r.sisa_kuota}${r.batas_waktu ? `, akses sampai ${new Date(r.batas_waktu).toLocaleString("id-ID")}` : ""}. Tercatat di Log Perubahan.`, "ok");
+        } catch (e) { say("k-msg", e.message, "fail"); }
+      });
+    });
+
+    $("r-go").addEventListener("click", () => busy($("r-go"), async () => {
+      say("r-msg", "Mengecek order PENDING…");
+      try {
+        const res = await run("runPendingReconcile");
+        say("r-msg", res.map((r) => `${r.ok ? "✓" : "✗"} ${r.text}`).join("\n"), res.every((r) => r.ok) ? "ok" : "fail");
+      } catch (e) { say("r-msg", e.message, "fail"); }
+    }));
+
+    $("close").addEventListener("click", () => google.script.host.close());
+  </script>
+</body>
+
+</html>

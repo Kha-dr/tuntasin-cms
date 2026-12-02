@@ -73,7 +73,10 @@ async function reconcilePendingViaPages({
 	return payload.data;
 }
 
-async function selectOrphanedGuestBatch(db, { nowIso, guestCutoffIso, limit = GUEST_SELECT_BATCH_SIZE }) {
+async function selectOrphanedGuestBatch(
+	db,
+	{ nowIso, guestCutoffIso, limit = GUEST_SELECT_BATCH_SIZE }
+) {
 	const result = await db
 		.prepare(
 			`SELECT u.email
@@ -142,7 +145,9 @@ async function deleteGuestChunk(db, emails) {
 	const statements = childTables.map((table) =>
 		db.prepare(`DELETE FROM ${table} WHERE email IN (${placeholders})`).bind(...emails)
 	);
-	statements.push(db.prepare(`DELETE FROM t_users WHERE email IN (${placeholders})`).bind(...emails));
+	statements.push(
+		db.prepare(`DELETE FROM t_users WHERE email IN (${placeholders})`).bind(...emails)
+	);
 
 	const results = await db.batch(statements);
 	const userResult = results[results.length - 1];
@@ -163,7 +168,9 @@ export async function runPendingReconcile(env, options = {}) {
 	const fetcher = options.fetcher ?? globalThis.fetch;
 
 	const reconcileUrl = String(options.reconcileUrl ?? env?.PAGES_RECONCILE_URL ?? '').trim();
-	const reconcileSecret = String(options.reconcileSecret ?? env?.CRON_RECONCILE_SECRET ?? '').trim();
+	const reconcileSecret = String(
+		options.reconcileSecret ?? env?.CRON_RECONCILE_SECRET ?? ''
+	).trim();
 
 	const staleMinutes = parsePositiveInt(options.staleMinutes, DEFAULT_STALE_MINUTES);
 	const expireAfterMinutes = parsePositiveInt(
@@ -205,7 +212,10 @@ export async function runMonthlyHousekeeping(env, options = {}) {
 	const sessionIdleDays = parsePositiveInt(env?.SESSION_IDLE_DAYS, DEFAULT_SESSION_IDLE_DAYS);
 	const guestIdleDays = parsePositiveInt(env?.GUEST_IDLE_DAYS, DEFAULT_GUEST_IDLE_DAYS);
 	const deviceIdleDays = parsePositiveInt(env?.DEVICE_IDLE_DAYS, DEFAULT_DEVICE_IDLE_DAYS);
-	const deviceLogKeepDays = parsePositiveInt(env?.DEVICE_LOG_KEEP_DAYS, DEFAULT_DEVICE_LOG_KEEP_DAYS);
+	const deviceLogKeepDays = parsePositiveInt(
+		env?.DEVICE_LOG_KEEP_DAYS,
+		DEFAULT_DEVICE_LOG_KEEP_DAYS
+	);
 
 	const { ranAt: nowIso, reconcile } = await runPendingReconcile(env, {
 		...options,

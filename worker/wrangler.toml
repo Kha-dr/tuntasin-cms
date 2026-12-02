@@ -9,12 +9,30 @@ compatibility_date = "2023-12-01"
 ACCESS_TEAM_DOMAIN = "https://khad.cloudflareaccess.com"
 ACCESS_AUD = "8642772473e5f403db87c6858122e9b80fee3348a913cc1bf8580bc48bedad55"
 PAGES_RECONCILE_URL = "https://tuntasin.site/api/internal/reconcile-pending"
+# Public address of the tuntasin-img bucket (R2 custom domain). Blog images are served from here.
+IMG_PUBLIC_URL = "https://img.tuntasin.site"
+# Sender of the notifications to ADMIN_EMAILS (a tuntasin.site address, Email Routing on).
+# ADMIN_EMAILS (comma separated, each a verified Email Routing destination) is a secret:
+#   npx wrangler secret put ADMIN_EMAILS
+MAIL_FROM = "noreply@tuntasin.site"
+# Daily [DIGEST] email: "1" = on, anything else = off (the cron still fires and does nothing).
+DIGEST_ENABLED = "0"
 
-# Scheduled Cron: runs monthly at 03:00 WIB on the 20th (20:00 UTC on the 19th).
+# Scheduled Cron: monthly housekeeping at 03:00 WIB on the 20th (20:00 UTC on the 19th),
+# and the daily [DIGEST] email at 07:00 WIB (00:00 UTC). index.js tells them apart by cron.
 [triggers]
-crons = ["0 20 19 * *"]
+crons = ["0 20 19 * *", "0 0 * * *"]
+
+# Notifications to ADMIN_EMAILS (support tickets, daily digest).
+[[send_email]]
+name = "EMAIL"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "tuntasin_db"
 database_id = "9dd0557f-e85a-4109-bb22-840aa4689894"
+
+# Blog images uploaded from the sheet (Blog tab panel -> Unggah gambar).
+[[r2_buckets]]
+binding = "IMG"
+bucket_name = "tuntasin-img"

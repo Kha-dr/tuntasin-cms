@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <base target="_top">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Same renderer and versions as blogPreview.html and the app's Markdown component. -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.17.0/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked@18.0.5/lib/marked.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.17.0/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked-katex-extension@5.1.10/lib/index.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.8/dist/purify.min.js"></script>
+  <style>
+    :root { --text: #0f172a; --muted: #64748b; --line: #e2e8f0; --bg: #f8fafc; --surface: #fff; --blue: #0f5ed7; --blue-soft: #eef4ff; --green: #15803d; --red: #dc2626; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 13px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; color: var(--text); background: var(--bg); height: 100vh; display: flex; flex-direction: column; }
+    header { display: flex; gap: 8px; align-items: center; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    header .sub { color: var(--muted); font-size: 12px; }
+    .spacer { flex: 1; }
+    .btn { font: inherit; font-weight: 600; border-radius: 6px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+    .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn:focus-within, .btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+    .msg { font-size: 12px; white-space: pre-line; overflow-wrap: anywhere; }
+    .msg.ok { color: var(--green); } .msg.fail { color: var(--red); }
+    .body { flex: 1; display: grid; grid-template-columns: 280px 1fr; min-height: 0; }
+    aside { border-right: 1px solid var(--line); background: var(--surface); overflow-y: auto; padding: 10px; }
+    aside button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
+    aside button:hover { background: var(--bg); }
+    aside button[aria-current="true"] { background: var(--blue-soft); color: var(--blue); }
+    aside .t { font-weight: 600; display: block; }
+    aside .d { color: var(--muted); font-size: 11px; }
+    main { overflow-y: auto; background: #fff; min-width: 0; }
+    article { max-width: 720px; margin: 0 auto; padding: 24px; font-size: 15px; line-height: 1.625; }
+    h1.title { font-size: 1.875rem; font-weight: 800; margin: 0 0 .5rem; line-height: 1.2; }
+    .meta { color: var(--muted); font-size: 12px; margin-bottom: 1.5rem; }
+    .markdown-body h1 { margin: 0 0 1rem; font-size: 1.5rem; font-weight: 800; }
+    .markdown-body h2 { margin: 2rem 0 1rem; font-size: 1.25rem; font-weight: 700; }
+    .markdown-body h3 { margin: 1.5rem 0 .75rem; font-size: 1.125rem; font-weight: 700; }
+    .markdown-body p { margin: 0 0 1rem; }
+    .markdown-body ul { margin: 0 0 1rem; list-style: disc; padding-left: 1.5rem; }
+    .markdown-body ol { margin: 0 0 1rem; list-style: decimal; padding-left: 1.5rem; }
+    .markdown-body a { color: #0f5ed7; text-decoration: underline; }
+    .markdown-body blockquote { margin: 0 0 1rem; border-left: 4px solid #e2e8f0; padding-left: 1rem; color: #475569; }
+    .markdown-body img { max-width: 100%; height: auto; }
+    .markdown-body table { border-collapse: collapse; margin-bottom: 1rem; }
+    .markdown-body th, .markdown-body td { border: 1px solid #e2e8f0; padding: .5rem .75rem; }
+    .empty { color: var(--muted); padding: 24px; }
+    .edit { display: grid; grid-template-columns: 1fr 1fr; gap: 0; height: 100%; }
+    .edit .form { padding: 16px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; min-height: 0; background: var(--bg); }
+    .edit label { font-weight: 600; font-size: 12px; display: block; margin-bottom: 4px; }
+    .edit .row2 { display: grid; grid-template-columns: 1fr 160px; gap: 10px; }
+    .edit input, .edit textarea { font: inherit; width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--text); }
+    .edit textarea { flex: 1; min-height: 240px; resize: none; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.5; }
+    .edit .grow { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .edit .help { color: var(--muted); font-size: 11px; }
+    .edit .pv { overflow-y: auto; background: #fff; }
+    .edit input:focus-visible, .edit textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+    @media (max-width: 900px) { .edit { grid-template-columns: 1fr; } .edit .form { border-right: 0; } }
+    .copy-src { position: absolute; left: -9999px; }
+    @media (max-width: 700px) { .body { grid-template-columns: 1fr; grid-template-rows: 40% 1fr; } aside { border-right: 0; border-bottom: 1px solid var(--line); } }
+  </style>
+</head>
+
+<body>
+  <header>
+    <b>Blog</b>
+    <span class="sub">Tersimpan ke tab Blog. Tampil di aplikasi setelah Kirim ke aplikasi.</span>
+    <span class="spacer"></span>
+    <button type="button" class="btn" id="newBtn">＋ Tulisan baru</button>
+    <label class="btn">Unggah gambar<input type="file" id="imgFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>
+    <button type="button" class="btn" id="cancelBtn" hidden>Batal</button>
+    <button type="button" class="btn primary" id="editBtn" hidden>Edit</button>
+    <button type="button" class="btn primary" id="saveBtn" hidden>Simpan</button>
+  </header>
+  <div class="msg" id="msg" role="status" aria-live="polite" style="padding:0 16px"></div>
+  <div class="body">
+    <aside id="list" aria-label="Daftar tulisan"><p class="empty">Memuat…</p></aside>
+    <main id="main"><article id="post"><p class="empty">Pilih tulisan di sebelah kiri.</p></article></main>
+  </div>
+  <textarea class="copy-src" id="copySrc" aria-hidden="true" tabindex="-1" readonly></textarea>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
+    const msg = (t, cls) => { $("msg").textContent = t || ""; $("msg").className = "msg" + (cls ? " " + cls : ""); };
+    marked.use(markedKatex({ throwOnError: false, displayMode: false, nonStandard: true }));
+
+    let posts = [];
+    let current = null;
+    let editing = null; // { row, id_blog, judul, timestamp, konten_markdown } while the form is open
+    const md = (text) => DOMPurify.sanitize(marked.parse(String(text || "")));
+    const today = () => new Date().toISOString().slice(0, 10);
+    const slug = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+
+    function buttons() {
+      $("editBtn").hidden = !!editing || !current;
+      $("saveBtn").hidden = $("cancelBtn").hidden = !editing;
+      $("newBtn").hidden = !!editing;
+    }
+
+    function renderList() {
+      $("list").innerHTML = posts.length
+        ? posts.map((p) => `<button type="button" data-id="${esc(p.id_blog)}" aria-current="${current === p.id_blog}"><span class="t">${esc(p.judul || "(tanpa judul)")}</span><span class="d">${esc(p.timestamp)} · /blog/${esc(p.id_blog)}</span></button>`).join("")
+        : `<p class="empty">Belum ada tulisan di tab Blog.</p>`;
+    }
+    function renderPost() {
+      buttons();
+      const p = posts.find((x) => x.id_blog === current);
+      if (!p) { $("main").innerHTML = `<article><p class="empty">Pilih tulisan di sebelah kiri, atau klik ＋ Tulisan baru.</p></article>`; return; }
+      $("main").innerHTML = `<article><h1 class="title">${esc(p.judul || "(tanpa judul)")}</h1><p class="meta">${esc(p.timestamp)} · /blog/${esc(p.id_blog)} · baris ${p._row} di tab Blog</p><div class="markdown-body">${md(p.konten_markdown)}</div></article>`;
+    }
+
+    // Edit: form on the left, the post as the app shows it on the right, updated while typing.
+    function renderEdit() {
+      buttons();
+      const e = editing;
+      $("main").innerHTML = `<div class="edit">
+        <div class="form">
+          <div><label for="fJudul">Judul</label><input id="fJudul" value="${esc(e.judul)}"></div>
+          <div class="row2">
+            <div><label for="fId">Alamat (/blog/…)</label><input id="fId" value="${esc(e.id_blog)}" placeholder="dibuat dari judul"></div>
+            <div><label for="fTs">Tanggal terbit</label><input id="fTs" type="date" value="${esc(e.timestamp)}"></div>
+          </div>
+          <div class="grow"><label for="fBody">Isi (Markdown)</label><textarea id="fBody">${esc(e.konten_markdown)}</textarea>
+            <span class="help">Gambar: klik Unggah gambar, kodenya masuk di posisi kursor. Gambar pertama jadi sampul. Mengubah alamat membuat tautan lama rusak.</span></div>
+        </div>
+        <div class="pv"><article id="pv"></article></div>
+      </div>`;
+      preview();
+    }
+    function preview() {
+      const e = editing;
+      $("pv").innerHTML = `<h1 class="title">${esc(e.judul || "(tanpa judul)")}</h1><p class="meta">${esc(e.timestamp)} · /blog/${esc(e.id_blog)}</p><div class="markdown-body">${md(e.konten_markdown)}</div>`;
+    }
+    $("main").addEventListener("input", (ev) => {
+      if (!editing) return;
+      const id = ev.target.id;
+      if (id === "fJudul") { editing.judul = ev.target.value; if (editing.row === null && !editing.idTouched) { editing.id_blog = slug(editing.judul); $("fId").value = editing.id_blog; } }
+      if (id === "fId") { editing.id_blog = ev.target.value.trim(); editing.idTouched = true; }
+      if (id === "fTs") editing.timestamp = ev.target.value;
+      if (id === "fBody") editing.konten_markdown = ev.target.value;
+      preview();
+    });
+    function startEdit(isNew) {
+      const p = posts.find((x) => x.id_blog === current);
+      editing = isNew || !p
+        ? { row: null, id_blog: "", judul: "", timestamp: today(), konten_markdown: "" }
+        : { row: p._row, id_blog: p.id_blog, judul: p.judul, timestamp: p.timestamp, konten_markdown: p.konten_markdown };
+      msg("");
+      renderEdit();
+      $("fJudul").focus();
+    }
+    $("newBtn").addEventListener("click", () => startEdit(true));
+    $("editBtn").addEventListener("click", () => startEdit(false));
+    $("cancelBtn").addEventListener("click", () => { editing = null; msg(""); renderPost(); });
+    $("saveBtn").addEventListener("click", async () => {
+      $("saveBtn").disabled = true;
+      msg("Menyimpan…");
+      try {
+        posts = await run("saveBlogPost", editing.row, editing);
+        current = editing.id_blog;
+        editing = null;
+        renderList();
+        renderPost();
+        msg("Tersimpan ke tab Blog. Klik Kirim ke aplikasi agar tampil di aplikasi.", "ok");
+      } catch (err) {
+        msg(err.message || "Gagal menyimpan.", "fail");
+      }
+      $("saveBtn").disabled = false;
+    });
+    $("list").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-id]");
+      if (!b) return;
+      if (editing) { msg("Simpan atau batalkan dulu tulisan yang sedang diedit.", "fail"); return; }
+      current = b.dataset.id;
+      renderList();
+      renderPost();
+    });
+
+    async function copyText(text) {
+      try { await navigator.clipboard.writeText(text); } catch (e) {
+        $("copySrc").value = text; $("copySrc").select(); document.execCommand("copy"); $("copySrc").value = "";
+      }
+    }
+    // Same server function as the panel's Unggah gambar.
+    $("imgFile").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) { msg("Ukuran gambar maksimal 5 MB. Perkecil dulu.", "fail"); return; }
+      msg(`Mengunggah ${file.name}…`);
+      try {
+        const base64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(file); });
+        const url = await run("uploadBlogImage", file.name, file.type, base64);
+        const code = `![${file.name.replace(/\.[^.]+$/, "")}](${url})`;
+        const box = $("fBody");
+        if (editing && box) {
+          // Editing: put the image where the cursor is.
+          const at = box.selectionStart ?? box.value.length;
+          box.value = box.value.slice(0, at) + code + "\n" + box.value.slice(at);
+          editing.konten_markdown = box.value;
+          preview();
+          msg("Gambar ditambahkan ke isi tulisan.", "ok");
+        } else {
+          await copyText(code);
+          msg(`Tersalin, tempel di konten_markdown:\n${code}`, "ok");
+        }
+      } catch (err) {
+        msg(`Gagal mengunggah: ${err.message}`, "fail");
+      }
+      e.target.value = "";
+    });
+
+    run("getBlogPosts").then((res) => {
+      posts = res;
+      current = posts[0] ? posts[0].id_blog : null;
+      renderList();
+      renderPost();
+    }).catch((e) => msg(e.message || "Gagal memuat tulisan.", "fail"));
+  </script>
+</body>
+
+</html>

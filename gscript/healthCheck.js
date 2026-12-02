@@ -30,8 +30,9 @@ function findHealthIssues_() {
     }
   });
   issues.push.apply(issues, findActiveBlueprintStockIssues_(blueprints, rules, active));
+  const warnings = findActiveBlueprintStockWarnings_(blueprints, rules, active);
   const pending = soal.length - active.length;
-  return { issues: issues, pending: pending };
+  return { issues: issues, warnings: warnings, pending: pending };
 }
 
 /**
@@ -49,7 +50,8 @@ function runHealthCheckNow() {
   const result = findHealthIssues_();
   const ui = SpreadsheetApp.getUi();
   const text = result.issues.length
-    ? result.issues.map((i, n) => `${n + 1}. ${i}`).join("\n\n")
-    : "Tidak ada masalah. Semua tryout aktif punya cukup soal.";
-  ui.alert(`Cek kesehatan (${result.issues.length} masalah)`, `${text}\n\nInfo: ${result.pending} soal berstatus 0.`, ui.ButtonSet.OK);
+    ? `Belum bisa dikirim:\n${formatStockIssues_(result.issues)}`
+    : "Tidak ada yang menghalangi pengiriman.";
+  const warn = result.warnings.length ? `\n\nTetap bisa dikirim, tapi perlu diketahui:\n${formatStockIssues_(result.warnings)}` : "";
+  ui.alert(`Cek kesehatan (${result.issues.length} masalah)`, `${text}${warn}\n\nInfo: ${result.pending} soal belum aktif.`, ui.ButtonSet.OK);
 }

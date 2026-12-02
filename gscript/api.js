@@ -100,3 +100,11 @@ function exportToD1(action, table, headers, rows, isFirstChunk) {
     isFirstChunk: !!isFirstChunk,
   });
 }
+
+// ---- Support (worker/src/routes/support.js). Callers log every run in Log Perubahan.
+function supportIntake_(ticket) {
+  return fetchWorker("/support/intake", ticket);
+}
+function supportCompensate_(payload) {
+  return fetchWorker("/support/compensate", payload);
+}

@@ -1108,7 +1108,7 @@
       if (act === "prev") return move(-1);
       if (act === "next") return move(1);
       if (!q) return;
-      if (act === "edit") return run("showQuestionForm", q.id);
+      if (act === "edit") return window.__WEB ? toShell("edit", q.id) : run("showQuestionForm", q.id);
       // Delete: only for questions that never reached the app (the server checks).
       if (act === "delete") {
         if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Yakin hapus?"; return; }

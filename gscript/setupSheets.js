@@ -46,7 +46,7 @@ function onEdit(e) {
       return;
     }
     if (r.getLastRow() >= 2) {
-      guardManualStockEdit_(e, sheet, name, ["status_aktif", "fixed_questions"]);
+      guardManualStockEdit_(e, sheet, name, ["status_aktif", "segera_hadir", "fixed_questions"]);
     }
     return;
   }
@@ -117,19 +117,28 @@ function setupSheets() {
     }
   };
 
+  step("Fill missing or empty tabs from the app", () => restoreEmptyTabs_(ss));
   step("Rename tabs", () => renameTabs_(ss));
   step("Ensure columns", () => ensureColumns_(ss));
   step("Remove old Panduan tab", () => removePanduan_(ss));
   step("Formulas in place", () => restoreFormulas_(ss));
   step("Protect formula areas", () => protectFormulaAreas_(ss));
-  // Both are filled by formulas or the Atur Paket Tryout form; nobody edits them by hand.
-  step("Hide json_builder + rules tab", () => {
+  // json_builder is formulas only: hidden. Bagian Soal Paket stays visible so the team can
+  // read the sections (the Atur Paket Tryout form is still the way to change them).
+  step("Hide json_builder, show Bagian Soal Paket", () => {
     getTab_(ss, "json_builder").hideSheet();
     const rules = getTab_(ss, "rule_komposisi__t_blueprint_ujian");
-    rules.hideSheet();
-    // budget_detik is always 20 (the app does not show it yet), so the column is hidden too.
-    const h = rules.getRange(1, 1, 1, rules.getLastColumn()).getValues()[0].indexOf("budget_detik");
-    if (h !== -1) rules.hideColumns(h + 1);
+    rules.showSheet();
+    // Soal tetap and Latihan singkat are no longer set by the team: hide their columns
+    // (values stay and are still sent to the app).
+    const bp = getTab_(ss, "t_blueprint_ujian");
+    const bpHeaders = bp.getRange(1, 1, 1, bp.getLastColumn()).getValues()[0];
+    ["fixed_questions", "subscriber_only"].forEach((h) => {
+      const i = bpHeaders.indexOf(h);
+      if (i !== -1) bp.hideColumns(i + 1);
+    });
+    // Every column of Bagian Soal Paket is shown, budget_detik included.
+    rules.showColumns(1, rules.getMaxColumns());
   });
   step("Freeze headers + tab colors", () => styleTabs_(ss));
   step("Number/text formats", () => setFormats_(ss));
@@ -141,6 +150,47 @@ function setupSheets() {
   step("Tab order", () => orderTabs_(ss));
 
   SpreadsheetApp.getUi().alert("Setup / format sheet\n\n" + log.join("\n"));
+}
+
+/**
+ * Tabs the app owns that are missing, empty or lost their header row (a new tab, or a
+ * tab that was cleared by mistake) are filled from the app. Tabs that have data rows
+ * are never touched: the sheet is the source and may hold edits not sent yet.
+ * Paket Tryout is not here: importing it would delete the rule_komposisi formula.
+ * When the app has nothing (or cannot be reached), the tab gets its header row only;
+ * an empty tab is never sent, so the app keeps its rows.
+ */
+const RESTORE_TABLES = [
+  "t_bank_soal", "t_paket_ujian", "t_promo", "t_referral_config", "t_blogs", "t_sla",
+  "t_archetype_rules", "t_insight_rules", "t_feedback_soal", "t_log_transaksi", "rekap_akun",
+];
+
+function restoreEmptyTabs_(ss) {
+  const done = [];
+  RESTORE_TABLES.forEach((table) => {
+    const sheetKey = TABLE_TO_SHEET_MAP[table];
+    const sh = getTab_(ss, sheetKey);
+    const hasHeader = sh && sh.getLastColumn() > 0 && String(sh.getRange(1, 1).getValue()).trim() !== "";
+    if (sh && hasHeader && lastDataRow_(sh) >= 2) return;
+    try {
+      let offset = 0;
+      for (let first = true; ; first = false) {
+        const res = readChunkFromD1ToSheet(table, offset, 500, first);
+        offset += res.count || 0;
+        if (!res.count || offset >= (res.total || 0)) break;
+      }
+      if (offset) { done.push(`${tabTitle_(sheetKey)} (${offset} baris dari aplikasi)`); return; }
+    } catch (e) {
+      // App unreachable or table not there yet: fall through to a header-only tab.
+    }
+    const tab = getTab_(ss, sheetKey) || ss.insertSheet(tabTitle_(sheetKey));
+    const headers = Object.keys(COLUMN_HELP[sheetKey] || {});
+    if (headers.length && String(tab.getRange(1, 1).getValue()).trim() === "") {
+      tab.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold");
+    }
+    done.push(`${tabTitle_(sheetKey)} (kosong)`);
+  });
+  return done.join(", ");
 }
 
 function ensureColumns_(ss) {
@@ -156,6 +206,7 @@ function ensureColumns_(ss) {
       "free_trial",
       "new",
       "fixed_questions",
+      "segera_hadir",
       "status_aktif",
     ],
     t_paket_ujian: [
@@ -317,7 +368,7 @@ function setFormats_(ss) {
 // Columns that really are 0/1. Any other column carrying the 0/1 dropdown is a stray.
 const BOOL_COLUMNS = {
   t_bank_soal: ["status_aktif"],
-  t_blueprint_ujian: ["status_aktif", "featured", "subscriber_only", "free_trial", "new", "fixed_questions"],
+  t_blueprint_ujian: ["status_aktif", "segera_hadir", "featured", "subscriber_only", "free_trial", "new", "fixed_questions"],
   t_paket_ujian: ["featured", "status_aktif"],
   t_promo: ["status_aktif"],
   t_referral_config: ["status_aktif"],
@@ -384,7 +435,7 @@ function setValidation_(ss) {
   }
 
   if (bp) {
-    ["featured", "subscriber_only", "free_trial", "new", "fixed_questions", "status_aktif"].forEach((h) => {
+    ["featured", "subscriber_only", "free_trial", "new", "fixed_questions", "segera_hadir", "status_aktif"].forEach((h) => {
       try {
         colRange_(bp, h).setDataValidation(bool01);
       } catch (err) {

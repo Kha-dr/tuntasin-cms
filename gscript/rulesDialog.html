@@ -7,18 +7,21 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    :root { --text: #0f172a; --muted: #64748b; --line: #e2e8f0; --bg: #f8fafc; --surface: #fff; --blue: #0f5ed7; --blue-hover: #0c4ab6; --blue-soft: #eef4ff; --green: #15803d; --red: #dc2626; }
+    :root { --text: #0f172a; --muted: #64748b; --line: #e2e8f0; --bg: #f8fafc; --surface: #fff; --blue: #0f5ed7; --blue-hover: #0c4ab6; --blue-soft: #eef4ff; --green: #15803d; --red: #dc2626; --red-soft: #fef2f2; }
     * { box-sizing: border-box; }
     body { margin: 0; font: 13px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; color: var(--text); background: var(--bg); height: 100vh; display: flex; flex-direction: column; }
     header { display: flex; gap: 4px; align-items: center; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
     .tab { font: 600 13px "Plus Jakarta Sans", system-ui, sans-serif; border: 0; border-radius: 8px; padding: 0 14px; min-height: 36px; cursor: pointer; background: transparent; color: #475569; }
     .tab[aria-selected="true"] { background: var(--blue-soft); color: var(--blue); }
-    .body { flex: 1; display: grid; grid-template-columns: 240px 1fr; min-height: 0; }
+    .body { flex: 1; display: grid; grid-template-columns: 260px 1fr; min-height: 0; }
     aside { border-right: 1px solid var(--line); background: var(--surface); overflow-y: auto; padding: 10px; }
     aside button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
     aside button:hover { background: var(--bg); }
-    aside button[aria-current="true"] { background: var(--blue-soft); color: var(--blue); font-weight: 600; }
-    aside .new { color: var(--blue); font-weight: 600; }
+    aside button[aria-current="true"] { background: var(--blue-soft); }
+    aside button[aria-current="true"] .name { color: var(--blue); }
+    aside .new { color: var(--blue); font-weight: 600; margin-bottom: 4px; }
+    aside .name { font-weight: 600; }
+    aside .sum { display: block; color: var(--muted); font-size: 11px; line-height: 1.4; margin-top: 2px; }
     aside .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: #cbd5e1; vertical-align: middle; }
     aside .dot.on { background: var(--green); }
     aside .ord { font-size: 11px; color: var(--muted); font-weight: 600; margin-right: 4px; }
@@ -26,25 +29,45 @@
     footer { display: flex; gap: 8px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--surface); }
     .spacer { flex: 1; }
     h2 { font-size: 18px; margin: 0 0 8px; }
-    .desc { background: var(--blue-soft); border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.6; margin-bottom: 14px; }
-    dl { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 6px 14px; margin: 0; }
-    dt { color: var(--muted); }
-    dd { margin: 0; white-space: pre-wrap; }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; max-width: 580px; }
-    .field { margin-bottom: 10px; max-width: 580px; }
-    .field label { display: block; font-weight: 600; font-size: 12px; margin-bottom: 4px; }
-    .field .help { color: var(--muted); font-size: 11px; margin-top: 3px; }
-    .field.check label { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+    h3 { font-size: 13px; margin: 18px 0 8px; color: #334155; }
+    .summary { background: var(--blue-soft); border-radius: 10px; padding: 10px 14px; font-size: 14px; line-height: 1.6; margin-bottom: 12px; }
+    .card { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 12px; max-width: 580px; }
+    .card .ic { font-size: 20px; line-height: 1; }
+    .card b { display: block; }
+    .card .muted { color: var(--muted); font-size: 12px; }
+    .rows { display: grid; gap: 8px; max-width: 620px; }
+    .row { display: grid; grid-template-columns: 210px 1fr; gap: 10px; align-items: center; }
+    .row > label, .row > .lbl { font-weight: 600; font-size: 12px; }
+    .row .help { grid-column: 2; color: var(--muted); font-size: 11px; margin-top: -4px; }
+    .range { display: flex; gap: 6px; align-items: center; }
+    .range input { width: 90px; }
+    .range span { color: var(--muted); }
     input, select, textarea { font: inherit; width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); }
-    .field.check input { width: auto; }
-    textarea { min-height: 92px; resize: vertical; }
+    input[aria-invalid="true"] { border-color: var(--red); background: var(--red-soft); }
     input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+    .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .seg button { font: inherit; border: 0; background: var(--surface); padding: 5px 12px; cursor: pointer; color: #475569; min-height: 32px; }
+    .seg button + button { border-left: 1px solid var(--line); }
+    .seg button[aria-pressed="true"] { background: var(--blue-soft); color: var(--blue); font-weight: 600; }
+    .pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .pick button { font: inherit; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; min-width: 34px; min-height: 34px; cursor: pointer; }
+    .pick button[aria-pressed="true"] { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue-soft); }
+    .pick .sw { width: 26px; min-width: 26px; height: 26px; min-height: 26px; border-radius: 50%; }
+    .pick input { width: 110px; }
+    .vars { display: grid; gap: 6px; max-width: 620px; }
+    .var { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: start; }
+    .var.two { grid-template-columns: 180px 1fr auto; }
+    .var button { font: inherit; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; min-width: 32px; min-height: 32px; cursor: pointer; color: var(--muted); }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+    .chips button { font: 12px inherit; border: 1px dashed var(--line); background: var(--surface); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+    .err { color: var(--red); font-size: 12px; margin-top: 4px; }
     .btn { font: inherit; font-weight: 600; border-radius: 6px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
     .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
     .btn.primary:hover:not(:disabled) { background: var(--blue-hover); }
     .btn:disabled { opacity: .5; cursor: not-allowed; }
     .btn.danger { color: var(--red); }
-    .btn.danger:hover:not(:disabled) { border-color: var(--red); background: #fef2f2; }
+    .btn.danger:hover:not(:disabled) { border-color: var(--red); background: var(--red-soft); }
+    .linkbtn { font: inherit; border: 0; background: none; color: var(--blue); cursor: pointer; padding: 0; font-weight: 600; }
     .msg { font-size: 12px; white-space: pre-line; }
     .msg.ok { color: var(--green); font-weight: 600; }
     .msg.fail { color: var(--red); }
@@ -82,56 +105,91 @@
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
 
-    const FIELDS = {
+    // Ranges: [label, minCol, maxCol, unit, scale]. scale 100 = stored 0-1, shown as %.
+    // Same columns as the sheet; the app reads them unchanged.
+    const RANGES = {
       archetype: [
-        ["id", "Kode unik", "text"], ["urutan", "Urutan (kecil dulu)", "number"], ["status_aktif", "Aktif", "check"],
-        ["min_sessions", "Min sesi", "number"], ["min_accuracy", "Min akurasi (%)", "number"], ["max_accuracy", "Maks akurasi (%)", "number"],
-        ["min_avg_views", "Min rata-rata buka", "number"], ["max_avg_views", "Maks rata-rata buka", "number"],
-        ["min_efficiency", "Min efisiensi", "number"], ["max_efficiency", "Maks efisiensi", "number"],
-        ["min_change_rate", "Min rasio ganti (0-1)", "number"], ["max_change_rate", "Maks rasio ganti (0-1)", "number"],
-        ["min_second_half_share", "Min jawab paruh akhir (0-1)", "number"], ["max_second_half_share", "Maks jawab paruh akhir (0-1)", "number"],
-        ["variants", "Variasi profil (satu per baris: Nama | Deskripsi)", "area"]
+        ["Akurasi rata-rata", "min_accuracy", "max_accuracy", "%", 1, "Persen jawaban benar dari semua tryout."],
+        ["Waktu terpakai dibanding target", "min_efficiency", "max_efficiency", "%", 100, "100% = pas dengan target waktu, 70% = lebih cepat."],
+        ["Rata-rata soal dibuka", "min_avg_views", "max_avg_views", "kali", 1, "Berapa kali tiap soal dibuka ulang, rata-rata."],
+        ["Porsi ganti jawaban", "min_change_rate", "max_change_rate", "%", 100, "Persen soal yang jawabannya diganti."],
+        ["Porsi jawab di paruh akhir", "min_second_half_share", "max_second_half_share", "%", 100, "Persen jawaban yang diberikan di separuh waktu terakhir."]
       ],
       insight: [
-        ["id", "Kode unik", "text"], ["urutan", "Urutan (kecil dulu)", "number"], ["status_aktif", "Aktif", "check"],
-        ["condition_type", "Kondisi khusus", "select", ["threshold", "blank", "first_correct_changed", "gradasi_downgrade", "left_page"]],
-        ["mode", "Jenis soal", "select", ["ALL", "MUTLAK", "GRADASI"]],
-        ["is_correct", "Ketepatan", "tri"], ["is_flagged", "Ditandai ragu", "tri"], ["requires_timer", "Butuh target waktu", "tri"],
-        ["min_score_pct", "Min skor (%)", "number"], ["max_score_pct", "Maks skor (%)", "number"],
-        ["min_ratio", "Min rasio waktu", "number"], ["max_ratio", "Maks rasio waktu", "number"],
-        ["min_stopwatch", "Min durasi (dtk)", "number"], ["max_stopwatch", "Maks durasi (dtk)", "number"],
-        ["min_views", "Min dibuka", "number"], ["max_views", "Maks dibuka", "number"],
-        ["icon", "Ikon (emoji)", "text"], ["color", "Warna Tailwind", "text"],
-        ["variants", "Variasi pesan (satu per baris; boleh {points}, {maxPoints}, {firstPoints})", "area"]
+        ["Skor soal", "min_score_pct", "max_score_pct", "%", 1, "Persen nilai soal itu (TKP 3 dari 5 = 60%)."],
+        ["Waktu dibanding target", "min_ratio", "max_ratio", "%", 100, "200% = dua kali target waktu soal."],
+        ["Durasi mengerjakan", "min_stopwatch", "max_stopwatch", "detik", 1, ""],
+        ["Soal dibuka", "min_views", "max_views", "kali", 1, ""]
       ]
     };
+    const CONDITIONS = [
+      ["threshold", "Berdasarkan waktu, skor, atau jumlah buka"],
+      ["blank", "Soal dikosongkan"],
+      ["first_correct_changed", "Awalnya benar, lalu diganti"],
+      ["gradasi_downgrade", "Jawaban TKP diganti ke nilai lebih rendah"],
+      ["left_page", "Pengguna keluar dari halaman saat soal ini"]
+    ];
+    const MODES = [["ALL", "Semua soal"], ["MUTLAK", "Soal benar/salah (TWK, TIU)"], ["GRADASI", "Soal bernilai bertingkat (TKP)"]];
+    const TRIS = [["is_correct", "Jawaban", "Benar", "Salah"], ["is_flagged", "Ditandai ragu-ragu", "Ya", "Tidak"], ["requires_timer", "Soal punya target waktu", "Ya", "Tidak"]];
+    // Only classes already used by the app's rules, so the app's stylesheet has them.
+    const COLORS = [["text-blue-500", "#3b82f6"], ["text-sky-500", "#0ea5e9"], ["text-emerald-500", "#10b981"], ["text-amber-500", "#f59e0b"], ["text-orange-500", "#f97316"], ["text-rose-600", "#e11d48"], ["text-red-500", "#ef4444"], ["text-purple-500", "#a855f7"], ["text-slate-500", "#64748b"]];
+    const ICONS = ["💡", "⚡", "⏱️", "⏳", "✅", "⚠️", "🎯", "🔁", "🚪", "🐢"];
+    const PLACEHOLDERS = ["{points}", "{maxPoints}", "{firstPoints}"];
 
     let data = { archetype: [], insight: [], help: {} };
     let kind = OPTS.kind || "archetype";
     let selected = OPTS.focus || null;
     let editing = false;
+    let draft = null; // the row being edited, in sheet units
 
     const currentRow = () => (data[kind] || []).find((r) => r.id === selected) || null;
     const msg = (text, cls) => { $("msg").textContent = text || ""; $("msg").className = "msg" + (cls ? " " + cls : ""); };
+    const num = (v) => (v === "" || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v));
+    const shown = (v, scale) => (num(v) === null ? "" : String(+(num(v) * scale).toFixed(2)));
 
-    function variantsToLines(kindName, jsonStr) {
-      try {
-        const arr = JSON.parse(jsonStr || "[]");
-        if (!Array.isArray(arr)) return "";
-        if (kindName === "archetype") return arr.map((x) => `${x.name || ""} | ${x.description || ""}`).join("\n");
-        return arr.map((x) => String(x || "")).join("\n");
-      } catch (e) { return ""; }
+    function variantsOf(row) {
+      try { const a = JSON.parse(row.variants_json || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+    }
+    function nameOf(row, k) {
+      const v = variantsOf(row);
+      if (k === "archetype") return (v[0] && v[0].name) || row.id;
+      const t = String(v[0] || row.id);
+      return `${row.icon || ""} ${t.length > 48 ? t.slice(0, 47) + "…" : t}`.trim();
     }
 
-    function linesToJson(kindName, text) {
-      const lines = String(text || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-      if (kindName === "archetype") {
-        return JSON.stringify(lines.map((l) => {
-          const i = l.indexOf("|");
-          return i === -1 ? { name: l, description: "" } : { name: l.slice(0, i).trim(), description: l.slice(i + 1).trim() };
-        }));
+    function rangeText(label, a, b, unit, scale) {
+      const f = (v) => `${+(v * scale).toFixed(2)}${unit === "%" ? "%" : " " + unit}`;
+      a = num(a); b = num(b);
+      if (a === null && b === null) return "";
+      if (a !== null && b !== null) return `${label.toLowerCase()} ${f(a)} sampai ${f(b)}`;
+      return a !== null ? `${label.toLowerCase()} minimal ${f(a)}` : `${label.toLowerCase()} maksimal ${f(b)}`;
+    }
+
+    /** One plain sentence: when the rule matches. Same wording in the list, the view and while editing. */
+    function summary(row, k) {
+      const parts = RANGES[k].map(([l, mn, mx, u, s]) => rangeText(l, row[mn], row[mx], u, s)).filter(Boolean);
+      if (k === "archetype") {
+        if (num(row.min_sessions) !== null) parts.unshift(`sudah ${num(row.min_sessions)} tryout atau lebih`);
+        return parts.length ? `Cocok untuk pengguna dengan ${parts.join(", ")}.` : "Cocok untuk semua pengguna (tanpa syarat).";
       }
-      return JSON.stringify(lines);
+      const cond = CONDITIONS.find((c) => c[0] === row.condition_type)?.[1] || "Berdasarkan waktu, skor, atau jumlah buka";
+      const mode = row.mode && row.mode !== "ALL" ? MODES.find((m) => m[0] === row.mode)?.[1].replace(/^S/, "s") : "";
+      TRIS.forEach(([col, l, yes, no]) => {
+        const v = String(row[col] ?? "");
+        if (v === "1" || v === "0") parts.push(`${l.toLowerCase()}: ${v === "1" ? yes.toLowerCase() : no.toLowerCase()}`);
+      });
+      return `Muncul saat: ${cond.charAt(0).toLowerCase() + cond.slice(1)}${mode ? `, khusus ${mode}` : ""}${parts.length ? `, ${parts.join(", ")}` : ""}.`;
+    }
+
+    function cardPreview(row, k) {
+      const v = variantsOf(row);
+      if (k === "archetype") {
+        const first = v[0] || {};
+        return `<div class="card"><span class="ic">🧭</span><div><b>${esc(first.name || "Nama profil")}</b><span class="muted">${esc(first.description || "Deskripsi profil")}</span>${v.length > 1 ? `<div class="muted">+${v.length - 1} variasi lain, dipilih acak</div>` : ""}</div></div>`;
+      }
+      const color = (COLORS.find((c) => c[0] === row.color) || [])[1] || "#0f172a";
+      const text = String(v[0] || "Teks insight").replace("{points}", "3").replace("{maxPoints}", "5").replace("{firstPoints}", "5");
+      return `<div class="card"><span class="ic">${esc(row.icon || "💡")}</span><div><b style="color:${color}">${esc(text)}</b>${v.length > 1 ? `<span class="muted">+${v.length - 1} variasi lain, dipilih acak</span>` : ""}</div></div>`;
     }
 
     function renderTabs() {
@@ -140,14 +198,129 @@
 
     function renderList() {
       const rows = data[kind] || [];
-      const newBtn = `<button type="button" class="new" data-id="__new">＋ Aturan baru</button>`;
-      const items = rows.map((r) => {
-        const label = kind === "archetype"
-          ? (() => { try { return JSON.parse(r.variants_json || "[]")[0]?.name || r.id; } catch (e) { return r.id; } })()
-          : `${r.icon || ""} ${r.id}`.trim();
-        return `<button type="button" data-id="${esc(r.id)}" aria-current="${selected === r.id ? "true" : "false"}"><span class="dot ${String(r.status_aktif) === "1" ? "on" : ""}"></span><span class="ord">#${esc(r.urutan || "100")}</span>${esc(label)}</button>`;
-      }).join("");
-      $("list").innerHTML = newBtn + items;
+      const items = rows.map((r) => `<button type="button" data-id="${esc(r.id)}" aria-current="${selected === r.id}">
+        <span class="dot ${String(r.status_aktif) === "1" ? "on" : ""}" title="${String(r.status_aktif) === "1" ? "Aktif" : "Nonaktif"}"></span><span class="ord">#${esc(r.urutan || "100")}</span><span class="name">${esc(nameOf(r, kind))}</span>
+        <span class="sum">${esc(summary(r, kind))}</span></button>`).join("");
+      $("list").innerHTML = `<button type="button" class="new" data-id="__new">＋ Aturan baru</button>${items || `<p class="empty">Belum ada aturan.</p>`}`;
+    }
+
+    function renderView(row) {
+      const urut = `Dicek urutan ke-${esc(row.urutan || "100")} (angka kecil dicek lebih dulu; aturan pertama yang cocok dipakai). ${String(row.status_aktif) === "1" ? "Aktif." : "Nonaktif, dilewati aplikasi."}`;
+      const v = variantsOf(row);
+      const list = kind === "archetype"
+        ? v.map((x) => `<li><b>${esc(x.name)}</b>: ${esc(x.description)}</li>`).join("")
+        : v.map((x) => `<li>${esc(x)}</li>`).join("");
+      $("main").innerHTML = `<h2>${esc(nameOf(row, kind))}</h2>
+        <div class="summary">${esc(summary(row, kind))}</div>
+        ${cardPreview(row, kind)}
+        <h3>Variasi teks (${v.length})</h3><ul>${list}</ul>
+        <p class="empty">${urut}<br>Kode: ${esc(row.id)}</p>`;
+    }
+
+    // ---------- edit form
+    function rangeRow([label, mn, mx, unit, scale, help]) {
+      return `<div class="row"><span class="lbl" id="l-${mn}">${esc(label)}</span>
+        <div class="range" role="group" aria-labelledby="l-${mn}">
+          <input type="number" step="any" data-col="${mn}" data-scale="${scale}" value="${esc(shown(draft[mn], scale))}" placeholder="bebas" aria-label="${esc(label)} minimal">
+          <span>sampai</span>
+          <input type="number" step="any" data-col="${mx}" data-scale="${scale}" value="${esc(shown(draft[mx], scale))}" placeholder="bebas" aria-label="${esc(label)} maksimal">
+          <span>${esc(unit)}</span></div>
+        ${help ? `<div class="help">${esc(help)}</div>` : ""}<div class="err" data-err="${mn}" hidden></div></div>`;
+    }
+
+    function segRow(col, label, yes, no) {
+      const v = String(draft[col] ?? "");
+      const b = (val, t) => `<button type="button" data-seg="${col}" data-val="${val}" aria-pressed="${v === val}">${t}</button>`;
+      return `<div class="row"><span class="lbl">${esc(label)}</span><div class="seg" role="group" aria-label="${esc(label)}">${b("", "Bebas")}${b("1", yes)}${b("0", no)}</div></div>`;
+    }
+
+    function variantsBlock() {
+      const v = variantsOf(draft);
+      const rows = (v.length ? v : [kind === "archetype" ? { name: "", description: "" } : ""]).map((x, i) => kind === "archetype"
+        ? `<div class="var two"><input data-var="${i}" data-part="name" value="${esc(x.name)}" placeholder="Nama profil" aria-label="Nama profil ${i + 1}"><input data-var="${i}" data-part="description" value="${esc(x.description)}" placeholder="Deskripsi singkat" aria-label="Deskripsi ${i + 1}"><button type="button" data-delvar="${i}" aria-label="Hapus variasi ${i + 1}">✕</button></div>`
+        : `<div class="var"><input data-var="${i}" value="${esc(x)}" placeholder="Teks yang tampil di pembahasan" aria-label="Variasi ${i + 1}"><button type="button" data-delvar="${i}" aria-label="Hapus variasi ${i + 1}">✕</button></div>`).join("");
+      const chips = kind === "insight" ? `<div class="chips" aria-label="Sisipkan angka">${PLACEHOLDERS.map((p) => `<button type="button" data-ins="${p}">${p}</button>`).join("")}<span class="empty">poin soal, poin maksimal, poin jawaban pertama</span></div>` : "";
+      return `<h3>${kind === "archetype" ? "Nama profil" : "Teks insight"} <span class="empty">(satu dipilih acak tiap kali)</span></h3>${chips}<div class="vars">${rows}</div>
+        <div class="err" data-err="variants" hidden></div><p><button type="button" class="linkbtn" data-addvar>＋ Tambah variasi</button></p>`;
+    }
+
+    function renderForm() {
+      const isNew = selected === "__new";
+      const looks = kind === "insight" ? `<h3>Tampilan</h3><div class="rows">
+          <div class="row"><span class="lbl">Ikon</span><div class="pick" role="group" aria-label="Ikon">${ICONS.map((i) => `<button type="button" data-icon="${i}" aria-pressed="${draft.icon === i}">${i}</button>`).join("")}<input data-col="icon" value="${esc(ICONS.includes(draft.icon) ? "" : draft.icon)}" placeholder="emoji lain" aria-label="Emoji lain"></div></div>
+          <div class="row"><span class="lbl">Warna teks</span><div class="pick" role="group" aria-label="Warna">${COLORS.map(([c, hex]) => `<button type="button" class="sw" data-color="${c}" aria-pressed="${draft.color === c}" style="background:${hex}" aria-label="${c.replace("text-", "")}"></button>`).join("")}</div></div>
+        </div>` : "";
+      const when = kind === "archetype"
+        ? `<div class="row"><label for="f-ms">Minimal sudah tryout</label><div class="range"><input id="f-ms" type="number" step="1" data-col="min_sessions" data-scale="1" value="${esc(shown(draft.min_sessions, 1))}" placeholder="bebas"><span>kali</span></div></div>`
+        : `<div class="row"><label for="f-ct">Kondisi</label><select id="f-ct" data-col="condition_type">${CONDITIONS.map(([v, t]) => `<option value="${v}" ${draft.condition_type === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>
+           <div class="row"><label for="f-mode">Berlaku untuk</label><select id="f-mode" data-col="mode">${MODES.map(([v, t]) => `<option value="${v}" ${draft.mode === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>
+           ${TRIS.map(([c, l, y, n]) => segRow(c, l, y, n)).join("")}`;
+      $("main").innerHTML = `<h2>${isNew ? "Aturan baru" : esc(nameOf(draft, kind))}</h2>
+        <div class="summary" id="sumLive">${esc(summary(draft, kind))}</div>
+        <div id="cardLive">${cardPreview(draft, kind)}</div>
+        ${variantsBlock()}
+        ${looks}
+        <h3>${kind === "archetype" ? "Kapan profil ini cocok" : "Kapan insight ini muncul"} <span class="empty">(kosongkan yang tidak dipakai)</span></h3>
+        <div class="rows">${when}${RANGES[kind].map(rangeRow).join("")}</div>
+        <h3>Pengaturan</h3><div class="rows">
+          <div class="row"><label for="f-urut">Urutan dicek</label><input id="f-urut" type="number" step="1" data-col="urutan" value="${esc(draft.urutan)}" style="width:90px"></div>
+          <div class="row"><span class="help" style="grid-column:2;margin:0">Angka kecil dicek lebih dulu. Aturan yang lebih khusus beri angka lebih kecil.</span></div>
+          <div class="row"><span class="lbl">Status</span><div class="seg" role="group" aria-label="Status"><button type="button" data-seg="status_aktif" data-val="1" aria-pressed="${String(draft.status_aktif) === "1"}">Aktif</button><button type="button" data-seg="status_aktif" data-val="0" aria-pressed="${String(draft.status_aktif) !== "1"}">Nonaktif</button></div></div>
+          <div class="row"><label for="f-id">Kode</label><input id="f-id" data-col="id" value="${esc(draft.id)}" placeholder="dibuat otomatis dari nama"${isNew ? "" : " readonly"}></div>
+        </div><div class="err" data-err="form" hidden></div>`;
+    }
+
+    function refreshLive() {
+      $("sumLive").textContent = summary(draft, kind);
+      $("cardLive").innerHTML = cardPreview(draft, kind);
+    }
+
+    function readVariants() {
+      const out = [];
+      document.querySelectorAll("#main [data-var]").forEach((el) => {
+        const i = +el.dataset.var;
+        if (kind === "archetype") { out[i] = out[i] || { name: "", description: "" }; out[i][el.dataset.part] = el.value; }
+        else out[i] = el.value;
+      });
+      return out;
+    }
+
+    function slug(s) {
+      return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30);
+    }
+
+    /** Checks the draft; marks the wrong fields. Returns true when it can be saved. */
+    function check() {
+      document.querySelectorAll("#main .err").forEach((e) => { e.hidden = true; e.textContent = ""; });
+      document.querySelectorAll("#main input").forEach((e) => e.removeAttribute("aria-invalid"));
+      const fail = (key, text, el) => { const e = document.querySelector(`#main [data-err="${key}"]`); if (e) { e.textContent = text; e.hidden = false; } if (el) el.setAttribute("aria-invalid", "true"); ok = false; };
+      let ok = true;
+      RANGES[kind].forEach(([label, mn, mx, unit, scale]) => {
+        const a = num(draft[mn]), b = num(draft[mx]);
+        const elA = document.querySelector(`#main [data-col="${mn}"]`), elB = document.querySelector(`#main [data-col="${mx}"]`);
+        // Time compared to target can pass 100% (slower than target); other percentages cannot.
+        const maxPct = label.startsWith("Waktu") ? 1000 : 100;
+        const over = (v) => v !== null && unit === "%" && v * scale > maxPct;
+        if (a !== null && b !== null && a > b) fail(mn, `Batas awal ${label.toLowerCase()} lebih besar dari batas akhir.`, elA);
+        else if (over(a) || over(b)) fail(mn, `${label} paling besar ${maxPct}%.`, over(a) ? elA : elB);
+        else if ((a !== null && a < 0) || (b !== null && b < 0)) fail(mn, `${label} tidak boleh negatif.`, a !== null && a < 0 ? elA : elB);
+      });
+      const v = variantsOf(draft);
+      if (!v.length) fail("variants", kind === "archetype" ? "Isi minimal satu nama profil." : "Isi minimal satu teks insight.");
+      if (!Number.isInteger(num(draft.urutan))) fail("form", "Urutan harus angka bulat.", document.querySelector('#main [data-col="urutan"]'));
+      if (kind === "insight" && !draft.icon) fail("form", "Pilih ikon.");
+      return ok;
+    }
+
+    function syncVariants() {
+      const v = readVariants().filter((x) => kind === "archetype" ? String(x.name).trim() : String(x).trim())
+        .map((x) => kind === "archetype" ? { name: x.name.trim(), description: x.description.trim() } : x.trim());
+      draft.variants_json = JSON.stringify(v);
+      if (selected === "__new" && !draft._idTouched) {
+        const base = kind === "archetype" ? v[0]?.name : (v[0] || draft.condition_type);
+        draft.id = base ? `${kind === "archetype" ? "arch" : "ins"}_${slug(base)}` : "";
+        const idEl = $("f-id"); if (idEl) idEl.value = draft.id;
+      }
     }
 
     function renderMain() {
@@ -157,65 +330,69 @@
       $("del").hidden = !editing || isNew;
       $("cancel").hidden = !editing;
       $("save").hidden = !editing;
-
-      if (!row && !isNew) {
-        $("main").innerHTML = `<p class="empty">Pilih aturan di sebelah kiri atau klik <b>＋ Aturan baru</b>.</p>`;
-        return;
-      }
-
-      if (!editing) {
-        const lines = FIELDS[kind].map(([col, label]) => {
-          const val = col === "variants" ? variantsToLines(kind, row.variants_json) : row[col];
-          if (val === "" || val === undefined) return "";
-          return `<dt>${esc(label)}</dt><dd>${col === "status_aktif" ? (String(val) === "1" ? "Aktif" : "Nonaktif") : esc(val)}</dd>`;
-        }).join("");
-        $("main").innerHTML = `<h2>${esc(row.id)}</h2><div class="desc">${esc(row._desc || "")}</div><dl>${lines}</dl>`;
-        return;
-      }
-
-      const src = isNew ? { urutan: "100", status_aktif: "1", condition_type: "threshold", mode: "ALL", icon: "💡", color: "text-blue-500", variants_json: "[]" } : row;
-      const helpMap = (data.help && data.help[kind]) || {};
-      const inputs = FIELDS[kind].map(([col, label, type, choices]) => {
-        const val = col === "variants" ? variantsToLines(kind, src.variants_json) : (src[col] ?? "");
-        const h = helpMap[col === "variants" ? "variants_json" : col]?.[0] || "";
-        if (type === "check") {
-          return `<div class="field check"><label><input type="checkbox" name="${col}" ${String(val) === "1" ? "checked" : ""}> ${esc(label)}</label></div>`;
-        }
-        if (type === "area") {
-          return `<div class="field"><label>${esc(label)}</label><textarea name="${col}">${esc(val)}</textarea>${h ? `<div class="help">${esc(h)}</div>` : ""}</div>`;
-        }
-        if (type === "select") {
-          const opts = choices.map((c) => `<option value="${esc(c)}" ${String(val) === c ? "selected" : ""}>${esc(c)}</option>`).join("");
-          return `<div class="field"><label>${esc(label)}</label><select name="${col}">${opts}</select>${h ? `<div class="help">${esc(h)}</div>` : ""}</div>`;
-        }
-        if (type === "tri") {
-          const opts = [["", "Bebas (abaikan)"], ["1", "Ya (1)"], ["0", "Tidak (0)"]].map(([v, t]) => `<option value="${v}" ${String(val) === v ? "selected" : ""}>${t}</option>`).join("");
-          return `<div class="field"><label>${esc(label)}</label><select name="${col}">${opts}</select>${h ? `<div class="help">${esc(h)}</div>` : ""}</div>`;
-        }
-        return `<div class="field"><label>${esc(label)}</label><input type="${type}" step="any" name="${col}" value="${esc(val)}">${h ? `<div class="help">${esc(h)}</div>` : ""}</div>`;
-      }).join("");
-      $("main").innerHTML = `<h2>${isNew ? "Aturan Baru" : esc(src.id)}</h2><form id="ruleForm">${inputs}</form>`;
+      if (!row && !isNew) { $("main").innerHTML = `<p class="empty">Pilih aturan di sebelah kiri atau klik <b>＋ Aturan baru</b>.</p>`; return; }
+      if (!editing) return renderView(row);
+      renderForm();
     }
 
     function renderAll() { renderTabs(); renderList(); renderMain(); }
 
-    function buildChatbotTable() {
-      const rows = data[kind] || [];
-      const cols = kind === "archetype"
-        ? ["urutan", "id", "status_aktif", "min_accuracy", "max_accuracy", "min_efficiency", "max_efficiency", "min_avg_views", "max_avg_views", "variants_json"]
-        : ["urutan", "id", "status_aktif", "condition_type", "mode", "is_correct", "min_ratio", "max_ratio", "min_score_pct", "max_score_pct", "icon", "color", "variants_json"];
-      const header = `| ${cols.join(" | ")} |`;
-      const sep = `| ${cols.map(() => "---").join(" | ")} |`;
-      const body = rows.map((r) => `| ${cols.map((c) => String(r[c] ?? "").replace(/\|/g, "\\|")).join(" | ")} |`).join("\n");
-      const title = kind === "archetype" ? "Aturan Profil (t_archetype_rules)" : "Aturan Insight (t_insight_rules)";
-      return `Berikut tabel ${title} di TuntasIn (dievaluasi dari urutan terkecil ke terbesar; sel kosong berarti diabaikan):\n\n${header}\n${sep}\n${body}\n\nTolong bantu tinjau urutan, ambang batas, dan variasi bahasanya. Jika mengusulkan perubahan atau aturan baru, tampilkan kembali dalam format tabel yang sama agar mudah disalin ke Google Sheet.`;
+    function startEdit(isNew) {
+      const base = isNew
+        ? (kind === "archetype"
+          ? { id: "", urutan: "100", status_aktif: "1", variants_json: "[]" }
+          : { id: "", urutan: "100", status_aktif: "1", condition_type: "threshold", mode: "ALL", icon: "💡", color: "text-blue-500", variants_json: "[]" })
+        : Object.assign({}, currentRow());
+      draft = base;
+      editing = true;
     }
 
-    async function copyText(text) {
-      try { await navigator.clipboard.writeText(text); } catch (e) {
-        $("copySrc").value = text; $("copySrc").select(); document.execCommand("copy"); $("copySrc").value = "";
+    // ---------- events
+    $("main").addEventListener("input", (e) => {
+      if (!editing) return;
+      const el = e.target;
+      if (el.dataset.var !== undefined) syncVariants();
+      else if (el.dataset.col) {
+        const col = el.dataset.col;
+        if (el.dataset.scale) draft[col] = el.value === "" ? "" : String(+(Number(el.value) / Number(el.dataset.scale)).toFixed(4));
+        else draft[col] = el.value;
+        if (col === "id") draft._idTouched = true;
+        if (col === "icon" && el.value) document.querySelectorAll("#main [data-icon]").forEach((b) => b.setAttribute("aria-pressed", "false"));
       }
-    }
+      refreshLive();
+    });
+    $("main").addEventListener("change", (e) => { if (editing && e.target.dataset.col === "condition_type") { syncVariants(); refreshLive(); } });
+
+    $("main").addEventListener("click", (e) => {
+      if (!editing) return;
+      const t = e.target.closest("button");
+      if (!t) return;
+      if (t.dataset.seg) {
+        draft[t.dataset.seg] = t.dataset.val;
+        document.querySelectorAll(`#main [data-seg="${t.dataset.seg}"]`).forEach((b) => b.setAttribute("aria-pressed", b === t));
+      } else if (t.dataset.icon) {
+        draft.icon = t.dataset.icon;
+        document.querySelectorAll("#main [data-icon]").forEach((b) => b.setAttribute("aria-pressed", b === t));
+        const other = document.querySelector('#main [data-col="icon"]'); if (other) other.value = "";
+      } else if (t.dataset.color) {
+        draft.color = t.dataset.color;
+        document.querySelectorAll("#main [data-color]").forEach((b) => b.setAttribute("aria-pressed", b === t));
+      } else if (t.hasAttribute("data-addvar")) {
+        const v = readVariants(); v.push(kind === "archetype" ? { name: "", description: "" } : "");
+        draft.variants_json = JSON.stringify(v); renderForm();
+        const inputs = document.querySelectorAll("#main [data-var]"); inputs[kind === "archetype" ? inputs.length - 2 : inputs.length - 1]?.focus();
+        return;
+      } else if (t.dataset.delvar !== undefined) {
+        const v = readVariants(); v.splice(+t.dataset.delvar, 1);
+        draft.variants_json = JSON.stringify(v); renderForm(); syncVariants();
+      } else if (t.dataset.ins) {
+        const el = document.activeElement?.dataset?.var !== undefined ? document.activeElement : document.querySelector("#main [data-var]");
+        if (el) { const p = el.selectionStart ?? el.value.length; el.value = el.value.slice(0, p) + t.dataset.ins + el.value.slice(p); el.focus(); syncVariants(); }
+      } else return;
+      refreshLive();
+    });
+    // Keep the caret target for the {points} chips: remember the last focused variant box.
+    $("main").addEventListener("mousedown", (e) => { if (e.target.closest("[data-ins]")) e.preventDefault(); });
 
     document.querySelector("header").addEventListener("click", (e) => {
       const tab = e.target.closest(".tab");
@@ -231,40 +408,41 @@
       const btn = e.target.closest("button[data-id]");
       if (!btn) return;
       selected = btn.dataset.id;
-      editing = selected === "__new";
+      editing = false;
+      if (selected === "__new") startEdit(true);
       msg("");
       renderAll();
     });
 
-    $("edit").onclick = () => { editing = true; msg(""); renderAll(); };
+    $("edit").onclick = () => { startEdit(false); msg(""); renderAll(); };
     $("cancel").onclick = () => { editing = false; if (selected === "__new") selected = (data[kind][0]?.id) || null; msg(""); renderAll(); };
     $("close").onclick = () => google.script.host.close();
 
     $("save").onclick = async () => {
-      const form = $("ruleForm");
-      if (!form) return;
+      syncVariants();
+      if (!check()) { msg("Ada yang perlu diperbaiki, lihat tanda merah.", "fail"); return; }
       const obj = {};
-      FIELDS[kind].forEach(([col, , type]) => {
-        const el = form.elements[col];
-        if (!el) return;
-        if (col === "variants") obj.variants_json = linesToJson(kind, el.value);
-        else if (type === "check") obj[col] = el.checked ? 1 : 0;
-        else obj[col] = el.value.trim();
-      });
+      Object.keys(draft).forEach((k) => { if (k.charAt(0) !== "_") obj[k] = draft[k]; });
       const rowNum = selected === "__new" ? null : currentRow()?._row;
       msg("Menyimpan…");
+      $("save").disabled = true;
       try {
         data = await run("saveRuleRow", kind, rowNum, obj);
         selected = obj.id;
         editing = false;
-        msg("Tersimpan ke sheet.", "ok");
+        msg("Tersimpan ke sheet. Kirim ke aplikasi agar tampil di aplikasi.", "ok");
         renderAll();
       } catch (e) { msg(e.message || "Gagal menyimpan.", "fail"); }
+      $("save").disabled = false;
     };
 
+    // Two clicks to delete (the dialog cannot show confirm()).
+    let delArmed = false;
     $("del").onclick = async () => {
       const row = currentRow();
-      if (!row || !confirm(`Hapus aturan "${row.id}"?`)) return;
+      if (!row) return;
+      if (!delArmed) { delArmed = true; $("del").textContent = "Klik lagi untuk hapus"; setTimeout(() => { delArmed = false; $("del").textContent = "Hapus"; }, 4000); return; }
+      delArmed = false; $("del").textContent = "Hapus";
       msg("Menghapus…");
       try {
         data = await run("deleteRuleRow", kind, row._row);
@@ -275,6 +453,22 @@
       } catch (e) { msg(e.message || "Gagal menghapus.", "fail"); }
     };
 
+    function buildChatbotTable() {
+      const rows = data[kind] || [];
+      const title = kind === "archetype" ? "Aturan Profil (t_archetype_rules)" : "Aturan Insight (t_insight_rules)";
+      const cols = rows.length ? Object.keys(rows[0]).filter((c) => c.charAt(0) !== "_") : [];
+      const header = `| ${cols.join(" | ")} |`;
+      const sep = `| ${cols.map(() => "---").join(" | ")} |`;
+      const body = rows.map((r) => `| ${cols.map((c) => String(r[c] ?? "").replace(/\|/g, "\\|")).join(" | ")} |`).join("\n");
+      const plain = rows.map((r) => `- ${nameOf(r, kind)} (urutan ${r.urutan}${String(r.status_aktif) === "1" ? "" : ", nonaktif"}): ${summary(r, kind)}`).join("\n");
+      return `Berikut ${title} di TuntasIn. Aturan dicek dari urutan terkecil; yang pertama cocok dipakai. Sel kosong berarti tidak dipakai. Kolom rasio (efficiency, change_rate, second_half_share, ratio) bernilai 0-1 (1 = 100%).\n\nRingkasan:\n${plain}\n\nTabel:\n\n${header}\n${sep}\n${body}\n\nTolong bantu tinjau urutan, ambang batas, dan bahasanya. Kalau mengusulkan perubahan, tampilkan dalam format tabel yang sama.`;
+    }
+
+    async function copyText(text) {
+      try { await navigator.clipboard.writeText(text); } catch (e) {
+        $("copySrc").value = text; $("copySrc").select(); document.execCommand("copy"); $("copySrc").value = "";
+      }
+    }
     $("copyChat").onclick = async () => {
       await copyText(buildChatbotTable());
       $("copyChat").textContent = "Tersalin ✓";

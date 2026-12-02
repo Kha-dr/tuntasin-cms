@@ -20,6 +20,12 @@
     "sheet:replace-sections": "node cli/sheet.mjs replace-sections",
     "sheet:export": "node cli/sheet.mjs export",
     "sheet:doctor": "node cli/sheet.mjs doctor",
-    "sheet:delete-orphans": "node cli/sheet.mjs delete-orphans"
+    "sheet:delete-orphans": "node cli/sheet.mjs delete-orphans",
+    "sheet:deploy-ui": "node cli/deploy-ui.mjs",
+    "sheet:sections": "node cli/sheet.mjs sections",
+    "sheet:remove-sections": "node cli/sheet.mjs remove-sections"
+  },
+  "dependencies": {
+    "postal-mime": "4.2.1"
   }
 }

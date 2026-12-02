@@ -16,6 +16,10 @@ function isTruthyFlag_(v) {
   return s === "1" || s.toUpperCase() === "TRUE";
 }
 
+function isActiveReadyBlueprint_(bp) {
+  return Boolean(bp && isTruthyFlag_(bp.status_aktif) && !isTruthyFlag_(bp.segera_hadir));
+}
+
 function matchesKategori_(soalKat, ruleKat) {
   const sk = str_(soalKat);
   const rk = str_(ruleKat);
@@ -75,6 +79,36 @@ function parseRuleKomposisiJson_(raw) {
   }
 }
 
+/** "<4" -> "di bawah 4", "8-10" -> "8 sampai 10". */
+function kesulitanText_(cond) {
+  const c = str_(cond);
+  if (c.charAt(0) === "<") return `di bawah ${c.slice(1)}`;
+  if (c.charAt(0) === ">") return `di atas ${c.slice(1)}`;
+  return c.replace("-", " sampai ");
+}
+
+/**
+ * Stock issues as a short list per paket, duplicates removed:
+ *   • SKD CPNS 2026 Edisi 2
+ *     - SKD/EDISI02/TWK/Integritas: perlu 2 soal aktif, ada 0
+ */
+function formatStockIssues_(issues) {
+  const groups = new Map();
+  const other = [];
+  (issues || []).forEach((m) => {
+    const r = /^Tryout AKTIF "(.+?)":? (.*?)\.?$/.exec(m);
+    if (!r) return other.push(m);
+    if (!groups.has(r[1])) groups.set(r[1], []);
+    if (groups.get(r[1]).indexOf(r[2]) === -1) groups.get(r[1]).push(r[2]);
+  });
+  const MAX = 8;
+  const blocks = Array.from(groups).map(([label, list]) => {
+    const more = list.length > MAX ? `\n   - dan ${list.length - MAX} kekurangan lain` : "";
+    return `• ${label} (aktif)\n${list.slice(0, MAX).map((x) => `   - ${x}`).join("\n")}${more}`;
+  });
+  return blocks.concat(other).join("\n");
+}
+
 /**
  * Evaluates one rule against active soal.
  * Returns { kategori, jumlah, isFixed, totalHave, totalFailed, totalMsg, bands: [{ pct, cond, need, have, failed, msg }] }.
@@ -82,29 +116,34 @@ function parseRuleKomposisiJson_(raw) {
 function evaluateSingleRuleStock_(rule, activeSoal, fixedQuestions) {
   const kat = str_(rule.kategori);
   const jumlah = Number(rule.jumlah);
-  const isFixed = Boolean(fixedQuestions);
+  // fixed_questions no longer needs an exact 1:1 match: a fixed paket follows the same
+  // rule as any other (only an empty section blocks). The flag is kept for the app.
+  const isFixed = false;
   if (!kat) return { error: "kategori kosong" };
   if (!(jumlah > 0) || Math.round(jumlah) !== jumlah) {
-    return { error: `"${kat}" jumlah soal tidak valid (${str_(rule.jumlah)})` };
+    return { error: `${kat}: jumlah soal kosong atau bukan angka bulat` };
   }
   const parsed = parseKesulitan_(rule.kesulitan);
-  if (parsed.error) return { error: `"${kat}" kesulitan tidak valid: ${parsed.error}` };
+  if (parsed.error) return { error: `${kat}: format kesulitan salah (${parsed.error})` };
 
   const inCat = activeSoal.filter((q) => matchesKategori_(q.kategori, kat));
   const totalHave = inCat.length;
-  const totalFailed = isFixed ? totalHave !== jumlah : totalHave < jumlah;
+  // Blocks only what breaks the tryout: an empty section, or a fixed paket that is not 1:1.
+  // Fewer questions than jumlah, or a short difficulty band, is a warning: the app gives a
+  // shorter tryout / fills the band from other levels of the same kategori.
+  const totalFailed = isFixed ? totalHave !== jumlah : totalHave === 0;
+  const totalShort = !isFixed && totalHave > 0 && totalHave < jumlah;
   const totalMsg = isFixed
-    ? `"${kat}" (Soal tetap) harus tepat ${jumlah} soal aktif, saat ini ada ${totalHave}`
-    : `"${kat}" butuh ${jumlah} soal aktif, baru ada ${totalHave}`;
+    ? `${kat}: harus tepat ${jumlah} soal aktif (soal tetap), ada ${totalHave}`
+    : `${kat}: belum ada soal aktif`;
+  const shortMsg = `${kat}: ${totalHave} dari ${jumlah} soal aktif, tryout jadi lebih pendek`;
 
   const bands = parsed.bands.map((b) => {
     const need = Math.round((b.pct / 100) * jumlah);
     const have = inCat.filter((q) => isFiniteKesulitan_(q.kesulitan) && b.test(Number(q.kesulitan))).length;
-    const failed = isFixed ? have !== need : have < need;
-    const msg = isFixed
-      ? `"${kat}" (Soal tetap) kesulitan ${b.pct}%:${b.cond} harus tepat ${need} soal aktif, saat ini ada ${have}`
-      : `"${kat}" kesulitan ${b.pct}%:${b.cond} butuh ${need} soal aktif, baru ada ${have}`;
-    return { pct: b.pct, cond: b.cond, need: need, have: have, failed: failed, msg: msg };
+    const short = have < need;
+    const msg = `${kat}: kesulitan ${kesulitanText_(b.cond)} kurang ${need - have} soal, diisi tingkat lain`;
+    return { pct: b.pct, cond: b.cond, need: need, have: have, failed: false, short: short, msg: msg };
   });
 
   return {
@@ -113,7 +152,9 @@ function evaluateSingleRuleStock_(rule, activeSoal, fixedQuestions) {
     isFixed: isFixed,
     totalHave: totalHave,
     totalFailed: totalFailed,
+    totalShort: totalShort,
     totalMsg: totalMsg,
+    shortMsg: shortMsg,
     bands: bands,
   };
 }
@@ -144,7 +185,7 @@ function evaluateSectionsStock_(sections, activeSoal, fixedQuestions) {
 function blueprintLabel_(bp) {
   const id = str_(bp.id_jenis);
   const nama = str_(bp.nama_ujian);
-  return nama && nama !== id ? `${id} (${nama})` : id;
+  return nama.replace(/\s+/g, " ") || id;
 }
 
 /**
@@ -156,7 +197,7 @@ function findActiveBlueprintStockIssues_(blueprints, rules, soalRows) {
   const issues = [];
   (blueprints || []).forEach((bp) => {
     const id = str_(bp.id_jenis);
-    if (!id || !isTruthyFlag_(bp.status_aktif)) return;
+    if (!id || !isActiveReadyBlueprint_(bp)) return;
     const label = blueprintLabel_(bp);
     if (bp._rulesError) {
       issues.push(`Tryout AKTIF "${label}": ${bp._rulesError}.`);
@@ -164,7 +205,7 @@ function findActiveBlueprintStockIssues_(blueprints, rules, soalRows) {
     }
     const own = bp._parsedRules || (rules || []).filter((r) => str_(r.id_jenis) === id);
     if (!own.length) {
-      issues.push(`Tryout AKTIF "${label}" tidak punya aturan soal (rule_komposisi []). Pengguna yang membukanya akan mendapat error.`);
+      issues.push(`Tryout AKTIF "${label}": belum punya bagian soal, pengguna yang membukanya akan mendapat error.`);
       return;
     }
     const isFixed = isTruthyFlag_(bp.fixed_questions);
@@ -184,6 +225,26 @@ function findActiveBlueprintStockIssues_(blueprints, rules, soalRows) {
     });
   });
   return issues;
+}
+
+/** Shortages that do not block sending, per active paket: shown in previews and the health check. */
+function findActiveBlueprintStockWarnings_(blueprints, rules, soalRows) {
+  const activeSoal = (soalRows || []).filter((q) => str_(q.id) && isTruthyFlag_(q.status_aktif));
+  const out = [];
+  (blueprints || []).forEach((bp) => {
+    const id = str_(bp.id_jenis);
+    if (!id || !isActiveReadyBlueprint_(bp) || bp._rulesError) return;
+    const label = blueprintLabel_(bp);
+    const own = bp._parsedRules || (rules || []).filter((r) => str_(r.id_jenis) === id);
+    const isFixed = isTruthyFlag_(bp.fixed_questions);
+    own.forEach((r) => {
+      const ev = evaluateSingleRuleStock_(r, activeSoal, isFixed);
+      if (ev.error || ev.totalFailed) return;
+      if (ev.totalShort) out.push(`Tryout AKTIF "${label}": ${ev.shortMsg}.`);
+      else ev.bands.forEach((b) => { if (b.short && !isFixed) out.push(`Tryout AKTIF "${label}": ${b.msg}.`); });
+    });
+  });
+  return out;
 }
 
 function didStockRegress_(isFixed, need, beforeEval, beforeFixed, beforeNeed, beforeHave, afterHave) {
@@ -213,18 +274,18 @@ function findBlueprintStockRegressionIssues_(beforeData, afterData) {
   const issues = [];
   (afterData.blueprints || []).forEach((bp) => {
     const id = str_(bp.id_jenis);
-    if (!id || !isTruthyFlag_(bp.status_aktif)) return;
+    if (!id || !isActiveReadyBlueprint_(bp)) return;
     const label = blueprintLabel_(bp);
     const afterRules = bp._parsedRules || (afterData.rules || []).filter((r) => str_(r.id_jenis) === id);
     const beforeBp = beforeBpMap.get(id);
-    const beforeActiveBp = Boolean(beforeBp && isTruthyFlag_(beforeBp.status_aktif));
+    const beforeActiveBp = isActiveReadyBlueprint_(beforeBp);
     const beforeRules = beforeBp
       ? (beforeBp._parsedRules || (beforeData.rules || []).filter((r) => str_(r.id_jenis) === id))
       : [];
 
     if (!afterRules.length) {
       if (!beforeActiveBp || beforeRules.length > 0) {
-        issues.push(`Tryout AKTIF "${label}" tidak punya aturan soal (rule_komposisi []).`);
+        issues.push(`Tryout AKTIF "${label}": belum punya bagian soal, pengguna yang membukanya akan mendapat error.`);
       }
       return;
     }
@@ -268,7 +329,8 @@ function assertNoActiveBlueprintRegression_(beforeData, afterData, actionLabel) 
   const issues = findBlueprintStockRegressionIssues_(beforeData, afterData);
   if (issues.length) {
     const prefix = actionLabel || "Perubahan ditolak";
-    throw new Error(`${prefix}: ${issues.join(" ")}`);
+    throw new Error(`${prefix}:
+${formatStockIssues_(issues)}`);
   }
 }
 
@@ -280,6 +342,13 @@ function readBlueprintGuardState_(ss) {
   const rules = ruleSh ? readTable_(ruleSh).rows.filter((r) => str_(r.id_jenis)) : [];
   const soal = soalSh ? readTable_(soalSh).rows.filter((r) => str_(r.id)) : [];
   return { blueprints: blueprints, rules: rules, soal: soal };
+}
+
+/** Preview text for Paket Tryout: shortages that are sent anyway. "" when none. */
+function stockWarningText_(ss) {
+  const st = readBlueprintGuardState_(ss);
+  const w = findActiveBlueprintStockWarnings_(st.blueprints, st.rules, st.soal);
+  return w.length ? `Bisa dikirim, tapi perlu diketahui:\n${formatStockIssues_(w)}` : "";
 }
 
 function assertQuestionStatusChangeSafe_(ss, ids, newStatus, actionLabel) {
@@ -320,7 +389,7 @@ function assertWebhookUpdatesSafe_(ss, sheetName, plan, values, headers) {
     rules: sheetName === "rule_komposisi__t_blueprint_ujian" ? applyToRows(state.rules) : state.rules,
     soal: sheetName === "t_bank_soal" ? applyToRows(state.soal) : state.soal,
   };
-  assertNoActiveBlueprintRegression_(state, afterState, `Update ${sheetName} ditolak`);
+  assertNoActiveBlueprintRegression_(state, afterState, `Perubahan di ${tabTitle_(sheetName)} dibatalkan`);
 }
 
 function rowsToObjects_(headers, rows) {
@@ -408,7 +477,9 @@ function exportBlueprintBlockReason_(table, data, partialIds, batchTables, d1Cac
     };
     const d1Regressions = findBlueprintStockRegressionIssues_(beforeD1, afterD1);
     if (d1Regressions.length) {
-      return `Tidak dapat mengirim sebagian soal (${ids.join(", ")}): ${d1Regressions.join(" ")} Kirim bersama soal penggantinya atau jangan nonaktifkan soal tersebut.`;
+      return `Soal ${ids.join(", ")} belum bisa dikirim sendiri. Paket aktif di aplikasi akan kekurangan soal:
+${formatStockIssues_(d1Regressions)}
+Kirim bersama soal penggantinya, atau jangan nonaktifkan soal tersebut.`;
     }
     return "";
   }
@@ -417,7 +488,8 @@ function exportBlueprintBlockReason_(table, data, partialIds, batchTables, d1Cac
   // 1. Sheet state for active blueprints must be healthy.
   const sheetIssues = findActiveBlueprintStockIssues_(sheetBpObjs, sheetRuleObjs, sheetSoalObjs);
   if (sheetIssues.length) {
-    return `Kondisi sheet belum memenuhi aturan blueprint aktif: ${sheetIssues.join(" ")}`;
+    return `Paket aktif di sheet belum punya cukup soal. Tambah atau aktifkan soal ini, atau nonaktifkan paketnya dulu:
+${formatStockIssues_(sheetIssues)}`;
   }
 
   // 2. Resulting D1 state after this export must also be healthy.
@@ -434,7 +506,9 @@ function exportBlueprintBlockReason_(table, data, partialIds, batchTables, d1Cac
       : table === "t_bank_soal" && !batch.includes("t_blueprint_ujian")
         ? " Jika paket baru dinonaktifkan di sheet, kirim Paket Tryout (t_blueprint_ujian) terlebih dahulu atau bersamaan."
         : "";
-    return `Kondisi di aplikasi setelah kirim akan bermasalah: ${d1Issues.join(" ")}${hint}`;
+    return `Kalau dikirim sekarang, paket aktif di aplikasi akan kekurangan soal:
+${formatStockIssues_(d1Issues)}${hint ? `
+${hint.trim()}` : ""}`;
   }
   return "";
 }
@@ -487,6 +561,6 @@ function guardManualStockEdit_(e, sheet, tableName, watchedCols) {
   const state = readBlueprintGuardState_(ss);
   const issues = findActiveBlueprintStockIssues_(state.blueprints, state.rules, state.soal);
   if (issues.length) {
-    e.source.toast("Peringatan stok blueprint aktif: " + issues.join(" "), "Stok Soal Kurang", 10);
+    e.source.toast(`${issues[0].replace(/^Tryout AKTIF /, "")}${issues.length > 1 ? ` (+${issues.length - 1} lainnya, lihat Pengaturan → Cek kesehatan sekarang)` : ""}`, "Paket aktif kekurangan soal", 10);
   }
 }

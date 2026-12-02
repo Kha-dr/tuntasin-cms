@@ -68,6 +68,8 @@ const TOOLS = {
   paket: { sheet: "t_blueprint_ujian", open: () => showExamDialog() },
   sales: { sheet: "t_paket_ujian", open: () => showSalesDialog() },
   rules: { sheet: "t_archetype_rules", open: () => showRulesDialog() },
+  blog: { sheet: "t_blogs", open: null },
+  support: { sheet: null, open: () => showSupportDialog() },
   kirim: { sheet: null, open: () => showPublishDialog() },
 };
 
@@ -207,4 +209,71 @@ function runPendingReconcile() {
   } catch (e) {
     return [{ label: "Rekonsiliasi Pembayaran Pending", ok: false, text: friendlyError_(e) }];
   }
+}
+
+/** Panel (Blog tab): stores one image in the app's image storage and returns its public URL. */
+function uploadBlogImage(name, contentType, base64) {
+  try {
+    const res = fetchWorker("/upload-image", { name: name, contentType: contentType, base64: base64 });
+    if (!res || !res.url) throw new Error((res && res.error) || "Server tidak mengirim alamat gambar.");
+    changeLogSheet_(SpreadsheetApp.getActiveSpreadsheet()).appendRow([new Date(), "t_blogs", "-", "unggah gambar", "", res.url]);
+    return res.url;
+  } catch (e) {
+    throw new Error(friendlyError_(e).replace(/^Worker Request Failed: /, ""));
+  }
+}
+
+// ---- Support: tickets, compensation, payment reconcile (supportDialog.html).
+
+function showSupportDialog() {
+  const t = HtmlService.createTemplateFromFile("supportDialog");
+  t.prefill = jsonForHtml_(getSupportPrefill());
+  SpreadsheetApp.getUi().showModalDialog(t.evaluate().setWidth(900).setHeight(680), "Support");
+}
+
+/** Email / order id from the selected row (Akun Mencurigakan, Rekap Penjualan, or any tab with those columns). */
+function getSupportPrefill() {
+  try {
+    const sh = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    const row = sh.getActiveRange().getRow();
+    if (row < 2) return {};
+    const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map((h) => String(h).trim());
+    const values = sh.getRange(row, 1, 1, headers.length).getValues()[0];
+    const get = (name) => (headers.indexOf(name) === -1 ? "" : String(values[headers.indexOf(name)] || "").trim());
+    return { email: get("email"), orderId: get("order_id") };
+  } catch (e) {
+    return {};
+  }
+}
+
+/** Runs one support call and logs it (also when it fails) in Log Perubahan. */
+function supportRun_(action, key, detail, fn) {
+  const log = changeLogSheet_(SpreadsheetApp.getActiveSpreadsheet());
+  try {
+    const res = fn();
+    log.appendRow([new Date(), "support", key, action, "", detail]);
+    return res.result;
+  } catch (e) {
+    const msg = friendlyError_(e).replace(/^Worker Request Failed: /, "");
+    log.appendRow([new Date(), "support", key, `${action} gagal`, "", `${detail} | ${msg}`]);
+    throw new Error(msg);
+  }
+}
+
+/** dryRun true: only reads the context (nothing is mailed). */
+function runSupportIntake(ticket, dryRun) {
+  const t = Object.assign({}, ticket, { dryRun: !!dryRun });
+  if (dryRun) {
+    try {
+      return supportIntake_(t).result;
+    } catch (e) {
+      throw new Error(friendlyError_(e).replace(/^Worker Request Failed: /, ""));
+    }
+  }
+  return supportRun_("tiket", t.email || t.orderId || "-", `[${t.tag || "UMUM"}] ${t.orderId || ""} ${String(t.notes || "").slice(0, 120)}`, () => supportIntake_(t));
+}
+
+function runSupportCompensate(p) {
+  const what = [p.addQuota ? `+${p.addQuota} kuota` : "", p.addDays ? `+${p.addDays} hari` : "", p.addHours ? `+${p.addHours} jam` : ""].filter(Boolean).join(", ");
+  return supportRun_("kompensasi", p.email || "-", `${what} | ${p.reason || ""}${p.orderId ? ` | ${p.orderId}` : ""}`, () => supportCompensate_(p));
 }

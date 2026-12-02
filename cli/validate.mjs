@@ -51,6 +51,8 @@ const isFiniteKesulitan = (v) => {
   return s !== "" && Number.isFinite(Number(s));
 };
 export const isActive = (row) => str(row?.status_aktif) === "1" || str(row?.status_aktif).toUpperCase() === "TRUE";
+export const isComingSoon = (row) => str(row?.segera_hadir) === "1" || str(row?.segera_hadir).toUpperCase() === "TRUE";
+const needsStock = (bp) => isActive(bp) && !isComingSoon(bp);
 const normText = (s) => str(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 // Same stem with different options is legitimate (e.g. picture questions), so compare both.
 const soalKey = (r) => (str(r.soal) ? normText([r.soal, ...OPTION_COLS.map((c) => r[c])].join(" ")) : "");
@@ -113,23 +115,27 @@ function evaluateRuleStock(bp, ruleRow, activeSoal, pendingSoal = []) {
   const jumlah = Number(ruleRow.jumlah);
   const k = parseKesulitan(ruleRow.kesulitan);
   if (!kat || !isInt(ruleRow.jumlah) || jumlah <= 0 || k.error) return null;
-  const isFixed = isActive({ status_aktif: bp.fixed_questions });
+  // fixed_questions no longer needs an exact 1:1 match (same rule as stockGuard.js).
+  const isFixed = false;
   const inCat = activeSoal.filter((s) => matchesKategori(str(s.kategori), kat));
   const pending = pendingSoal.filter((s) => matchesKategori(str(s.kategori), kat)).length;
   const pendingNote = pending ? ` (+${pending} pending review)` : "";
   const totalHave = inCat.length;
-  const totalFailed = isFixed ? totalHave !== jumlah : totalHave < jumlah;
+  // Same rule as the sheet (stockGuard.js): only an empty section (or a fixed paket that is
+  // not 1:1) blocks. A short section or difficulty band is fine: the app gives a shorter
+  // tryout or fills the band from other levels. sheet:coverage still lists what to write.
+  const totalFailed = isFixed ? totalHave !== jumlah : totalHave === 0;
   const totalDetail = isFixed
     ? `requires exact 1:1 (${jumlah} questions), found ${totalHave} active${pendingNote} -> fixed_questions must match rule 1:1`
-    : `needs ${jumlah} questions, only ${totalHave} active${pendingNote} -> session will be short`;
+    : `has no active questions${pendingNote} -> the section would be empty`;
+  const totalShort = !isFixed && totalHave > 0 && totalHave < jumlah;
+  const shortDetail = `needs ${jumlah} questions, only ${totalHave} active${pendingNote} -> session will be shorter (allowed)`;
   const bands = k.bands.map((b) => {
     const need = Math.round((b.pct / 100) * jumlah);
     const have = inCat.filter((s) => isFiniteKesulitan(s.kesulitan) && b.test(Number(s.kesulitan))).length;
-    const failed = isFixed ? have !== need : have < need;
-    const detail = isFixed
-      ? `requires exact 1:1 (${need}), found ${have} active${pendingNote} -> fixed_questions must match rule 1:1`
-      : `needs ${need}, only ${have} active${pendingNote} -> matching questions do not meet rule`;
-    return { pct: b.pct, cond: b.cond, need, have, failed, detail };
+    const short = !isFixed && have < need;
+    const detail = `needs ${need}, only ${have} active${pendingNote} -> filled from other levels (allowed)`;
+    return { pct: b.pct, cond: b.cond, need, have, failed: false, short, detail };
   });
   return {
     id: str(bp.id_jenis),
@@ -142,6 +148,8 @@ function evaluateRuleStock(bp, ruleRow, activeSoal, pendingSoal = []) {
     totalHave,
     totalFailed,
     totalDetail,
+    totalShort,
+    shortDetail,
     bands,
   };
 }
@@ -183,7 +191,7 @@ export function simulateRetire(snapshot, ids) {
 
   const issues = [];
   for (const bp of bpRows) {
-    if (!isActive(bp)) continue;
+    if (!needsStock(bp)) continue;
     const idJenis = str(bp.id_jenis);
     const bpLabel = str(bp.nama_ujian) ? `${idJenis} (${str(bp.nama_ujian)})` : idJenis;
     const ownRules = ruleRows.filter((r) => str(r.id_jenis) === idJenis);
@@ -191,7 +199,7 @@ export function simulateRetire(snapshot, ids) {
       const beforeEval = evaluateRuleStock(bp, ruleRow, beforeActive);
       const afterEval = evaluateRuleStock(bp, ruleRow, afterActive, pendingAfter);
       if (!afterEval) continue;
-      if (didMetricRegress(afterEval.isFixed, afterEval.jumlah, beforeEval, beforeEval?.totalHave ?? 0, afterEval.totalHave)) {
+      if (afterEval.totalFailed && didMetricRegress(afterEval.isFixed, afterEval.jumlah, beforeEval, beforeEval?.totalHave ?? 0, afterEval.totalHave)) {
         const modeNote = afterEval.isFixed ? " (fixed_questions 1:1)" : "";
         issues.push({
           id_jenis: idJenis,
@@ -206,7 +214,7 @@ export function simulateRetire(snapshot, ids) {
       for (let i = 0; i < afterEval.bands.length; i++) {
         const ab = afterEval.bands[i];
         const bb = beforeEval?.bands?.[i];
-        if (didMetricRegress(afterEval.isFixed, ab.need, beforeEval, bb?.have ?? 0, ab.have)) {
+        if (ab.failed && didMetricRegress(afterEval.isFixed, ab.need, beforeEval, bb?.have ?? 0, ab.have)) {
           const modeNote = afterEval.isFixed ? " (fixed_questions 1:1)" : "";
           issues.push({
             id_jenis: idJenis,
@@ -252,7 +260,7 @@ export function checkExportCapacity(snapshot, { tables = [], ids } = {}) {
     const pickedInactive = ids.map((id) => soalById.get(str(id))).filter((r) => r && !isActive(r));
     if (!pickedInactive.length) return { errors };
     for (const bp of bpRows) {
-      if (!isActive(bp)) continue;
+      if (!needsStock(bp)) continue;
       const idJenis = str(bp.id_jenis);
       const bpLabel = str(bp.nama_ujian) ? `${idJenis} (${str(bp.nama_ujian)})` : idJenis;
       const ownRules = ruleRows.filter((r) => str(r.id_jenis) === idJenis);
@@ -276,7 +284,7 @@ export function checkExportCapacity(snapshot, { tables = [], ids } = {}) {
   const activeSoal = soalRows.filter(isActive);
   const pendingSoal = soalRows.filter((r) => !isActive(r));
   for (const bp of bpRows) {
-    if (!isActive(bp)) continue;
+    if (!needsStock(bp)) continue;
     const idJenis = str(bp.id_jenis);
     const bpLabel = str(bp.nama_ujian) ? `${idJenis} (${str(bp.nama_ujian)})` : idJenis;
     if (str(bp.rule_komposisi).startsWith("#")) {
@@ -431,7 +439,7 @@ export function validate(snapshot, drafts = null) {
     if (!str(r.nama_ujian)) errors.push(`${L}: nama_ujian is empty`);
     if (!isInt(r.durasi_detik) || Number(r.durasi_detik) <= 0) errors.push(`${L}: durasi_detik must be a positive integer`);
     if (!r._draft && !["0", "1"].includes(str(r.status_aktif))) errors.push(`${L}: status_aktif must be 0 or 1`);
-    for (const flag of ["free_trial", "featured", "subscriber_only", "new", "fixed_questions"]) {
+    for (const flag of ["free_trial", "featured", "subscriber_only", "new", "fixed_questions", "segera_hadir"]) {
       if (str(r[flag]) !== "" && !["0", "1"].includes(str(r[flag]))) {
         errors.push(`${L}: ${flag} must be 0 or 1`);
       }
@@ -444,7 +452,9 @@ export function validate(snapshot, drafts = null) {
     const L = label(RULE, r);
     const report = r._draft || !draftMode;
     const push = (msg) => report && errors.push(`${L}: ${msg}`);
-    if (!bpIds.has(str(r.id_jenis))) push(`id_jenis "${str(r.id_jenis)}" has no row in ${BLUEPRINT} (orphan rule)`);
+    // Sections may be written before their paket exists: the paket form offers them as
+    // "create this paket". They are not sent to the app until a paket row uses them.
+    if (!bpIds.has(str(r.id_jenis)) && report) warnings.push(`${L}: id_jenis "${str(r.id_jenis)}" has no paket yet (create it in Atur Paket Tryout; not sent until then)`);
     if (!str(r.kategori)) push("kategori is empty");
     if (!isInt(r.jumlah) || Number(r.jumlah) <= 0) push("jumlah must be a positive integer");
     if (r._draft && str(r.budget_detik) === "") r.budget_detik = 20; // default, the form does the same
@@ -464,8 +474,8 @@ export function validate(snapshot, drafts = null) {
   for (const [id, r] of bpIds) {
     const hasRules = parsedRules.some((p) => p.id === id);
     if (hasRules) continue;
-    if (r._draft && !(r._update && isActive(r))) warnings.push(`${label(BLUEPRINT, r)}: "${id}" has no rules yet`);
-    else if (isActive(r)) {
+    if (r._draft && !(r._update && needsStock(r))) warnings.push(`${label(BLUEPRINT, r)}: "${id}" has no rules yet`);
+    else if (needsStock(r)) {
       const target = r._draft || !draftMode ? errors : warnings;
       target.push(`${label(BLUEPRINT, r)}: active blueprint "${id}" has no rules (rule_komposisi = [])`);
     } else if (!draftMode) warnings.push(`${label(BLUEPRINT, r)}: inactive blueprint "${id}" has no rules`);
@@ -571,7 +581,7 @@ export function validate(snapshot, drafts = null) {
   for (const p of parsedRules) {
     const bp = bpIds.get(p.id);
     if (!bp || !p.bands || !p.kategori || !(p.jumlah > 0)) continue;
-    const relevant = !draftMode || bp._draft || p.row._draft || isActive(bp);
+    const relevant = !draftMode || bp._draft || p.row._draft || needsStock(bp);
     if (!relevant) continue;
     const L = label(RULE, p.row);
     const ev = evaluateRuleStock(bp, p.row, activeSoal, pendingSoal);
@@ -579,25 +589,28 @@ export function validate(snapshot, drafts = null) {
 
     if (!draftMode) {
       if (ev.totalFailed) {
-        crossIssue(`${L}: "${p.kategori}" ${ev.totalDetail}`, isActive(bp));
+        crossIssue(`${L}: "${p.kategori}" ${ev.totalDetail}`, needsStock(bp));
         continue;
       }
-      for (const b of ev.bands) {
-        if (b.failed) crossIssue(`${L}: band ${b.pct}%:${b.cond} ${b.detail}`, isActive(bp));
-      }
+      if (ev.totalShort) warnings.push(`${L}: "${p.kategori}" ${ev.shortDetail}`);
+      else for (const b of ev.bands) if (b.short) warnings.push(`${L}: band ${b.pct}%:${b.cond} ${b.detail}`);
       continue;
     }
 
     const beforeBp = beforeBpById.get(p.id);
-    const beforeRule = beforeBp && isActive(beforeBp)
+    const beforeRule = beforeBp && needsStock(beforeBp)
       ? origRows[RULE].find((r) => str(r.id_jenis) === p.id && str(r.kategori) === p.kategori)
       : null;
-    const beforeEval = beforeBp && isActive(beforeBp) && beforeRule
+    const beforeEval = beforeBp && needsStock(beforeBp) && beforeRule
       ? evaluateRuleStock(beforeBp, beforeRule, beforeActiveSoal)
       : null;
     const forceError = Boolean(bp._draft || p.row._draft);
-    const activeBp = isActive(bp);
+    const activeBp = needsStock(bp);
 
+    if (!ev.totalFailed) {
+      if (ev.totalShort) warnings.push(`${L}: "${p.kategori}" ${ev.shortDetail}`);
+      else for (const b of ev.bands) if (b.short) warnings.push(`${L}: band ${b.pct}%:${b.cond} ${b.detail}`);
+    }
     if (ev.totalFailed) {
       const regressed = activeBp && (forceError || didMetricRegress(ev.isFixed, ev.jumlah, beforeEval, beforeEval?.totalHave ?? 0, ev.totalHave));
       (regressed ? errors : warnings).push(`${L}: "${p.kategori}" ${ev.totalDetail}`);

@@ -140,7 +140,7 @@ function replaceExamSections_(idJenis, sections) {
   if (!Array.isArray(sections) || !sections.length) throw new Error("sections must be a non-empty array");
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const bpRow = readTable_(getTab_(ss, "t_blueprint_ujian")).rows.find((r) => String(r.id_jenis).trim() === target);
-  if (bpRow && isTruthyFlag_(bpRow.status_aktif)) {
+  if (bpRow && isTruthyFlag_(bpRow.status_aktif) && !isTruthyFlag_(bpRow.segera_hadir)) {
     const problems = shortSections_(ss, sections, isTruthyFlag_(bpRow.fixed_questions));
     if (problems.length) {
       throw new Error(`Cannot update sections of active exam "${target}". ${problems.join("; ")}.`);
@@ -173,6 +173,7 @@ function setExamActive_(ids) {
   const problems = [];
   ids.forEach((id) => {
     const bpRow = bps.find((r) => String(r.id_jenis).trim() === id);
+    if (bpRow && isTruthyFlag_(bpRow.segera_hadir)) return;
     const isFixed = Boolean(bpRow && String(bpRow.fixed_questions).trim() === "1");
     const sections = rules.filter((r) => String(r.id_jenis).trim() === id);
     shortSections_(ss, sections, isFixed).forEach((m) => problems.push(`${id}: ${m}`));
@@ -187,9 +188,9 @@ function orderExportTables_(list, d1Cache) {
   if (soalIdx === -1 || bpIdx === -1 || bpIdx < soalIdx) return list;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheetBp = readTable_(getTab_(ss, "t_blueprint_ujian")).rows;
-  const sheetActive = new Set(sheetBp.filter((r) => isTruthyFlag_(r.status_aktif)).map((r) => str_(r.id_jenis)));
+  const sheetActive = new Set(sheetBp.filter((r) => isActiveReadyBlueprint_(r)).map((r) => str_(r.id_jenis)));
   const d1Bp = readD1TableAll_("t_blueprint_ujian", d1Cache);
-  const deactivatedInSheet = d1Bp.some((r) => isTruthyFlag_(r.status_aktif) && !sheetActive.has(str_(r.id_jenis)));
+  const deactivatedInSheet = d1Bp.some((r) => isActiveReadyBlueprint_(r) && !sheetActive.has(str_(r.id_jenis)));
   if (!deactivatedInSheet) return list;
   const copy = list.slice();
   copy[soalIdx] = "t_blueprint_ujian";
@@ -207,7 +208,8 @@ function previewTable_(table, ids, batchTables, d1Cache) {
     const diff = Object.assign({}, d, { pending: pending, added: pending.filter((p) => p.kind === "baru").length, changed: pending.filter((p) => p.kind === "berubah").length, changes: (d.changes || []).filter((c) => want.indexOf(c.key) !== -1), selected: want.length });
     return { table: table, rows: want.length, hiddenRows: 0, diff: diff, blocked: blocked };
   }
-  return { table: table, rows: data.rows.length, hiddenRows: data.hiddenRows || 0, diff: data.diff, blocked: blocked };
+  const warning = table === "t_blueprint_ujian" && !blocked ? stockWarningText_(SpreadsheetApp.getActiveSpreadsheet()) : "";
+  return { table: table, rows: data.rows.length, hiddenRows: data.hiddenRows || 0, diff: data.diff, blocked: blocked, warning: warning };
 }
 
 // Same guards as the sidebar, but stricter: the AI never deletes rows from D1.

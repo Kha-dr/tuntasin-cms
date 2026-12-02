@@ -55,7 +55,7 @@
     .mark.ok { color: var(--green); }
     .mark.fail { color: var(--red); }
     .label { font-weight: 600; }
-    .sub { color: var(--muted); font-size: 12px; }
+    .sub { color: var(--muted); font-size: 12px; white-space: pre-line; }
     .warn { color: var(--red); font-size: 12px; font-weight: 600; }
     .state { color: var(--muted); padding: 24px 0; text-align: center; }
     button { font: inherit; font-weight: 600; border-radius: 6px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
@@ -104,6 +104,8 @@
     const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
     let tabs = [];
 
+    // Web page: there is no open tab, so the first choice is Bank Soal (+ Paket Tryout).
+    if (window.__WEB) $("cmpActive").querySelector("b").textContent = "Bandingkan Bank Soal";
     if (ACTIVE) $("activeLabel").textContent = ACTIVE.label;
     else {
       $("cmpActive").disabled = true;
@@ -155,7 +157,7 @@
         if (!t.changes) {
           return `<li class="same"><span class="mark ok" aria-hidden="true">✓</span><div><div class="label">${esc(t.label)}</div><div class="sub">Sudah sama dengan aplikasi</div></div></li>`;
         }
-        const del = (t.deleted ? `<div class="warn">${t.deleted} baris akan dihapus dari aplikasi (tidak ada di sheet).</div>` : "") + (t.note ? `<div class="warn">${esc(t.note)}</div>` : "");
+        const del = (t.deleted ? `<div class="warn">${t.deleted} baris akan dihapus dari aplikasi (tidak ada di sheet).</div>` : "") + (t.note ? `<div class="warn">${esc(t.note)}</div>` : "") + (t.warning ? `<div class="warn">${esc(t.warning)}</div>` : "");
         // Bank Soal lists every new or changed question, so only some can be sent.
         const soal = t.pending && t.pending.length
           ? `<div class="soal-block">
@@ -176,7 +178,13 @@
       updateSend();
     }
 
+    // Bank Soal and Paket Tryout check each other (enough active questions per paket),
+    // so they are always compared, ticked and sent together.
+    const PAIR = ["t_bank_soal", "t_blueprint_ujian"];
+    const withPair = (ids) => ids.some((i) => PAIR.includes(i)) ? [...new Set([...ids, ...PAIR])] : ids;
+
     async function compare(ids) {
+      ids = withPair(ids);
       show("state");
       $("send").hidden = true;
       try {
@@ -225,7 +233,13 @@
     const ALL_BUT_SOAL = ["t_blueprint_ujian", "t_paket_ujian", "t_promo", "t_referral_config", "t_blogs", "t_sla", "t_archetype_rules", "t_insight_rules"];
     $("cmpAll").addEventListener("click", () => compare(ALL_BUT_SOAL));
     $("back").addEventListener("click", () => { show("start"); $("send").hidden = true; });
-    $("list").addEventListener("change", updateSend);
+    $("list").addEventListener("change", (e) => {
+      const box = e.target.closest("input.tab-pick");
+      if (box && PAIR.includes(box.value)) {
+        document.querySelectorAll("#list input.tab-pick").forEach((i) => { if (PAIR.includes(i.value)) i.checked = box.checked; });
+      }
+      updateSend();
+    });
     $("list").addEventListener("click", (e) => {
       const b = e.target.closest("button[data-all]");
       if (!b) return;
@@ -244,11 +258,14 @@
         const soal = pickedSoal() || null;
         const results = [];
         $("progress").hidden = false;
-        for (let i = 0; i < ids.length; i++) {
-          const t = tabs.find((x) => x.id === ids[i]);
-          $("progressFill").style.width = `${Math.round((i / ids.length) * 100)}%`;
-          $("progressStep").textContent = `${i + 1} dari ${ids.length}: mengirim ${t ? t.label : ids[i]}, lalu mencocokkan dengan aplikasi…`;
-          results.push(...(await run("publishChanges", [ids[i]], ids[i] === "t_bank_soal" ? soal : null)));
+        // Bank Soal + Paket Tryout go in one call; other tabs one per call for the progress bar.
+        const pair = PAIR.filter((id) => ids.includes(id));
+        const steps = (pair.length ? [pair] : []).concat(ids.filter((id) => !PAIR.includes(id)).map((id) => [id]));
+        for (let i = 0; i < steps.length; i++) {
+          const label = steps[i].map((id) => (tabs.find((x) => x.id === id) || { label: id }).label).join(" + ");
+          $("progressFill").style.width = `${Math.round((i / steps.length) * 100)}%`;
+          $("progressStep").textContent = `${i + 1} dari ${steps.length}: mengirim ${label}, lalu mencocokkan dengan aplikasi…`;
+          results.push(...(await run("publishChanges", steps[i], steps[i].includes("t_bank_soal") ? soal : null, ids)));
         }
         $("progressFill").style.width = "100%";
         $("progressStep").textContent = "Selesai.";

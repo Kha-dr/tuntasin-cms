@@ -12,6 +12,8 @@ export async function handleExport(request, env) {
       "t_sla",
       "t_referral_config",
       "rekap_akun",
+      "t_archetype_rules",
+      "t_insight_rules",
     ];
 
     if (!allowedTables.includes(table)) {

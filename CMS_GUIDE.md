@@ -37,6 +37,9 @@ Other commands:
 - `npm run sheet:activate-exam -- SKD_TWK`: sets an exam's `status_aktif = 1`. Refused (nothing changes) when the exam has no sections or any section has fewer active questions than `jumlah`.
 - `npm run sheet:activate-rule -- t_archetype_rules arch_new`: sets `status_aktif = 1` on rules in `t_archetype_rules` or `t_insight_rules`. Export that table afterwards.
 - `npm run sheet:retire -- 115 119`: sets `status_aktif = 0` and hides the row. Export `t_bank_soal` afterwards.
+- `npm run sheet:sections -- <id_jenis>`: lists a paket's sections with their `_row`, jumlah, kesulitan, skoring, budget and how many active questions match kategori and kesulitan. Read-only.
+- `npm run sheet:remove-sections -- <id_jenis> <_row,_row>`: removes the chosen sections of a paket (keeps the rest; same guard and log as `sheet:replace-sections`). Refuses to leave a paket with no sections.
+- Editing one section: `sheet:push` with `updates` keyed by `{ id_jenis, kategori, _row }` (from `sheet:sections`), or `{ id_jenis, kategori, kesulitan }`. Needed when a paket has several sections with the same kategori.
 - `npm run sheet:delete-orphans [-- SKD_CPNS]`: deletes sections whose paket no longer exists (all orphans when no id is given). Refuses an id whose paket exists.
 - `npm run sheet:doctor`: database connection, health issues, sheet vs app. Use it first when anything fails.
 
