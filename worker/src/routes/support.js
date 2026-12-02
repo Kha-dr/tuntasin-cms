@@ -1,6 +1,6 @@
 // Support actions from the CMS (Support dialog). Every route sits behind verifyAccess
 // in index.js, like the other sheet routes.
-//   POST /support/intake      ticket + D1 context to ADMIN_EMAILS (dryRun: context only)
+//   POST /support/intake      reads the account's D1 context (Cek Akun); never sends email
 //   POST /support/compensate  add quota and/or access time (non-stacking), idempotent per order + reason
 import { SUPPORT_TAGS, submitSupportTicket } from "../lib/supportPipeline.js";
 
@@ -47,7 +47,8 @@ async function intake(env, b) {
   if (t.email && !isEmail(t.email)) return bad("Email akun tidak valid.");
   if (t.targetEmail && !isEmail(t.targetEmail)) return bad("Email tujuan tidak valid.");
   if (t.errorId && !/^[A-Za-z0-9]{4,16}$/.test(t.errorId)) return bad("Kode referensi error tidak valid.");
-  const result = await submitSupportTicket(env, { ...t, source: "CMS" }, { dryRun: b.dryRun === true });
+  // Cek Akun only reads: the CMS sends no email.
+  const result = await submitSupportTicket(env, { ...t, source: "CMS" }, { dryRun: true });
   return json({ success: true, result });
 }
 

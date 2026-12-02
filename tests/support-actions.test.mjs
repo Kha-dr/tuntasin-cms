@@ -6,6 +6,8 @@ import worker, { DAILY_CRON, MONTHLY_CRON } from '../worker/src/index.js';
 import { handleSupport } from '../worker/src/routes/support.js';
 import { parseTicketEmail, handleInboundEmail } from '../worker/src/email/inbound.js';
 import { buildDailyDigest } from '../worker/src/cron/digest.js';
+import { handleContent } from '../worker/src/routes/content.js';
+import { handleImport } from '../worker/src/routes/import.js';
 import { sendAdminEmail, adminEmails } from '../worker/src/lib/adminMailer.js';
 
 // Only the tables these routes touch, as in ../schema.sql.
@@ -21,6 +23,7 @@ CREATE TABLE t_user_perangkat (email TEXT NOT NULL, device_id TEXT NOT NULL, lab
 CREATE TABLE t_feedback_soal (id INTEGER PRIMARY KEY AUTOINCREMENT, id_sesi TEXT, id_soal INTEGER, email TEXT, feedback TEXT, timestamp TEXT,
   UNIQUE(id_sesi, id_soal, email));
 CREATE TABLE t_bank_soal (id INTEGER PRIMARY KEY, kategori TEXT);
+CREATE TABLE t_blueprint_ujian (id_jenis TEXT PRIMARY KEY, nama_ujian TEXT);
 CREATE TABLE t_user_sesi (token TEXT PRIMARY KEY, email TEXT NOT NULL, dibuat TEXT NOT NULL, terakhir TEXT NOT NULL);
 CREATE TABLE t_log_perangkat (email TEXT NOT NULL, device_id TEXT NOT NULL, aksi TEXT NOT NULL, hari TEXT NOT NULL, waktu TEXT NOT NULL,
   PRIMARY KEY (email, device_id, aksi, hari));
@@ -95,7 +98,7 @@ describe('Support routes', () => {
     assert.equal((await res.json()).error, 'Unauthorized');
   });
 
-  it('/support/intake mails the D1 context card to every admin, dryRun only returns it', async () => {
+  it('/support/intake returns the D1 context card and never sends email', async () => {
     const r = await call(env, '/support/intake', { tag: 'PEMBAYARAN', email: 'U@x.com', orderId: 'ORD-1', errorId: '#ERR_A1B2C3D4', notes: 'Dana terpotong' });
     assert.equal(r.status, 200);
     assert.equal(r.json.result.subject, '[TUNTASIN][TIKET][CMS][PEMBAYARAN] ORD-1 — u@x.com');
@@ -105,12 +108,8 @@ describe('Support routes', () => {
     assert.deepEqual(Object.keys(r.json.result.context.logins[0]).sort(), ['dibuat', 'terakhir']); // no token
     assert.match(r.json.result.text, /Ref: #ERR_A1B2C3D4/);
     assert.match(r.json.result.text, /ORD-1 \| Paket: PKG_TEMPUR \| Rp49\.000 \| Status: PENDING/);
-    assert.equal(mail.sent.length, 2);
-    assert.deepEqual(mail.sent.map((m) => m.to), ['a@tuntasin.site', 'b@tuntasin.site']);
-
-    const dry = await call(env, '/support/intake', { email: 'u@x.com', dryRun: true });
-    assert.equal(dry.json.result.delivery.dryRun, true);
-    assert.equal(mail.sent.length, 2);
+    assert.equal(r.json.result.delivery.dryRun, true);
+    assert.equal(mail.sent.length, 0);
 
     assert.equal((await call(env, '/support/intake', { email: 'not-an-email' })).status, 400);
     assert.equal((await call(env, '/support/intake', {})).status, 400);
@@ -234,7 +233,49 @@ describe('Admin mailer and crons', () => {
 
     const monthly = [];
     await worker.scheduled({ cron: MONTHLY_CRON, scheduledTime: Date.now() }, env, { waitUntil: (p) => monthly.push(p.catch(() => 'housekeeping')) });
-    assert.equal(monthly.length, 1);
+    assert.equal(monthly.length, 2); // housekeeping + blog image prune (off)
     assert.equal(mail.sent.length, 1); // no digest on the monthly cron
+  });
+});
+
+describe('Deleting questions and pakets', () => {
+  const post = (fn, env, path, body) =>
+    fn(new Request(`https://w.example${path}`, { method: 'POST', body: JSON.stringify(body) }), env, path).then(async (r) => ({ status: r.status, json: await r.json() }));
+
+  it('deletes only questions and pakets no tryout used', async () => {
+    const db = mockD1();
+    db.sqlite.exec(`
+      INSERT INTO t_bank_soal (id, kategori) VALUES (1, 'A'), (2, 'A'), (3, 'A');
+      INSERT INTO t_blueprint_ujian (id_jenis, nama_ujian) VALUES ('P1', 'Dipakai'), ('P2', 'Belum');
+      INSERT INTO t_riwayat_tryout (id_sesi, id_jenis, daftar_soal) VALUES ('S1', 'P1', '[1,3]'), ('S2', 'P1', 'rusak');
+    `);
+    const env = { DB: db.binding };
+    assert.deepEqual((await post(handleContent, env, '/usage', { table: 't_bank_soal', ids: [1, 2, 3] })).json.result.used.sort(), ['1', '3']);
+
+    const del = await post(handleContent, env, '/delete-unused', { table: 't_bank_soal', ids: ['1', '2'] });
+    assert.deepEqual(del.json.result, { deleted: ['2'], used: ['1'] });
+    assert.deepEqual(db.sqlite.prepare('SELECT id FROM t_bank_soal ORDER BY id').all().map((r) => r.id), [1, 3]);
+
+    const bp = await post(handleContent, env, '/delete-unused', { table: 't_blueprint_ujian', ids: ['P1', 'P2'] });
+    assert.deepEqual(bp.json.result, { deleted: ['P2'], used: ['P1'] });
+    assert.equal((await post(handleContent, env, '/usage', { table: 't_users', ids: ['x'] })).status, 400);
+  });
+
+  it('refuses a Paket Tryout send that would delete a paket used in history', async () => {
+    const db = mockD1();
+    db.sqlite.exec(`
+      INSERT INTO t_blueprint_ujian (id_jenis, nama_ujian) VALUES ('P1', 'Dipakai'), ('P2', 'Belum');
+      INSERT INTO t_riwayat_tryout (id_sesi, id_jenis) VALUES ('S1', 'P1');
+    `);
+    const send = (rows) =>
+      handleImport(new Request('https://w.example/import', { method: 'POST', body: JSON.stringify({ action: 'replace', table: 't_blueprint_ujian', headers: ['id_jenis', 'nama_ujian'], rows, isFirstChunk: true }) }), { DB: db.binding });
+
+    const refused = await send([['P2', 'Belum']]);
+    assert.equal(refused.status, 409);
+    assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM t_blueprint_ujian').get().n, 2);
+
+    const ok = await send([['P1', 'Dipakai']]); // P2 was never used: may go
+    assert.equal(ok.status, 200);
+    assert.deepEqual(db.sqlite.prepare('SELECT id_jenis FROM t_blueprint_ujian').all().map((r) => r.id_jenis), ['P1']);
   });
 });

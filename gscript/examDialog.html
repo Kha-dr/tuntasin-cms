@@ -333,6 +333,7 @@
       const badges = [
         `<span class="badge${e.status_aktif ? " on" : ""}">${e.status_aktif ? "Paket aktif" : "Paket nonaktif"}</span>`,
         e.segera_hadir ? `<span class="badge flag">Segera Hadir</span>` : "",
+        e.hapus ? `<span class="badge flag" style="background:#fde2e2;color:#b91c1c">Akan dihapus saat Kirim</span>` : "",
         e.new ? `<span class="badge flag">Baru</span>` : "",
         e.free_trial ? `<span class="badge flag">Free trial</span>` : "",
         e.featured ? `<span class="badge flag">Direkomendasikan</span>` : "",
@@ -374,7 +375,8 @@
       </div>`;
       $("save").hidden = true;
       $("edit").hidden = false;
-      $("del").hidden = !!e.status_aktif;
+      $("del").hidden = false;
+      $("del").textContent = e.hapus ? "Batal hapus" : "Hapus paket";
       $("del").textContent = "Hapus paket";
       $("del").dataset.sure = "";
       renderList();
@@ -621,17 +623,18 @@
 
     $("close").addEventListener("click", () => google.script.host.close());
     $("edit").addEventListener("click", () => open({ ...current }, "edit"));
-    // Only for paket not yet in the app (the server checks); asks once more inline.
+    // Delete = tick `hapus` (refused when tryout history uses the paket); the real delete
+    // happens on Kirim ke aplikasi. Clicking again on a ticked paket clears it.
     $("del").addEventListener("click", async () => {
-      if ($("del").dataset.sure !== "1") { $("del").dataset.sure = "1"; $("del").textContent = "Yakin hapus paket ini?"; return; }
+      const ex = data.exams.find((x) => x.id_jenis === current.original_id) || {};
+      const undo = !!ex.hapus;
       $("del").disabled = true;
-      showMsg("Mengecek aplikasi…");
+      showMsg(undo ? "Membatalkan…" : "Mengecek riwayat tryout…");
       try {
-        const id = await run("deleteExam", current.original_id);
-        current = null;
-        await reload(`Paket ${id} dihapus.`);
+        const r = await run("deleteExam", current.original_id, undo);
+        await reload(undo ? `Paket ${r.id} batal dihapus.` : `Paket ${r.id} ditandai hapus. Terhapus dari aplikasi dan sheet (beserta bagian soalnya) saat Kirim ke aplikasi.`);
       } catch (e) { showMsg(e.message, "fail"); }
-      finally { $("del").disabled = false; $("del").dataset.sure = ""; $("del").textContent = "Hapus paket"; }
+      finally { $("del").disabled = false; }
     });
     $("save").addEventListener("click", async () => {
       readForm();

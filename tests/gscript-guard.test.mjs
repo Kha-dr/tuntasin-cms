@@ -19,6 +19,7 @@ const GS_FILES = [
   "sheets.js",
   "webhook.js",
   "setupSheets.js",
+  "deleteFlags.js",
 ];
 
 function createSheetEnv(initialTabs, initialD1 = {}) {
@@ -520,5 +521,52 @@ describe("Google Apps Script CMS stock guards", () => {
     assert.deepEqual(Array.from(h.issues), []);
     const preview = env.context.previewTable_("t_blueprint_ujian", null, ["t_blueprint_ujian"], {});
     assert.equal(preview.blocked, "");
+  });
+});
+
+describe("Delete by ticking hapus", () => {
+  const withHapus = (rows) => {
+    const tabs = defaultTabs({ soalRows: rows.map((r) => r.slice(0, 17)) });
+    tabs.t_bank_soal.headers = tabs.t_bank_soal.headers.concat(["hapus"]);
+    tabs.t_bank_soal.rows = rows.map((r) => r.slice());
+    return tabs;
+  };
+  const soalRow = (id, status, hapus) => [id, "TWK/Nasionalisme", 2, `S${id}`, "a", "b", "c", "d", "e", "A", "p", "a", "b", "c", "d", "e", status, hapus];
+
+  it("leaves ticked rows and the hapus column out of the export", () => {
+    const env = createSheetEnv(withHapus([soalRow(1, 1, false), soalRow(2, 1, true), soalRow(3, 1, false), soalRow(4, 1, false), soalRow(5, 0, false)]));
+    const data = env.context.getSheetDataForExport("t_bank_soal");
+    assert.equal(data.headers.includes("hapus"), false);
+    assert.deepEqual(Array.from(data.rows, (r) => r[0]), ["1", "3", "4", "5"]);
+    assert.deepEqual(Array.from(data.flagged, (f) => f.key), ["2"]);
+    const kept = env.context.getSheetDataForExport("t_bank_soal", ["2"]);
+    assert.deepEqual(Array.from(kept.rows, (r) => r[0]), ["1", "2", "3", "4", "5"]);
+  });
+
+  it("the dialog button ticks hapus, refusing a question used in tryout history, and can untick", () => {
+    const env = createSheetEnv(withHapus([soalRow(1, 1, false), soalRow(2, 1, false)]));
+    env.context.usedInHistory_ = (_t, ids) => ids.filter((id) => id === "1");
+    assert.throws(() => env.context.deleteQuestion("1"), /dipakai di riwayat/);
+    env.context.deleteQuestion("2"); // active is fine: no "nonaktifkan dulu"
+    assert.equal(env.tabs.t_bank_soal.rows[2][17], true);
+    env.context.deleteQuestion("2", true);
+    assert.equal(env.tabs.t_bank_soal.rows[2][17], false);
+  });
+
+  it("Kirim deletes unused ticked rows from the app and the sheet, keeps used ones", () => {
+    const env = createSheetEnv(withHapus([soalRow(1, 1, false), soalRow(2, 1, false), soalRow(3, 1, false), soalRow(4, 1, false), soalRow(6, 0, true), soalRow(7, 0, true)]),
+      { t_bank_soal: [{ id: 6 }, { id: 7 }] });
+    env.context.usedInHistory_ = (_t, ids) => ids.filter((id) => id === "7");
+    const removedFromApp = [];
+    env.context.deleteUnusedFromApp_ = (_t, ids) => { removedFromApp.push(...ids); return { deleted: ids, used: [] }; };
+    const preview = env.context.getPublishPreview(["t_bank_soal"])[0];
+    assert.deepEqual(Array.from(preview.toDelete), ["6"]);
+    assert.match(preview.flagWarn, /7/);
+    const res = env.context.publishChanges(["t_bank_soal"], null, ["t_bank_soal"]);
+    assert.match(res[0].text, /1 soal dihapus/);
+    assert.deepEqual(removedFromApp, ["6"]);
+    const ids = env.tabs.t_bank_soal.rows.slice(1).map((r) => String(r[0]));
+    assert.equal(ids.includes("6"), false);
+    assert.equal(ids.includes("7"), true);
   });
 });

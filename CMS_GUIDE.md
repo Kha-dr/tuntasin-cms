@@ -37,6 +37,7 @@ Other commands:
 - `npm run sheet:activate-exam -- SKD_TWK`: sets an exam's `status_aktif = 1`. Refused (nothing changes) when the exam has no sections or any section has fewer active questions than `jumlah`.
 - `npm run sheet:activate-rule -- t_archetype_rules arch_new`: sets `status_aktif = 1` on rules in `t_archetype_rules` or `t_insight_rules`. Export that table afterwards.
 - `npm run sheet:retire -- 115 119`: sets `status_aktif = 0` and hides the row. Export `t_bank_soal` afterwards.
+- `hapus` (Bank Soal, Paket Tryout): sheet-only checkbox. The AI ticks or clears it only with `npm run sheet:mark-delete -- <table> <id,id> [--undo]` after the user said yes (refuses ids used in tryout history); never with `sheet:push`. Ticked rows are excluded from the snapshot rules, validation and export; Kirim ke aplikasi deletes them (app first, then sheet) unless tryout history uses them.
 - `npm run sheet:sections -- <id_jenis>`: lists a paket's sections with their `_row`, jumlah, kesulitan, skoring, budget and how many active questions match kategori and kesulitan. Read-only.
 - `npm run sheet:remove-sections -- <id_jenis> <_row,_row>`: removes the chosen sections of a paket (keeps the rest; same guard and log as `sheet:replace-sections`). Refuses to leave a paket with no sections.
 - Editing one section: `sheet:push` with `updates` keyed by `{ id_jenis, kategori, _row }` (from `sheet:sections`), or `{ id_jenis, kategori, kesulitan }`. Needed when a paket has several sections with the same kategori.

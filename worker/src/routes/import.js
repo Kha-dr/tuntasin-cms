@@ -1,3 +1,5 @@
+import { usedBlueprintIds } from "../lib/usage.js";
+
 export async function handleImport(request, env) {
   try {
     const { action, table, headers, rows, isFirstChunk } = await request.json();
@@ -41,6 +43,22 @@ export async function handleImport(request, env) {
         { success: false, error: "Each row must have one value per column" },
         { status: 400 },
       );
+    }
+
+    // Paket Tryout is sent whole ("replace"): a paket missing from the sheet is deleted
+    // from D1. Refuse when tryout history uses it (results and reviews read it).
+    if (action === "replace" && isFirstChunk && table === "t_blueprint_ujian") {
+      const keyCol = headers.indexOf("id_jenis");
+      const keep = new Set((rows || []).map((r) => String(r[keyCol]).trim()));
+      const current = ((await env.DB.prepare("SELECT id_jenis FROM t_blueprint_ujian").all()).results || []).map((r) => String(r.id_jenis));
+      const removed = current.filter((id) => !keep.has(id));
+      const used = removed.length ? await usedBlueprintIds(env.DB, removed) : [];
+      if (used.length) {
+        return Response.json(
+          { success: false, error: `Paket ${used.join(", ")} sudah dipakai di riwayat tryout, jadi tidak bisa dihapus. Kembalikan barisnya di sheet dan nonaktifkan saja.` },
+          { status: 409 },
+        );
+      }
     }
 
     const statements = [];

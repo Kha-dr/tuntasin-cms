@@ -1,3 +1,5 @@
+import { REKAP_SQL, salesSummary } from "../lib/sales.js";
+
 export async function handleExport(request, env) {
   try {
     const { table, limit, offset } = await request.json();
@@ -12,6 +14,7 @@ export async function handleExport(request, env) {
       "t_sla",
       "t_referral_config",
       "rekap_akun",
+      "ringkasan_penjualan",
       "t_archetype_rules",
       "t_insight_rules",
     ];
@@ -23,20 +26,15 @@ export async function handleExport(request, env) {
       );
     }
 
+    // Rekap Penjualan: per WIB day + paket + promo, every status (lib/sales.js).
     if (table === "t_log_transaksi") {
-      const sql = `
-        SELECT 
-          date(created_at) as hari, 
-          sum(nominal) as total, 
-          count(1) as jumlah, 
-          paket,
-          kode_promo
-        FROM t_log_transaksi
-        WHERE status = 'SUCCESS'
-        GROUP BY date(created_at), paket, kode_promo
-      `;
-      const result = await env.DB.prepare(sql).all();
+      const result = await env.DB.prepare(REKAP_SQL).all();
       return Response.json({ success: true, result: result.results });
+    }
+
+    // Panel summary on the Rekap Penjualan tab (read-only).
+    if (table === "ringkasan_penjualan") {
+      return Response.json({ success: true, result: await salesSummary(env.DB) });
     }
 
     // Accounts showing signs of sharing in the last 30 days (device limit refusals,

@@ -18,9 +18,9 @@ function findHealthIssues_() {
       return o;
     });
   };
-  const blueprints = read("t_blueprint_ujian").filter((bp) => bp.id_jenis);
+  const blueprints = read("t_blueprint_ujian").filter((bp) => bp.id_jenis && !isTruthyFlag_(bp.hapus));
   const rules = read("rule_komposisi__t_blueprint_ujian").filter((r) => r.id_jenis);
-  const soal = read("t_bank_soal").filter((q) => q.id);
+  const soal = read("t_bank_soal").filter((q) => q.id && !isTruthyFlag_(q.hapus));
   const active = soal.filter((q) => isTruthyFlag_(q.status_aktif));
 
   const issues = [];

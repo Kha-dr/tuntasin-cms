@@ -50,6 +50,21 @@ function agentAction_(body) {
           return ordered.map((t) => exportTable_(t, body.ids, list, d1Cache));
         }),
       };
+    // Tick / clear `hapus` (after the user said yes). Checks tryout history per id; the
+    // real delete still happens only when a person presses Kirim ke aplikasi.
+    case "markDelete": {
+      const table = body.sheet === "t_blueprint_ujian" ? "t_blueprint_ujian" : "t_bank_soal";
+      return {
+        ok: true,
+        result: idList_(body.ids).map((id) => {
+          try {
+            return Object.assign({ ok: true }, withLock_(() => setDeleteFlag_(table, id, body.undo !== true)));
+          } catch (e) {
+            return { id: id, ok: false, error: e.message };
+          }
+        }),
+      };
+    }
     case "deleteOrphans":
       return { ok: true, deleted: idList_(body.ids).map((id) => ({ id: id, sections: deleteOrphanSections(id) })) };
     case "replaceSections":

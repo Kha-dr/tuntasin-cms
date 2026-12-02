@@ -338,9 +338,10 @@ function readBlueprintGuardState_(ss) {
   const bpSh = getTab_(ss, "t_blueprint_ujian");
   const ruleSh = getTab_(ss, "rule_komposisi__t_blueprint_ujian");
   const soalSh = getTab_(ss, "t_bank_soal");
-  const blueprints = bpSh ? readTable_(bpSh).rows.filter((r) => str_(r.id_jenis)) : [];
+  // Rows ticked `hapus` are deleted on the next send: count them as gone.
+  const blueprints = bpSh ? readTable_(bpSh).rows.filter((r) => str_(r.id_jenis) && !isTruthyFlag_(r.hapus)) : [];
   const rules = ruleSh ? readTable_(ruleSh).rows.filter((r) => str_(r.id_jenis)) : [];
-  const soal = soalSh ? readTable_(soalSh).rows.filter((r) => str_(r.id)) : [];
+  const soal = soalSh ? readTable_(soalSh).rows.filter((r) => str_(r.id) && !isTruthyFlag_(r.hapus)) : [];
   return { blueprints: blueprints, rules: rules, soal: soal };
 }
 

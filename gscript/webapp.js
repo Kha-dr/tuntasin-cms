@@ -61,7 +61,7 @@ function webUi_(e) {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
-/** Link for the sheet panel's "Tampilan besar" (cmsPage.js, written by npm run sheet:deploy-ui). */
+/** Link for the sheet panel's "Buka layar penuh" (cmsPage.js, written by npm run sheet:deploy-ui). */
 function getCmsPageUrl() {
   return typeof CMS_PAGE_URL === "string" ? CMS_PAGE_URL : "";
 }

@@ -157,7 +157,7 @@
         if (!t.changes) {
           return `<li class="same"><span class="mark ok" aria-hidden="true">✓</span><div><div class="label">${esc(t.label)}</div><div class="sub">Sudah sama dengan aplikasi</div></div></li>`;
         }
-        const del = (t.deleted ? `<div class="warn">${t.deleted} baris akan dihapus dari aplikasi (tidak ada di sheet).</div>` : "") + (t.note ? `<div class="warn">${esc(t.note)}</div>` : "") + (t.warning ? `<div class="warn">${esc(t.warning)}</div>` : "");
+        const del = (t.deleted ? `<div class="warn">${t.deleted} baris akan dihapus dari aplikasi (tidak ada di sheet).</div>` : "") + (t.note ? `<div class="warn">${esc(t.note)}</div>` : "") + (t.warning ? `<div class="warn">${esc(t.warning)}</div>` : "") + (t.flagNote ? `<div class="warn">${esc(t.flagNote)}</div>` : "") + (t.flagWarn ? `<div class="warn">${esc(t.flagWarn)}</div>` : "");
         // Bank Soal lists every new or changed question, so only some can be sent.
         const soal = t.pending && t.pending.length
           ? `<div class="soal-block">

@@ -108,3 +108,12 @@ function supportIntake_(ticket) {
 function supportCompensate_(payload) {
   return fetchWorker("/support/compensate", payload);
 }
+
+// ---- Deleting questions / pakets (worker/src/routes/content.js): only while no
+// tryout history uses them.
+function usedInHistory_(table, ids) {
+  return fetchWorker("/usage", { table: table, ids: ids }).result.used || [];
+}
+function deleteUnusedFromApp_(table, ids) {
+  return fetchWorker("/delete-unused", { table: table, ids: ids }).result;
+}

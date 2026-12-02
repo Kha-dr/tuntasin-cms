@@ -20,8 +20,8 @@ const WEBHOOK_READ_SHEETS = [
 
 // Sheets the CLI may append to, and the columns it must never write.
 const WEBHOOK_APPEND_RULES = {
-  t_bank_soal: { blocked: ["id"] },
-  t_blueprint_ujian: { blocked: ["rule_komposisi"] },
+  t_bank_soal: { blocked: ["id", "hapus"] },
+  t_blueprint_ujian: { blocked: ["rule_komposisi", "hapus"] },
   rule_komposisi__t_blueprint_ujian: { blocked: [] },
   t_paket_ujian: { blocked: [] },
   t_promo: { blocked: [] },

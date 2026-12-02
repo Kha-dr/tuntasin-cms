@@ -168,7 +168,9 @@ function snapshotTableRows(snapshot, name) {
   const sheet = snapshot?.sheets?.[name];
   if (!sheet) return [];
   const key = sheet.headers?.[0];
-  return (sheet.rows ?? []).filter((r) => !key || str(r[key]) !== "");
+  // Rows ticked `hapus` are deleted on the next send from the sheet: treat them as gone.
+  const flagged = (r) => ["1", "TRUE"].includes(str(r.hapus).toUpperCase());
+  return (sheet.rows ?? []).filter((r) => (!key || str(r[key]) !== "") && !flagged(r));
 }
 
 /**

@@ -17,11 +17,14 @@ IMG_PUBLIC_URL = "https://img.tuntasin.site"
 MAIL_FROM = "noreply@tuntasin.site"
 # Daily [DIGEST] email: "1" = on, anything else = off (the cron still fires and does nothing).
 DIGEST_ENABLED = "0"
+# Monthly cleanup of blog images no app post uses, older than 30 days:
+# "1" = delete, "dry" = only log (npx wrangler tail), anything else = off.
+IMG_PRUNE_ENABLED = "0"
 
 # Scheduled Cron: monthly housekeeping at 03:00 WIB on the 20th (20:00 UTC on the 19th),
-# and the daily [DIGEST] email at 07:00 WIB (00:00 UTC). index.js tells them apart by cron.
+# and the daily [DIGEST] email at 19:00 WIB (12:00 UTC). index.js tells them apart by cron.
 [triggers]
-crons = ["0 20 19 * *", "0 0 * * *"]
+crons = ["0 20 19 * *", "0 12 * * *"]
 
 # Notifications to ADMIN_EMAILS (support tickets, daily digest).
 [[send_email]]

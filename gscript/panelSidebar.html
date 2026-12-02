@@ -13,7 +13,14 @@
     body { margin: 0; font: 13px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; color: var(--text); background: var(--bg); display: flex; flex-direction: column; }
     header { padding: 14px 14px 10px; }
     .wordmark { font-weight: 800; font-size: 16px; color: var(--blue); }
-    .bigview { display: block; font-size: 12px; font-weight: 600; color: var(--blue); margin-top: 2px; }
+    .sales { margin-top: 10px; }
+    .sales table.sum { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .sales table.sum th { text-align: left; font-weight: 600; padding: 4px 6px 4px 0; vertical-align: top; white-space: nowrap; }
+    .sales table.sum td { padding: 4px 0; border-bottom: 1px solid var(--line); }
+    .sales .up { color: #15803d; font-weight: 600; } .sales .down { color: #dc2626; font-weight: 600; }
+    .sales .warnline { font-size: 12px; color: #b45309; margin: 6px 0 0; }
+    .bigview { display: inline-block; margin-top: 6px; padding: 5px 10px; border-radius: 6px; background: var(--blue); color: #fff; font-size: 12px; font-weight: 600; text-decoration: none; }
+    .bigview:hover { filter: brightness(1.1); }
     main { flex: 1; overflow-y: auto; padding: 0 12px 12px; }
     .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
     .card h2 { font-size: 13px; margin: 0 0 6px; }
@@ -73,7 +80,7 @@
 </head>
 
 <body>
-  <header><span class="wordmark">TuntasIn</span><a class="bigview" id="bigView" target="_blank" rel="noopener" hidden>Tampilan besar ↗</a></header>
+  <header><span class="wordmark">TuntasIn</span><a class="bigview" id="bigView" target="_blank" rel="noopener" hidden>Buka layar penuh ↗</a></header>
   <main>
     <section class="card" id="context" aria-live="polite"><p class="sub">Memuat…</p></section>
     <details class="card acc" id="allTools">
@@ -286,11 +293,11 @@
       } else if (INFO[c.sheet]) {
         const info = INFO[c.sheet];
         let extra = "";
-        if (c.sheet === "t_blogs") extra = `<div class="btns">${c.item ? btn('data-act="blog"', `Pratinjau "${esc(c.item.judul || c.item.id)}"`, "primary") : ""}<label class="btn">Unggah gambar<input type="file" id="imgFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label></div><p class="sub">Gambar disimpan di server TuntasIn. Kode gambarnya tersalin otomatis: tempel di <b>konten_markdown</b>. Gambar pertama jadi sampul.</p>`;
+        if (c.sheet === "t_blogs") extra = `<div class="btns">${c.item ? btn('data-act="blog"', `Pratinjau "${esc(c.item.judul || c.item.id)}"`, "primary") : ""}<label class="btn">Unggah gambar<input type="file" id="imgFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label></div><p class="sub">Gambar disimpan di server TuntasIn. Kode gambarnya tersalin otomatis: tempel di <b>konten_markdown</b>. Gambar pertama jadi sampul. Gambar yang tidak dipakai tulisan yang sudah dikirim ke aplikasi dihapus otomatis setelah 30 hari, jadi kirim draf sebelum itu.</p>`;
         if (c.sheet === "t_feedback_soal") extra = `<div class="btns">${c.item ? btn('data-act="reported"', "Lihat soal", "primary") : ""}${btn('data-run="importReports" data-arg="t_feedback_soal" data-wait="1"', "Ambil laporan terbaru")}</div>`;
         if (["t_paket_ujian", "t_promo", "t_referral_config"].includes(c.sheet)) extra = `<div class="btns">${btn('data-act="sales"', "Buka Penjualan & Promo", "primary")}</div>`;
         if (["t_archetype_rules", "t_insight_rules"].includes(c.sheet)) extra = `<div class="btns">${btn('data-act="rules"', "Buka Aturan Profil & Insight", "primary")}</div>`;
-        if (c.sheet === "rekap_pembayaran") extra = `<div class="btns">${btn('data-run="importReports" data-arg="t_log_transaksi" data-wait="1"', "Ambil penjualan terbaru", "primary")}${btn('data-tool="support"', "Support (rekonsiliasi, kompensasi)")}</div>`;
+        if (c.sheet === "rekap_pembayaran") extra = `<div class="btns">${btn('data-run="importReports" data-arg="t_log_transaksi" data-wait="1"', "Ambil penjualan terbaru", "primary")}${btn('data-tool="support"', "Support (rekonsiliasi, kompensasi)")}</div><div id="salesSum" class="sales"><p class="sub">Memuat ringkasan…</p></div>`;
         if (c.sheet === "akun_mencurigakan") {
           const acct = c.item ? `<p class="sub"><b>${esc(c.item.nama || c.item.email)}</b> · ${esc(c.item.email)} · ${c.item.frozen ? "Dibekukan" : "Aktif"}</p>` : "";
           const toggle = c.item ? (c.item.frozen ? btn('data-act="unfreeze"', "Aktifkan lagi", "primary") : btn('data-act="freeze"', "Bekukan akun", "danger")) : "";
@@ -301,6 +308,35 @@
         html = `<h2>${esc(c.sheet)}</h2><p class="sub">Pilih tugas di bawah.</p>`;
       }
       $("context").innerHTML = html;
+      if (c.sheet === "rekap_pembayaran") loadSalesSummary();
+    }
+
+    // Rekap Penjualan: a short summary above the rows (cached for a minute).
+    let salesCache = null;
+    const rp = (n) => `Rp${Number(n || 0).toLocaleString("id-ID")}`;
+    function salesHtml(s) {
+      const delta = (a, b) => {
+        if (!b) return a ? '<span class="up">baru</span>' : "";
+        const pct = Math.round(((a - b) / b) * 100);
+        return `<span class="${pct >= 0 ? "up" : "down"}">${pct >= 0 ? "▲" : "▼"} ${Math.abs(pct)}%</span>`;
+      };
+      const row = (label, p, prev) => `<tr><th>${label}</th><td>${rp(p.now.total)} ${delta(p.now.total, p.before.total)}<br><span class="sub">${p.now.sukses}/${p.now.orders} order sukses (${p.now.konversi}%) · ${prev} ${rp(p.before.total)}</span></td></tr>`;
+      const pending = s.pendingOver1h
+        ? `<p class="warnline">${s.pendingOver1h} order PENDING lebih dari 1 jam. ${btn('data-tool="support"', "Rekonsiliasi")}</p>` : "";
+      return `<table class="sum">${row("Hari ini", s.today, "kemarin")}${row("7 hari", s.week, "7 hari sebelumnya")}${row("Bulan ini", s.month, "periode sama bulan lalu")}</table>
+        <p class="sub">Terlaris bulan ini: ${s.topPaket ? `${esc(s.topPaket.nama)} (${s.topPaket.sukses})` : "-"} · Promo: ${s.topPromo ? `${esc(s.topPromo.nama)} (${s.topPromo.sukses})` : "-"}</p>${pending}`;
+    }
+    async function loadSalesSummary() {
+      const box = $("salesSum");
+      if (!box) return;
+      if (salesCache && Date.now() - salesCache.at < 60000) { box.innerHTML = salesHtml(salesCache.data); return; }
+      try {
+        const data = await run("getSalesSummary");
+        salesCache = { at: Date.now(), data };
+        if ($("salesSum")) $("salesSum").innerHTML = salesHtml(data);
+      } catch (e) {
+        if ($("salesSum")) $("salesSum").innerHTML = `<p class="sub">Ringkasan belum bisa dimuat: ${esc(e.message)}</p>`;
+      }
     }
 
     function restartPulse() {

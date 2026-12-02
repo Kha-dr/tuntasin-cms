@@ -26,6 +26,19 @@ function showPublishDialog() {
   SpreadsheetApp.getUi().showModalDialog(tpl.evaluate().setWidth(600).setHeight(560), "Kirim ke aplikasi");
 }
 
+/**
+ * The tab's export data plus its `hapus` ticks split by tryout history:
+ * toDelete (unused, deleted on send) and flaggedUsed (kept; for Paket Tryout they stay
+ * in the data so the replace does not drop them).
+ */
+function exportDataWithFlags_(table) {
+  let data = getSheetDataForExport(table);
+  if (!DELETE_TABLES[table] || !(data.flagged || []).length) return Object.assign(data, { toDelete: [], flaggedUsed: [] });
+  const split = splitFlagged_(table, data.flagged);
+  if (split.used.length) data = getSheetDataForExport(table, split.used);
+  return Object.assign(data, { toDelete: split.free, flaggedUsed: split.used });
+}
+
 /** One row per tab: what would change, or why it can't be sent. ids = which tabs (all when empty). */
 function getPublishPreview(ids) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -33,7 +46,7 @@ function getPublishPreview(ids) {
   const d1Cache = {};
   return PUBLISH_TABLES.filter((t) => wanted.indexOf(t.id) !== -1 && getTab_(ss, TABLE_TO_SHEET_MAP[t.id])).map((t) => {
     try {
-      const data = getSheetDataForExport(t.id);
+      const data = exportDataWithFlags_(t.id);
       return summarize_(t, data, wanted, d1Cache);
     } catch (e) {
       return { id: t.id, label: t.label, error: friendlyError_(e) };
@@ -53,7 +66,18 @@ function summarize_(t, data, batchTables, d1Cache, skipStockCheck) {
   }
   out.deleted = upsert ? 0 : d.onlyInD1;
   if (data.keylessRows) out.note = `${data.keylessRows} baris tanpa ${data.headers[0]} tidak dikirim. Isi kolom ${data.headers[0]} kalau baris itu memang dipakai.`;
-  out.changes = !out.blocked && (d.added + d.changed + out.deleted > 0);
+  // Rows ticked `hapus`: what goes, and what tryout history keeps (a warning, not a block).
+  const unit = t.id === "t_bank_soal" ? "soal" : "paket";
+  const toDelete = data.toDelete || [];
+  if (toDelete.length) {
+    out.toDelete = toDelete;
+    if (t.id === "t_blueprint_ujian") out.deleted = Math.max(0, out.deleted - toDelete.length);
+    out.flagNote = `${toDelete.length} ${unit} ditandai hapus, akan dihapus dari aplikasi dan sheet: ${toDelete.join(", ")}.`;
+  }
+  if ((data.flaggedUsed || []).length) {
+    out.flagWarn = `${data.flaggedUsed.length} ${unit} ditandai hapus tapi dipakai di riwayat tryout, tidak akan dihapus (hapus centang hapus-nya): ${data.flaggedUsed.join(", ")}.`;
+  }
+  out.changes = !out.blocked && (d.added + d.changed + out.deleted + toDelete.length > 0);
   // Bank Soal: the questions that would be sent, so the dialog can offer them one by one.
   if (upsert) out.pending = d.pending || [];
   if (t.id === "t_blueprint_ujian" && !out.blocked) out.warning = stockWarningText_(SpreadsheetApp.getActiveSpreadsheet());
@@ -101,7 +125,7 @@ function publishChanges(ids, soalIds, batchIds) {
     const results = ids.map((id) => {
       const t = PUBLISH_TABLES.find((x) => x.id === id);
       try {
-        let data = getSheetDataForExport(id);
+        let data = exportDataWithFlags_(id);
         const picked = id === "t_bank_soal" && Array.isArray(soalIds) && soalIds.length ? soalIds.map(String) : null;
         const s = summarize_(t, data, batch, d1Cache, Boolean(picked));
         if (s.blocked) return { id: id, label: t.label, ok: false, text: s.blocked };
@@ -110,13 +134,18 @@ function publishChanges(ids, soalIds, batchIds) {
           const stockBlock = exportBlueprintBlockReason_(id, data, picked, batch, d1Cache);
           if (stockBlock) return { id: id, label: t.label, ok: false, text: stockBlock };
         }
-        sendTable_(id, data, picked ? `dari menu Kirim ke aplikasi (${picked.length} soal dipilih)` : "dari menu Kirim ke aplikasi", batch, d1Cache);
+        // Ticked `hapus` rows: out of the app first, then the tab is sent, then out of the sheet.
+        const toDelete = data.toDelete || [];
+        deleteFlaggedFromApp_(id, toDelete);
+        if (data.rows.length) sendTable_(id, data, picked ? `dari menu Kirim ke aplikasi (${picked.length} soal dipilih)` : "dari menu Kirim ke aplikasi", batch, d1Cache);
+        removeFlaggedRows_(id, toDelete);
         delete d1Cache[id];
+        const goneText = toDelete.length ? ` ${toDelete.length} ${id === "t_bank_soal" ? "soal" : "paket"} dihapus.` : "";
         const after = getSheetDataForExport(id).diff;
         // Only the picked questions have to match; unpicked ones are expected to differ.
         const left = picked ? (after.pending || []).filter((p) => picked.indexOf(p.key) !== -1) : null;
         const synced = picked ? left.length === 0 : !after.added && !after.changed && (id === "t_bank_soal" || !after.onlyInD1);
-        const sentText = picked ? `${picked.length} soal terkirim. Tampil di aplikasi: ${t.inApp}.` : `Terkirim. Tampil di aplikasi: ${t.inApp}.`;
+        const sentText = (picked ? `${picked.length} soal terkirim. Tampil di aplikasi: ${t.inApp}.` : `Terkirim. Tampil di aplikasi: ${t.inApp}.`) + goneText;
         return synced
           ? { id: id, label: t.label, ok: true, text: sentText }
           : { id: id, label: t.label, ok: false, text: stillDifferent_(picked ? Object.assign({}, after, { added: left.filter((p) => p.kind === "baru").length, changed: left.filter((p) => p.kind === "berubah").length, changes: (after.changes || []).filter((c) => picked.indexOf(c.key) !== -1) }) : after), detail: after };

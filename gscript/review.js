@@ -58,7 +58,7 @@ function getQuestions() {
   const questions = [];
   values.slice(1).forEach((r, i) => {
     if (String(r[col("id")]).trim() === "") return;
-    const q = { _row: i + 2, state: soalState_(r[col("status_aktif")], hidden[i + 1]) };
+    const q = { _row: i + 2, state: soalState_(r[col("status_aktif")], hidden[i + 1]), hapus: col("hapus") !== -1 && isTruthyFlag_(r[col("hapus")]) };
     REVIEW_FIELDS.forEach((f) => {
       const v = col(f) === -1 ? "" : r[col(f)];
       q[f] = v instanceof Date ? v.toISOString() : v;
@@ -259,43 +259,3 @@ function saveQuestion(q) {
   }
 }
 
-/** Is this question already in the app's database? Then past tryouts point to it. */
-function questionInApp_(id) {
-  for (let offset = 0; ; ) {
-    const res = importFromD1("t_bank_soal", offset, 500);
-    const batch = (res && res.result) || [];
-    if (batch.some((q) => String(q.id).trim() === id)) return true;
-    offset += batch.length;
-    if (!batch.length || offset >= (res.total || 0)) return false;
-  }
-}
-
-/** Deletes an inactive question that never reached the app. Its id is never reused. */
-function deleteQuestion(id) {
-  id = String(id || "").trim();
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = getTab_(ss, SOAL_SHEET);
-  const last = lastDataRow_(sheet);
-  const values = sheet.getRange(1, 1, last, sheet.getLastColumn()).getValues();
-  const headers = values[0].map(String);
-  const r = values.findIndex((row, i) => i > 0 && String(row[headers.indexOf("id")]).trim() === id);
-  if (r < 1) throw new Error(`Soal ${id} tidak ditemukan.`);
-  if (String(values[r][headers.indexOf("status_aktif")]).trim() === "1") throw new Error("Soal masih aktif. Arsipkan saja.");
-  let inApp;
-  try {
-    inApp = questionInApp_(id);
-  } catch (e) {
-    throw new Error("Tidak bisa mengecek aplikasi, jadi soal tidak dihapus. Coba lagi nanti.");
-  }
-  if (inApp) throw new Error("Soal ini sudah ada di aplikasi: riwayat tryout pengguna memakai nomornya. Arsipkan saja.");
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-  try {
-    sheet.deleteRow(r + 1);
-    changeLogSheet_(ss).appendRow([new Date(), SOAL_SHEET, JSON.stringify({ id: id }), "soal dihapus", String(values[r][headers.indexOf("kategori")]), ""]);
-    SpreadsheetApp.flush();
-  } finally {
-    lock.releaseLock();
-  }
-  return id;
-}

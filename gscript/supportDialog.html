@@ -184,7 +184,7 @@
       if (!q.email && !q.orderId) { say("t-msg", "Tidak ada email atau Order ID (ORD-…) di isian.", "fail"); return; }
       say("t-msg", "Mengambil data akun…");
       try {
-        const r = await run("runSupportIntake", { email: q.email, orderId: q.orderId, errorId: q.errorId, tag: "UMUM" }, true);
+        const r = await run("runSupportIntake", { email: q.email, orderId: q.orderId, errorId: q.errorId, tag: "UMUM" });
         found = { email: (r.context.user && r.context.user.email) || r.context.email || q.email, orderId: q.orderId };
         renderAccount(r.context, q);
         $("t-use").hidden = !(r.context.user);

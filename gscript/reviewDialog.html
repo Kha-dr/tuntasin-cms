@@ -995,8 +995,10 @@
 
     function renderActions(q) {
       if (!q) { $("actions").innerHTML = ""; return; }
-      const buttons = (ACTIONS[q.state] || []).map(([a, t, c]) => `<button type="button" class="btn sm ${c}" data-act="${a}">${t}</button>`).join("");
-      $("actions").innerHTML = `<span class="state-badge state-${q.state}">${STATE_LABEL[q.state]}</span>
+      const del = q.hapus ? ["undelete", "Batal hapus", ""] : ["delete", "Hapus", "danger"];
+      const buttons = (ACTIONS[q.state] || []).filter(([a]) => a !== "delete").concat([del]).map(([a, t, c]) => `<button type="button" class="btn sm ${c}" data-act="${a}">${t}</button>`).join("");
+      const flag = q.hapus ? `<span class="state-badge state-pensiun">Akan dihapus saat Kirim</span>` : "";
+      $("actions").innerHTML = `<span class="state-badge state-${q.state}">${STATE_LABEL[q.state]}</span>${flag}
         <span class="meta">baris ${esc(q._row)}</span><span class="grow"></span>${buttons}
         <button type="button" class="btn sm" data-act="edit">Edit</button>
         <button type="button" class="btn sm" data-act="prev" aria-label="Soal sebelumnya">‹</button>
@@ -1109,18 +1111,17 @@
       if (act === "next") return move(1);
       if (!q) return;
       if (act === "edit") return window.__WEB ? toShell("edit", q.id) : run("showQuestionForm", q.id);
-      // Delete: only for questions that never reached the app (the server checks).
-      if (act === "delete") {
-        if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Yakin hapus?"; return; }
+      // Delete = tick `hapus` (the server refuses a question used in tryout history);
+      // the real delete happens on Kirim ke aplikasi. Batal hapus clears the tick.
+      if (act === "delete" || act === "undelete") {
+        const undo = act === "undelete";
         b.disabled = true;
-        setStatus("Mengecek aplikasi…");
+        setStatus(undo ? "Membatalkan…" : "Mengecek riwayat tryout…");
         try {
-          await run("deleteQuestion", String(q.id));
-          all = all.filter((x) => String(x.id) !== String(q.id));
-          picked.delete(String(q.id));
-          setStatus(`Soal ${q.id} dihapus.`, "ok");
-          renderFilters();
-          renderList();
+          await run("deleteQuestion", String(q.id), undo);
+          q.hapus = !undo;
+          setStatus(undo ? `Soal ${q.id} batal dihapus.` : `Soal ${q.id} ditandai hapus. Terhapus dari aplikasi dan sheet saat Kirim ke aplikasi.`, "ok");
+          renderActions(q);
         } catch (err) {
           setStatus(String(err.message).replace(/^Error: /, ""), "fail");
           b.disabled = false;

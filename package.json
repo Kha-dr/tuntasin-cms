@@ -23,7 +23,8 @@
     "sheet:delete-orphans": "node cli/sheet.mjs delete-orphans",
     "sheet:deploy-ui": "node cli/deploy-ui.mjs",
     "sheet:sections": "node cli/sheet.mjs sections",
-    "sheet:remove-sections": "node cli/sheet.mjs remove-sections"
+    "sheet:remove-sections": "node cli/sheet.mjs remove-sections",
+    "sheet:mark-delete": "node cli/sheet.mjs mark-delete"
   },
   "dependencies": {
     "postal-mime": "4.2.1"

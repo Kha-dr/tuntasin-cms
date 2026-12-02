@@ -9,7 +9,7 @@
 // redeploys (update-deployment without -V) use the normal manifest again.
 //
 // It also writes gscript/cmsPage.js with the page link, for the sheet panel's
-// "Tampilan besar" and the menu.
+// "Buka layar penuh" and the menu.
 //
 // Usage: npm run sheet:deploy-ui
 import { execSync } from "node:child_process";
@@ -25,7 +25,7 @@ const PAGE_FILE = resolve(GS, "cmsPage.js");
 const clasp = (args) => execSync(`npx -y @google/clasp@3.4.1 ${args}`, { cwd: GS, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 const pageUrl = (id) => (id ? `https://script.google.com/macros/s/${id}/exec` : "");
 const writePageFile = (id) =>
-  writeFileSync(PAGE_FILE, `// Written by npm run sheet:deploy-ui: the full-page CMS link (panel "Tampilan besar", menu).\nconst CMS_PAGE_URL = ${JSON.stringify(pageUrl(id))};\n`);
+  writeFileSync(PAGE_FILE, `// Written by npm run sheet:deploy-ui: the full-page CMS link (panel "Buka layar penuh", menu).\nconst CMS_PAGE_URL = ${JSON.stringify(pageUrl(id))};\n`);
 
 let id = existsSync(ID_FILE) ? readFileSync(ID_FILE, "utf8").trim() : "";
 writePageFile(id);

@@ -208,7 +208,10 @@ function ensureColumns_(ss) {
       "fixed_questions",
       "segera_hadir",
       "status_aktif",
+      "hapus",
     ],
+    // Only the delete flag is ensured here; the other Bank Soal columns come from the app.
+    t_bank_soal: ["hapus"],
     t_paket_ujian: [
       "id_paket",
       "nama_paket",
@@ -434,6 +437,14 @@ function setValidation_(ss) {
     }
   }
 
+  // `hapus`: a real checkbox (ticked = delete on the next Kirim ke aplikasi).
+  [soal, bp].forEach((sh) => {
+    if (!sh) return;
+    try {
+      colRange_(sh, "hapus").setDataValidation(DV().requireCheckbox().setAllowInvalid(true).build());
+    } catch (err) {}
+  });
+
   if (bp) {
     ["featured", "subscriber_only", "free_trial", "new", "fixed_questions", "segera_hadir", "status_aktif"].forEach((h) => {
       try {
@@ -578,19 +589,23 @@ function setConditionalFormats_(ss) {
   // One rule per area. A relative reference (E2) shifts per column inside the
   // range, so a single rule covers E:Q. Red goes first so it wins over amber.
   const apply = (sheet, specs) => {
+    // Rows ticked `hapus`: light red and struck through, before the other rules.
+    const hc = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(String).indexOf("hapus");
+    if (hc !== -1) {
+      const letter = sheet.getRange(1, hc + 1).getA1Notation().replace(/\d+/g, "");
+      specs = [{ a1: `A2:${letter}`, formula: `=$${letter}2=TRUE`, color: "#fde2e2", strike: true }].concat(specs);
+    }
     const ours = new Set(specs.map((s) => s.formula).concat(legacy));
     const kept = sheet.getConditionalFormatRules().filter((r) => {
       const c = r.getBooleanCondition();
       const vals = c ? c.getCriteriaValues() : [];
       return !(vals.length && ours.has(String(vals[0])));
     });
-    const added = specs.map((s) =>
-      SpreadsheetApp.newConditionalFormatRule()
-        .whenFormulaSatisfied(s.formula)
-        .setBackground(s.color)
-        .setRanges([sheet.getRange(s.a1)])
-        .build(),
-    );
+    const added = specs.map((s) => {
+      const b = SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(s.formula).setBackground(s.color).setRanges([sheet.getRange(s.a1)]);
+      if (s.strike) b.setStrikethrough(true);
+      return b.build();
+    });
     sheet.setConditionalFormatRules(added.concat(kept));
   };
 

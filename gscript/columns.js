@@ -9,6 +9,7 @@ const COLUMN_HELP = {
   t_bank_soal: {
     id: ["Nomor unik soal, diisi otomatis.", "Riwayat tryout pengguna menyimpan nomor ini. Jangan diubah atau dipakai ulang."],
     status_aktif: ["1 = aktif, 0 = belum aktif atau diarsipkan. Kosong otomatis 0.", "Hanya soal 1 yang bisa terpilih di tryout. Soal 0 tidak pernah muncul ke pengguna."],
+    hapus: ["Centang = soal ini dihapus saat Kirim ke aplikasi.", "Hanya soal yang belum dipakai di riwayat tryout yang benar-benar dihapus. Hapus centang untuk batal. Kolom ini tidak dikirim ke aplikasi."],
     kategori: ["Kategori soal dengan '/', mis. SKD/TIU/Analitis.", "Paket tryout memilih soal lewat kategori ini. Kategori yang tidak dipakai paket mana pun = soal tidak pernah muncul."],
     kesulitan: ["Angka 1 (mudah) sampai 10 (sulit).", "Dipakai paket tryout untuk mengatur campuran soal mudah dan sulit."],
     soal: ["Teks pertanyaan. Boleh Markdown, rumus $...$, gambar SVG.", "Tampil persis seperti ini di halaman tryout."],
@@ -38,6 +39,7 @@ const COLUMN_HELP = {
     new: ["1 = Tandai sebagai paket Baru.", "Menampilkan lencana Baru di kartu paket pada beranda dan dashboard."],
     fixed_questions: ["1 = Set soal tetap (tombol Ambil Set Soal Baru dinonaktifkan).", "Tidak perlu cocok 1:1 dengan rule. Kolom ini disembunyikan; biarkan apa adanya."],
     segera_hadir: ["1 = tampil sebagai Segera Hadir (belum bisa dikerjakan).", "Paket tampil di daftar tanpa tombol mulai dan tidak membutuhkan stok soal aktif. Default 0."],
+    hapus: ["Centang = paket ini dihapus saat Kirim ke aplikasi.", "Hanya paket yang belum dipakai di riwayat tryout yang benar-benar dihapus (beserta bagian soalnya). Hapus centang untuk batal. Kolom ini tidak dikirim ke aplikasi."],
   },
   rule_komposisi__t_blueprint_ujian: {
     id_jenis: ["Paket tryout pemilik bagian ini.", "Bagian ini masuk ke paket tersebut."],
@@ -137,12 +139,21 @@ const COLUMN_HELP = {
     timestamp: ["Waktu laporan dikirim.", "Hanya dibaca."],
   },
   rekap_pembayaran: {
-    hari: ["Tanggal.", "Hanya dibaca. Diambil dari aplikasi."],
-    total: ["Total Rupiah yang diterima hari itu.", "Hanya dibaca."],
-    jumlah: ["Jumlah transaksi sukses.", "Hanya dibaca."],
-    paket: ["Paket yang dibeli.", "Hanya dibaca."],
+    hari: ["Tanggal (WIB).", "Hanya dibaca. Satu baris per tanggal, paket, dan kode promo."],
+    paket: ["Paket yang dipesan.", "Hanya dibaca."],
     kode_promo: ["Kode promo yang dipakai (kosong = tanpa promo).", "Hanya dibaca."],
+    total: ["Rupiah yang diterima (order sukses saja).", "Hanya dibaca."],
+    sukses: ["Jumlah order yang sudah dibayar.", "Hanya dibaca."],
+    pending: ["Order yang belum dibayar.", "Pending lebih dari 1 jam: cek lewat Support, Rekonsiliasi."],
+    kedaluwarsa_gagal: ["Order kedaluwarsa, gagal, atau nominalnya tidak cocok.", "Hanya dibaca."],
+    jumlah_order: ["Semua order di baris ini, apa pun statusnya.", "Hanya dibaca."],
+    konversi: ["Persen order yang sukses (0 sampai 100).", "Rendah berarti banyak yang batal bayar."],
+    harga_normal: ["Harga normal paket per order.", "Diambil dari harga saat membeli (kalau tersimpan), lalu harga di Harga Paket, lalu harga terbayar tanpa promo. Paket yang sudah dihapus tetap punya harga."],
+    diskon: ["Potongan yang diberikan: jumlah (harga normal dikurangi yang dibayar) dari order sukses.", "0 kalau harga paket tidak diketahui sama sekali."],
+    pembeli_baru: ["Order sukses dari orang yang baru pertama kali membeli.", "Jumlah saja, tanpa email."],
+    pembeli_ulang: ["Order sukses dari orang yang sudah pernah membeli.", "Jumlah saja, tanpa email."],
   },
+
   akun_mencurigakan: {
     email: ["Email akun.", "Hanya dibaca. Data pribadi: jangan dibagikan."],
     nama: ["Nama akun.", "Hanya dibaca."],

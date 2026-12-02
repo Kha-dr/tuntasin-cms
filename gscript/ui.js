@@ -6,7 +6,7 @@ function onOpen() {
   const ui = SpreadsheetApp.getUi();
   ui.createMenu("TuntasIn")
     .addItem("Buka panel TuntasIn", "showPanel")
-    .addItem("Tampilan besar ↗", "openCmsPage")
+    .addItem("Buka layar penuh ↗", "openCmsPage")
     .addItem("Minta bantuan AI", "showWelcome")
     .addSeparator()
     .addItem("View Soal", "showQuestionSearch")
@@ -30,7 +30,7 @@ function onOpen() {
 /** Menu: opens the full-page CMS in a new browser tab (a menu cannot open a link itself). */
 function openCmsPage() {
   const url = getCmsPageUrl();
-  if (!url) throw new Error("Tampilan besar belum dipasang. Developer menjalankan npm run sheet:deploy-ui.");
+  if (!url) throw new Error("Layar penuh belum dipasang. Developer menjalankan npm run sheet:deploy-ui.");
   const safe = url.replace(/"/g, "&quot;");
   const html = HtmlService.createHtmlOutput(
     `<p style="font:14px system-ui"><a href="${safe}" target="_blank" rel="noopener" id="go">Buka tampilan besar ↗</a></p>` +

@@ -6,11 +6,13 @@ import { handleUploadImage } from './routes/uploadImage.js';
 import { verifyAccess } from './access.js';
 import { runMonthlyHousekeeping } from './cron/housekeeping.js';
 import { runDailyDigest } from './cron/digest.js';
+import { pruneBlogImages } from './cron/imgPrune.js';
 import { handleSupport } from './routes/support.js';
+import { handleContent } from './routes/content.js';
 import { handleInboundEmail } from './email/inbound.js';
 
 export const MONTHLY_CRON = '0 20 19 * *';
-export const DAILY_CRON = '0 0 * * *';
+export const DAILY_CRON = '0 12 * * *';
 
 export default {
   async fetch(request, env, ctx) {
@@ -41,6 +43,10 @@ export default {
       return handleUploadImage(request, env);
     }
 
+    if (request.method === 'POST' && (path === '/usage' || path === '/delete-unused')) {
+      return handleContent(request, env, path);
+    }
+
     if (request.method === 'POST' && path.startsWith('/support/')) {
       return handleSupport(request, env, path);
     }
@@ -52,14 +58,18 @@ export default {
     return new Response('Not Found', { status: 404 });
   },
 
-  // Two crons: monthly housekeeping (20th, 03:00 WIB) and the daily digest (07:00 WIB).
+  // Two crons: monthly housekeeping (20th, 03:00 WIB) and the daily digest (19:00 WIB).
   async scheduled(event, env, ctx) {
     const nowMs = event?.scheduledTime;
     if (event?.cron === DAILY_CRON) {
       // Off until DIGEST_ENABLED = "1" (wrangler.toml [vars]).
       if (String(env.DIGEST_ENABLED || '') === '1') ctx.waitUntil(runDailyDigest(env, { nowMs }));
     }
-    else ctx.waitUntil(runMonthlyHousekeeping(env, { nowMs }));
+    else {
+      ctx.waitUntil(runMonthlyHousekeeping(env, { nowMs }));
+      // Off until IMG_PRUNE_ENABLED = "1" (or "dry" to only log).
+      ctx.waitUntil(pruneBlogImages(env, { nowMs }));
+    }
   },
 
   // help@tuntasin.site (Cloudflare Email Routing -> this Worker).

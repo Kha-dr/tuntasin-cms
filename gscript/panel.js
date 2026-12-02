@@ -277,20 +277,25 @@ function setAccountFrozenByEmail(email, frozen) {
   });
 }
 
-/** dryRun true: only reads the context (nothing is mailed). */
-function runSupportIntake(ticket, dryRun) {
-  const t = Object.assign({}, ticket, { dryRun: !!dryRun });
-  if (dryRun) {
-    try {
-      return supportIntake_(t).result;
-    } catch (e) {
-      throw new Error(friendlyError_(e).replace(/^Worker Request Failed: /, ""));
-    }
+/** Cek Akun: reads the account's data. Nothing is changed or sent. */
+function runSupportIntake(ticket) {
+  try {
+    return supportIntake_(ticket).result;
+  } catch (e) {
+    throw new Error(friendlyError_(e).replace(/^Worker Request Failed: /, ""));
   }
-  return supportRun_("tiket", t.email || t.orderId || "-", `[${t.tag || "UMUM"}] ${t.orderId || ""} ${String(t.notes || "").slice(0, 120)}`, () => supportIntake_(t));
 }
 
 function runSupportCompensate(p) {
   const what = [p.addQuota ? `+${p.addQuota} kuota` : "", p.addDays ? `+${p.addDays} hari` : "", p.addHours ? `+${p.addHours} jam` : ""].filter(Boolean).join(", ");
   return supportRun_("kompensasi", p.email || "-", `${what} | ${p.reason || ""}${p.orderId ? ` | ${p.orderId}` : ""}`, () => supportCompensate_(p));
+}
+
+/** Rekap Penjualan panel: today / 7 days / this month vs before, top paket and promo, stuck PENDING (read-only). */
+function getSalesSummary() {
+  try {
+    return fetchWorker("/export", { table: "ringkasan_penjualan" }).result;
+  } catch (e) {
+    throw new Error(friendlyError_(e).replace(/^Worker Request Failed: /, ""));
+  }
 }

@@ -445,6 +445,17 @@ async function cmdExport() {
 }
 
 // Removes sections whose paket no longer exists. No ids = every orphan in the snapshot.
+// Tick (or with --undo clear) `hapus` on questions or pakets. Used ones are refused.
+// Nothing leaves the app until a person presses Kirim ke aplikasi in the sheet.
+async function cmdMarkDelete() {
+  const [table, idsArg] = ARGS.filter((a) => !a.startsWith("--"));
+  if (![SOAL, BLUEPRINT].includes(table) || !idsArg) fail(`Usage: npm run sheet:mark-delete -- <${SOAL}|${BLUEPRINT}> <id,id> [--undo]`);
+  const undo = ARGS.includes("--undo");
+  const data = await post({ action: "markDelete", sheet: table, ids: idsArg.split(",").map((s) => s.trim()).filter(Boolean), undo });
+  for (const r of data.result) console.log(r.ok ? `  ✓ ${r.id}: ${undo ? "hapus cleared" : "marked hapus"}` : `  ✗ ${r.id}: ${r.error}`);
+  if (!undo) console.log("Deleted from the app and the sheet only when the user presses Kirim ke aplikasi in the sheet.");
+}
+
 async function cmdDeleteOrphans() {
   const given = ARGS.filter((a) => !a.startsWith("--")).flatMap((a) => a.split(",")).map((a) => a.trim()).filter(Boolean);
   const snap = await pull({ quiet: true });
@@ -477,7 +488,7 @@ const [cmd, file] = process.argv.slice(2);
 const commands = {
   init: cmdInit, status: cmdStatus, pull: () => pull(), validate: () => cmdValidate(file), push: () => cmdPush(file), coverage: cmdCoverage,
   approve: cmdApprove, retire: cmdRetire, "activate-exam": cmdActivateExam, "activate-rule": cmdActivateRule, "replace-sections": cmdReplaceSections, export: cmdExport, doctor: cmdDoctor,
-  "delete-orphans": cmdDeleteOrphans, sections: cmdSections, "remove-sections": cmdRemoveSections,
+  "delete-orphans": cmdDeleteOrphans, sections: cmdSections, "remove-sections": cmdRemoveSections, "mark-delete": cmdMarkDelete,
 };
 if (!commands[cmd]) fail(`Usage: node cli/sheet.mjs <${Object.keys(commands).join("|")}> [args]`);
 await commands[cmd]();

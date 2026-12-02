@@ -175,7 +175,7 @@ function linkFeedbackToSoal_(ss, sheet) {
  * @param {string} tableName
  * @returns {object} { headers: Array, rows: Array }
  */
-function getSheetDataForExport(tableName) {
+function getSheetDataForExport(tableName, keepFlagged) {
   const sheetName = TABLE_TO_SHEET_MAP[tableName];
   if (!sheetName) throw new Error(`Mapping not found for table: ${tableName}`);
   if (EXPORT_BLOCKED.includes(tableName)) {
@@ -239,7 +239,12 @@ function getSheetDataForExport(tableName) {
     });
   };
 
-  const headers = extractValues(allRowData[0], 1);
+  const allHeaders = extractValues(allRowData[0], 1);
+  // `hapus` (Bank Soal, Paket Tryout) is sheet-only: a ticked row is waiting to be
+  // deleted on Kirim ke aplikasi, so it is left out and the column is never sent.
+  const hapusCol = allHeaders.indexOf("hapus");
+  const headers = hapusCol === -1 ? allHeaders : allHeaders.filter((_, i) => i !== hapusCol);
+  const flagged = [];
   const visibleRows = [];
   let hiddenRows = 0;
   // t_bank_soal is add-or-update only, so sending hidden rows is harmless and
@@ -257,7 +262,17 @@ function getSheetDataForExport(tableName) {
     if (!sendHidden && (meta.hiddenByUser || meta.hiddenByFilter)) {
       if (allRowData[i].values && allRowData[i].values.some((c) => c.effectiveValue)) hiddenRows++;
     } else {
-      const rowValues = extractValues(allRowData[i], i + 1);
+      let rowValues = extractValues(allRowData[i], i + 1);
+      if (hapusCol !== -1) {
+        const mark = rowValues[hapusCol];
+        rowValues = rowValues.filter((_, c) => c !== hapusCol);
+        if (mark === true || String(mark).trim() === "1" || String(mark).toUpperCase() === "TRUE") {
+          const k = String(rowValues[0] ?? "").trim();
+          if (k !== "") flagged.push({ key: k, row: i + 1 });
+          // keepFlagged: ticked rows that tryout history uses stay in the data (they are not deleted).
+          if (!(keepFlagged && keepFlagged.indexOf(k) !== -1)) continue;
+        }
+      }
       // Ensure row has same length as headers (pad with empty strings if needed)
       const paddedRow = headers.map((_, colIndex) =>
         rowValues[colIndex] !== undefined ? rowValues[colIndex] : "",
@@ -281,6 +296,7 @@ function getSheetDataForExport(tableName) {
     rows: visibleRows,
     hiddenRows: hiddenRows,
     keylessRows: keylessRows,
+    flagged: flagged,
     diff: diffWithD1_(tableName, headers, visibleRows),
   };
 }
