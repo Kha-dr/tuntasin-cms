@@ -2,6 +2,7 @@
 // 24 hours, plus orders still PENDING after 1 hour (docs/OPS_AUTOMATION.md, 4B-2).
 import { sendAdminEmail } from "../lib/adminMailer.js";
 import { fmtWib } from "../lib/supportPipeline.js";
+import { renderEmail } from "../lib/emailLayout.js";
 
 const HOUR = 3_600_000;
 
@@ -41,18 +42,22 @@ export async function buildDailyDigest(db, { nowMs = Date.now() } = {}) {
   ).results || [];
 
   const date = new Date(nowMs).toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "short", year: "numeric" });
-  const subject = `[TUNTASIN][DIGEST] Rekap Harian ${date}`;
-  const kat = (k) => (k ? String(k).split("/").filter(Boolean).slice(-2).join("/") : "-");
-  const lines = [
-    `• Pembayaran (24j) : ${Number(paid?.n || 0)} SUCCESS (Rp${Number(paid?.total || 0).toLocaleString("id-ID")}) | ${pending.length} PENDING > 1j${pending.length ? ` (${pending.map((p) => p.order_id).join(", ")})` : ""}`,
-    `• Feedback Soal Baru (${feedback.length})${feedback.length ? ":" : ""}`,
-    ...feedback.map((f, i) => `  ${i + 1}) Soal #${f.id_soal} (${kat(f.kategori)}) — "${String(f.feedback || "").replace(/\s+/g, " ").slice(0, 120)}"`),
-  ];
-  if (pending.length) {
-    lines.push("", "PENDING > 1 jam (cek lalu klik Rekonsiliasi Pembayaran Pending di CMS → Support):");
-    pending.forEach((p) => lines.push(`  - ${p.order_id} | ${p.email || "-"} | Rp${Number(p.nominal || 0).toLocaleString("id-ID")} | ${fmtWib(p.created_at)}`));
-  }
-  return { subject, text: lines.join("\n"), counts: { feedback: feedback.length, paid: Number(paid?.n || 0), pending: pending.length } };
+  const subject = `[TuntasIn] Rekap harian ${date}`;
+  const kat = (k) => (k ? String(k).split("/").filter(Boolean).slice(-2).join(" / ") : "-");
+  const n = Number(paid?.n || 0);
+  const rp = (v) => `Rp${Number(v || 0).toLocaleString("id-ID")}`;
+  const { text, html } = renderEmail([
+    { p: `Ringkasan 24 jam terakhir.` },
+    { h: "Pembayaran" },
+    { p: n ? `${n} pembayaran berhasil, total ${rp(paid.total)}.` : "Belum ada pembayaran berhasil." },
+    pending.length && { p: `${pending.length} pembayaran masih menunggu lebih dari 1 jam. Cek lalu jalankan CMS → Support → Rekonsiliasi.` },
+    pending.length && { table: { head: ["Order", "Email", "Harga", "Sejak"], rows: pending.map((x) => [x.order_id, x.email || "-", rp(x.nominal), fmtWib(x.created_at)]) } },
+    { h: "Laporan soal" },
+    feedback.length
+      ? { table: { head: ["Soal", "Kategori", "Laporan"], rows: feedback.map((f) => [`#${f.id_soal}`, kat(f.kategori), String(f.feedback || "").replace(/\s+/g, " ").slice(0, 160)]) } }
+      : { p: "Tidak ada laporan soal baru." },
+  ]);
+  return { subject, text, html, counts: { feedback: feedback.length, paid: n, pending: pending.length } };
 }
 
 export async function runDailyDigest(env, { nowMs } = {}) {

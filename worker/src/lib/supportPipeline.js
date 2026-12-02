@@ -2,6 +2,7 @@
 // the CMS Support form (source CMS). It reads the user's state from D1 and mails a
 // context card to the EMAIL_ROUTES addresses for its tag (docs/OPS_AUTOMATION.md, section 4B).
 import { sendAdminEmail } from "./adminMailer.js";
+import { renderEmail, statusOrder } from "./emailLayout.js";
 
 export const SUPPORT_TAGS = ["PEMBAYARAN", "HAPUS-AKUN", "ERROR", "UMUM"];
 
@@ -56,36 +57,56 @@ export async function enrichSupportContext(db, { email, orderId, errorId } = {})
   return ctx;
 }
 
-/** The email for ADMIN_EMAILS: subject + plain text, section 4B of the ops doc. */
+const AKSI = { daftar: "Perangkat didaftarkan", hapus: "Dihapus pemilik", tolak_mulai: "Ditolak saat mulai tryout", tolak_review: "Ditolak saat buka pembahasan", tolak_hapus: "Ditolak saat hapus perangkat", tolak_keluar: "Ditolak saat keluarkan perangkat lain" };
+const TOPIC = { PEMBAYARAN: "pembayaran", "HAPUS-AKUN": "penghapusan akun", ERROR: "error di aplikasi", UMUM: "pertanyaan umum" };
+
+/** The ticket email: a short natural summary, the user's message, then tables. */
 export function formatSupportTicket(ticket, ctx) {
-  const source = ticket.source === "EMAIL" ? "EMAIL" : "CMS";
+  const viaEmail = ticket.source === "EMAIL";
   const tag = SUPPORT_TAGS.includes(ticket.tag) ? ticket.tag : "UMUM";
+  const who = ticket.email || "pengirim tanpa email";
   const ref = ticket.orderId || (ticket.errorId ? `#ERR_${ticket.errorId}` : "");
-  const who = ticket.email || "(email tidak diketahui)";
-  const subject = `[TUNTASIN][TIKET][${source}][${tag}]${ref ? ` ${ref}` : ""} — ${who}`;
+  const label = tag === "UMUM" ? "Umum" : tag === "HAPUS-AKUN" ? "Hapus akun" : tag[0] + tag.slice(1).toLowerCase();
+  const subject = `[TuntasIn] ${label}: ${who}${ref ? ` (${ref})` : ""}`;
 
   const u = ctx.user;
-  const profil = u
-    ? `Kuota ${Number(u.sisa_kuota || 0)} | Akses: ${u.batas_waktu ? `s.d. ${fmtWib(u.batas_waktu)}` : "-"} | Status akun: ${u.dibekukan ? "Dibekukan" : "Aktif"} | Perangkat: ${ctx.devices}`
-    : "Akun tidak ditemukan di D1";
-  const o = ctx.order || (ctx.orders && ctx.orders[0]);
-  const order = o ? `${o.order_id} | Paket: ${o.paket || "-"} | ${rupiah(o.nominal)} | Status: ${o.status || "-"} | ${fmtWib(o.created_at)}` : "-";
-  const s = ctx.sessions && ctx.sessions[0];
-  const sesi = s ? `${s.id_sesi} (${s.status_tryout || "-"}, ${s.id_jenis || "-"}, ${fmtWib(s.timestamp)})` : "-";
-
-  const lines = [
-    `Sumber   : ${source}${source === "EMAIL" ? " (email asli & lampiran diteruskan terpisah)" : ""}${ticket.errorId ? ` | Ref: #ERR_${ticket.errorId}` : ""}`,
-    `Pengirim : ${who}`,
-    ticket.targetEmail ? `Tujuan   : ${ticket.targetEmail}` : "",
-    `Profil D1: ${profil}`,
-    `Order D1 : ${order}`,
-    ctx.orders && ctx.orders.length > 1 ? `Order lain: ${ctx.orders.slice(1).map((x) => `${x.order_id} (${x.status})`).join(", ")}` : "",
-    `Sesi Akhir: ${sesi}`,
-    ticket.promoCode ? `Kode Promo: ${ticket.promoCode}` : "",
-    ticket.pageUrl ? `Halaman  : ${ticket.pageUrl}` : "",
-    `Isi Pesan: ${ticket.notes ? `"${ticket.notes}"` : "-"}`,
+  const orders = (ctx.order && !ctx.orders.some((x) => x.order_id === ctx.order.order_id) ? [ctx.order] : []).concat(ctx.orders || []);
+  const mark = ticket.orderId ? orders.findIndex((x) => x.order_id === ticket.orderId) : -1;
+  const extra = [
+    ticket.errorId && ["Kode error", `#ERR_${ticket.errorId}`],
+    ticket.targetEmail && ["Email tujuan", ticket.targetEmail],
+    ticket.promoCode && ["Kode promo", ticket.promoCode],
+    ticket.pageUrl && ["Halaman", ticket.pageUrl],
   ].filter(Boolean);
-  return { subject, text: lines.join("\n") };
+
+  const { text, html } = renderEmail([
+    { p: `Ada laporan ${TOPIC[tag]} dari ${who}${viaEmail ? " lewat email. Email aslinya (beserta lampiran) sudah diteruskan terpisah." : " lewat CMS."}` },
+    ticket.notes && { quote: ticket.notes },
+    extra.length && { pairs: extra },
+    { h: "Akun" },
+    u
+      ? {
+          pairs: [
+            ["Status", u.dibekukan ? "Dibekukan" : "Aktif"],
+            ["Sisa kuota", `${Number(u.sisa_kuota || 0)} tryout`],
+            ["Akses sampai", u.batas_waktu ? fmtWib(u.batas_waktu) : "Tidak ada akses berjalan"],
+            ["Perangkat", `${ctx.devices} terdaftar`],
+          ],
+        }
+      : { p: "Email ini tidak punya akun di aplikasi." },
+    orders.length && { h: "Transaksi terakhir" },
+    orders.length && { table: { head: ["Order", "Paket", "Harga", "Status", "Waktu"], rows: orders.map((x) => [x.order_id, x.paket || "-", rupiah(x.nominal), statusOrder(x.status), fmtWib(x.created_at)]), mark } },
+    u && { h: "Tryout terakhir" },
+    u && (ctx.sessions.length ? { table: { head: ["Paket", "Status", "Waktu"], rows: ctx.sessions.map((x) => [x.id_jenis || "-", x.status_tryout || "-", fmtWib(x.timestamp)]) } } : { p: "Belum pernah tryout." }),
+    u && { h: "Perangkat terdaftar" },
+    u && (ctx.deviceList.length ? { table: { head: ["Perangkat", "Terdaftar", "Terakhir dipakai"], rows: ctx.deviceList.map((d) => [d.label || "Tanpa nama", fmtWib(d.dibuat), fmtWib(d.terakhir)]) } } : { p: "Belum ada perangkat terdaftar." }),
+    u && ctx.deviceLog.length && { h: "Riwayat perangkat" },
+    u && ctx.deviceLog.length && { table: { head: ["Waktu", "Kejadian"], rows: ctx.deviceLog.map((l) => [fmtWib(l.waktu), AKSI[l.aksi] || l.aksi]) } },
+    u && ctx.logins.length && { h: "Login" },
+    u && ctx.logins.length && { table: { head: ["Masuk", "Terakhir aktif"], rows: ctx.logins.map((l) => [fmtWib(l.dibuat), fmtWib(l.terakhir)]) } },
+    { p: "Tindak lanjut: CMS → Support → Cek Akun, tempel email di atas." },
+  ]);
+  return { subject, text, html };
 }
 
 /** Enriches, formats and mails one ticket. dryRun: return the card without mailing. */
@@ -93,5 +114,5 @@ export async function submitSupportTicket(env, ticket, { dryRun = false } = {}) 
   const context = await enrichSupportContext(env.DB, ticket);
   const mail = formatSupportTicket(ticket, context);
   const delivery = dryRun ? { sent: 0, failed: 0, skipped: true, dryRun: true } : await sendAdminEmail(env, mail, SUPPORT_TAGS.includes(ticket.tag) ? ticket.tag : "UMUM");
-  return { subject: mail.subject, text: mail.text, context, delivery };
+  return { subject: mail.subject, text: mail.text, html: mail.html, context, delivery };
 }

@@ -101,13 +101,16 @@ describe('Support routes', () => {
   it('/support/intake returns the D1 context card and never sends email', async () => {
     const r = await call(env, '/support/intake', { tag: 'PEMBAYARAN', email: 'U@x.com', orderId: 'ORD-1', errorId: '#ERR_A1B2C3D4', notes: 'Dana terpotong' });
     assert.equal(r.status, 200);
-    assert.equal(r.json.result.subject, '[TUNTASIN][TIKET][CMS][PEMBAYARAN] ORD-1 — u@x.com');
-    assert.match(r.json.result.text, /Kuota 2 .*Perangkat: 1/);
+    assert.equal(r.json.result.subject, '[TuntasIn] Pembayaran: u@x.com (ORD-1)');
+    assert.match(r.json.result.text, /Sisa kuota\s+: 2 tryout/);
+    assert.match(r.json.result.text, /Perangkat\s+: 1 terdaftar/);
+    assert.match(r.json.result.text, /Ditolak saat mulai tryout/);
+    assert.match(r.json.result.html, /<table/);
     assert.equal(r.json.result.context.deviceList[0].device_id, 'd1');
     assert.equal(r.json.result.context.deviceLog[0].aksi, 'tolak_mulai');
     assert.deepEqual(Object.keys(r.json.result.context.logins[0]).sort(), ['dibuat', 'terakhir']); // no token
-    assert.match(r.json.result.text, /Ref: #ERR_A1B2C3D4/);
-    assert.match(r.json.result.text, /ORD-1 \| Paket: PKG_TEMPUR \| Rp49\.000 \| Status: PENDING/);
+    assert.match(r.json.result.text, /Kode error\s+: #ERR_A1B2C3D4/);
+    assert.match(r.json.result.text, /> ORD-1 \| PKG_TEMPUR \| Rp49\.000 \| Menunggu bayar/);
     assert.equal(r.json.result.delivery.dryRun, true);
     assert.equal(mail.sent.length, 0);
 
@@ -186,7 +189,7 @@ describe('Inbound email parser', () => {
     const message = { from: 'user@gmail.com', raw: new Blob([raw]).stream(), forward: async (to) => forwarded.push(to) };
     const out = await handleInboundEmail(message, { DB: db.binding, EMAIL: mail.binding, ADMIN_EMAILS: 'a@t.site,b@t.site' });
     assert.deepEqual(forwarded, ['a@t.site', 'b@t.site']);
-    assert.equal(out.subject, '[TUNTASIN][TIKET][EMAIL][PEMBAYARAN] ORD-9 — user@gmail.com');
+    assert.equal(out.subject, '[TuntasIn] Pembayaran: user@gmail.com (ORD-9)');
     assert.equal(mail.sent.length, 2);
   });
   it('routes mail by tag via EMAIL_ROUTES; a missing key uses UMUM', async () => {
@@ -233,9 +236,9 @@ describe('Admin mailer and crons', () => {
         ('ORD-C', 'PENDING', 49000, '2026-12-01T23:30:00Z', NULL);
     `);
     const d = await buildDailyDigest(db.binding, { nowMs: now });
-    assert.match(d.subject, /^\[TUNTASIN\]\[DIGEST\] Rekap Harian 02 Des 2026$/);
+    assert.match(d.subject, /^\[TuntasIn\] Rekap harian 02 Des 2026$/);
     assert.deepEqual(d.counts, { feedback: 1, paid: 1, pending: 1 });
-    assert.match(d.text, /Soal #142 \(TIU\/Analitis\) — "Kunci terbalik"/);
+    assert.match(d.text, /#142 \| TIU \/ Analitis \| Kunci terbalik/);
     assert.match(d.text, /ORD-B/);
     assert.doesNotMatch(d.text, /ORD-C/); // pending for less than an hour
   });
@@ -256,7 +259,7 @@ describe('Admin mailer and crons', () => {
     await worker.scheduled({ cron: DAILY_CRON, scheduledTime: Date.parse('2026-12-02T00:00:00Z') }, env, { waitUntil: (p) => waits.push(p) });
     await Promise.all(waits);
     assert.equal(mail.sent.length, 1);
-    assert.match(mail.sent[0].raw, /Subject: \[TUNTASIN\]\[DIGEST\]/);
+    assert.match(mail.sent[0].raw, /Subject: \[TuntasIn\] Rekap harian/);
 
     const monthly = [];
     await worker.scheduled({ cron: MONTHLY_CRON, scheduledTime: Date.now() }, env, { waitUntil: (p) => monthly.push(p.catch(() => 'housekeeping')) });
