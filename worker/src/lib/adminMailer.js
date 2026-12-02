@@ -1,15 +1,28 @@
-// Sends plain-text notifications to every address in ADMIN_EMAILS (comma separated)
-// through the Cloudflare send_email binding `EMAIL`. Each address must be a verified
-// destination in Cloudflare Email Routing. When the binding or the list is missing
-// (local runs, tests, not set up yet) it does nothing and says so; it never throws.
+// Sends plain-text notifications through the Cloudflare send_email binding `EMAIL`.
+// ADMIN_EMAILS (secret) is the address list: a JSON array or comma separated, e.g.
+//   ["a@x.com","b@x.com","c@x.com"]
+// EMAIL_ROUTES (wrangler.toml [vars]) says who gets what by position in that list:
+//   key = ticket tag or DIGEST, value = array of indexes, e.g. ERROR = [2].
+// A missing key uses UMUM; without EMAIL_ROUTES everyone gets everything.
+// So no address is in the repo. Each must be a verified Email Routing destination.
+// Never throws.
 
 const DEFAULT_FROM = "noreply@tuntasin.site";
 
-export function adminEmails(env) {
-  return String(env?.ADMIN_EMAILS || "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s));
+const parse = (v) => {
+  if (v == null || typeof v === "object") return v;
+  try { return JSON.parse(v); } catch { return v; }
+};
+const isEmail = (s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s);
+
+/** Addresses for one key (a ticket tag such as PEMBAYARAN, or DIGEST). */
+export function adminEmails(env, key = "UMUM") {
+  const raw = parse(env?.ADMIN_EMAILS);
+  const all = (Array.isArray(raw) ? raw : String(raw || "").split(",")).map((s) => String(s).trim());
+  const routes = parse(env?.EMAIL_ROUTES);
+  if (!routes || typeof routes !== "object") return all.filter(isEmail);
+  const idx = routes[String(key).toUpperCase()] ?? routes.UMUM ?? [];
+  return [...new Set(idx.map((i) => all[i]).filter((s) => s && isEmail(s)))];
 }
 
 const encodeHeader = (s) =>
@@ -43,8 +56,8 @@ async function makeMessage(from, to, raw) {
 }
 
 /** Returns { sent, failed, skipped } and never throws. */
-export async function sendAdminEmail(env, { subject, text }) {
-  const to = adminEmails(env);
+export async function sendAdminEmail(env, { subject, text }, key = "UMUM") {
+  const to = adminEmails(env, key);
   if (!env?.EMAIL || typeof env.EMAIL.send !== "function" || !to.length) {
     return { sent: 0, failed: 0, skipped: true };
   }

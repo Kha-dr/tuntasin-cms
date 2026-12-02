@@ -158,7 +158,7 @@
         : `<p class="msg fail">Akun ${esc(c.email || q.email || "")} tidak ditemukan.${c.order ? "" : " Cek ejaan email, atau tempel Order ID."}</p>`;
       const orders = (c.order && !c.orders.some((o) => o.order_id === c.order.order_id) ? [c.order] : []).concat(c.orders || []);
       const orderRows = orders.length
-        ? `<table><thead><tr><th>Order</th><th>Paket</th><th>Nominal</th><th>Status</th><th>Waktu</th></tr></thead><tbody>${orders.map((o) => `<tr${c.order && o.order_id === c.order.order_id ? ' style="background:#eef4ff"' : ""}><td>${esc(o.order_id)}</td><td>${esc(o.paket || "-")}</td><td>${rp(o.nominal)}</td><td>${statusPill(o.status)}</td><td>${esc(when(o.created_at))}</td></tr>`).join("")}</tbody></table>`
+        ? `<table><thead><tr><th>Order</th><th>Paket</th><th>Nominal</th><th>Status</th><th>Waktu</th><th></th></tr></thead><tbody>${orders.map((o) => `<tr${c.order && o.order_id === c.order.order_id ? ' style="background:#eef4ff"' : ""}><td>${esc(o.order_id)}</td><td>${esc(o.paket || "-")}</td><td>${rp(o.nominal)}</td><td>${statusPill(o.status)}</td><td>${esc(when(o.created_at))}</td><td>${c.user ? `<button type="button" class="btn" data-komp="${esc(o.order_id)}">Kompensasi</button>` : ""}</td></tr>`).join("")}</tbody></table>`
         : '<p class="help">Belum ada transaksi.</p>';
       const sesi = (c.sessions || []).length
         ? `<table><thead><tr><th>Sesi</th><th>Paket</th><th>Status</th><th>Waktu</th></tr></thead><tbody>${c.sessions.map((s) => `<tr><td>${esc(s.id_sesi)}</td><td>${esc(s.id_jenis || "-")}</td><td>${esc(s.status_tryout || "-")}</td><td>${esc(when(s.timestamp))}</td></tr>`).join("")}</tbody></table>`
@@ -174,7 +174,7 @@
       const login = (c.logins || []).length
         ? `<table><thead><tr><th>Masuk</th><th>Terakhir aktif</th></tr></thead><tbody>${c.logins.map((l) => `<tr><td>${esc(when(l.dibuat))}</td><td>${esc(when(l.terakhir))}</td></tr>`).join("")}</tbody></table>`
         : '<p class="help">Tidak ada sesi login aktif.</p>';
-      $("t-out").innerHTML = `<div class="info"><h3>Akun</h3>${akun}</div><div class="info"><h3>Transaksi terakhir</h3>${orderRows}</div><div class="info"><h3>Sesi tryout terakhir</h3>${sesi}</div>`
+      $("t-out").innerHTML = `<div class="info"><h3>Akun</h3>${akun}</div><div class="info"><h3>Transaksi terakhir</h3>${orderRows}</div><div class="info"><h3>Sesi tryout terakhir</h3>${sesi}</div>${c.user ? `<div class="row"><button type="button" class="btn primary" data-komp="${esc(q.orderId || "")}">Beri kompensasi ke akun ini →</button></div>` : ""}`
         + `<div class="info"><h3>Perangkat terdaftar</h3>${perangkat}</div><div class="info"><h3>Riwayat perangkat</h3>${logPerangkat}</div><div class="info"><h3>Login (per perangkat)</h3>${login}</div>`;
     }
 
@@ -207,6 +207,18 @@
       });
     });
 
+    // "Isi ke Kompensasi Akses", the button under the result, or one order's button.
+    function toKompensasi(orderId) {
+      if (!found) return;
+      $("k-email").value = found.email || "";
+      $("k-order").value = orderId || "";
+      show("kompensasi");
+      $("k-quota").focus();
+    }
+    $("t-out").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-komp]");
+      if (b) toKompensasi(b.dataset.komp || found.orderId);
+    });
     $("t-use").addEventListener("click", () => {
       if (!found) return;
       $("k-email").value = found.email || "";

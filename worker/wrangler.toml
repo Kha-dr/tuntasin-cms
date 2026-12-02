@@ -11,10 +11,12 @@ ACCESS_AUD = "8642772473e5f403db87c6858122e9b80fee3348a913cc1bf8580bc48bedad55"
 PAGES_RECONCILE_URL = "https://tuntasin.site/api/internal/reconcile-pending"
 # Public address of the tuntasin-img bucket (R2 custom domain). Blog images are served from here.
 IMG_PUBLIC_URL = "https://img.tuntasin.site"
-# Sender of the notifications to ADMIN_EMAILS (a tuntasin.site address, Email Routing on).
-# ADMIN_EMAILS (comma separated, each a verified Email Routing destination) is a secret:
-#   npx wrangler secret put ADMIN_EMAILS
+# Sender of the notifications (a tuntasin.site address, Email Routing on).
 MAIL_FROM = "noreply@tuntasin.site"
+# Who gets mail: key = ticket tag or DIGEST, value = positions in the ADMIN_EMAILS secret
+# (a JSON array: npx wrangler secret put ADMIN_EMAILS). A missing key uses UMUM.
+#   0, 1 = support   2 = system admin
+EMAIL_ROUTES = { UMUM = [0, 1], PEMBAYARAN = [0, 1], HAPUS-AKUN = [0, 1], DIGEST = [0, 1, 2], ERROR = [2] }
 # Daily [DIGEST] email: "1" = on, anything else = off (the cron still fires and does nothing).
 DIGEST_ENABLED = "0"
 # Monthly cleanup of blog images no app post uses, older than 30 days:
@@ -26,7 +28,7 @@ IMG_PRUNE_ENABLED = "0"
 [triggers]
 crons = ["0 20 19 * *", "0 12 * * *"]
 
-# Notifications to ADMIN_EMAILS (support tickets, daily digest).
+# Notifications per EMAIL_ROUTES (tickets, daily digest).
 [[send_email]]
 name = "EMAIL"
 

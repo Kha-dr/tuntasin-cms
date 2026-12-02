@@ -1,9 +1,9 @@
 // One ticket pipeline for both ways in: email to help@tuntasin.site (source EMAIL) and
 // the CMS Support form (source CMS). It reads the user's state from D1 and mails a
-// context card to ADMIN_EMAILS (docs/OPS_AUTOMATION.md, section 4B).
+// context card to the EMAIL_ROUTES addresses for its tag (docs/OPS_AUTOMATION.md, section 4B).
 import { sendAdminEmail } from "./adminMailer.js";
 
-export const SUPPORT_TAGS = ["PEMBAYARAN", "PINDAH-AKUN", "HAPUS-AKUN", "ERROR", "PROMO-REFERRAL", "UMUM"];
+export const SUPPORT_TAGS = ["PEMBAYARAN", "HAPUS-AKUN", "ERROR", "UMUM"];
 
 const WIB = { timeZone: "Asia/Jakarta" };
 export function fmtWib(value) {
@@ -92,6 +92,6 @@ export function formatSupportTicket(ticket, ctx) {
 export async function submitSupportTicket(env, ticket, { dryRun = false } = {}) {
   const context = await enrichSupportContext(env.DB, ticket);
   const mail = formatSupportTicket(ticket, context);
-  const delivery = dryRun ? { sent: 0, failed: 0, skipped: true, dryRun: true } : await sendAdminEmail(env, mail);
+  const delivery = dryRun ? { sent: 0, failed: 0, skipped: true, dryRun: true } : await sendAdminEmail(env, mail, SUPPORT_TAGS.includes(ticket.tag) ? ticket.tag : "UMUM");
   return { subject: mail.subject, text: mail.text, context, delivery };
 }

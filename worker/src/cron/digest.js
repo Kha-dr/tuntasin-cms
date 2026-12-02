@@ -1,4 +1,4 @@
-// Daily [TUNTASIN][DIGEST] to ADMIN_EMAILS: question reports and payments of the last
+// Daily [TUNTASIN][DIGEST] to EMAIL_ROUTES.DIGEST: question reports and payments of the last
 // 24 hours, plus orders still PENDING after 1 hour (docs/OPS_AUTOMATION.md, 4B-2).
 import { sendAdminEmail } from "../lib/adminMailer.js";
 import { fmtWib } from "../lib/supportPipeline.js";
@@ -57,6 +57,9 @@ export async function buildDailyDigest(db, { nowMs = Date.now() } = {}) {
 
 export async function runDailyDigest(env, { nowMs } = {}) {
   const digest = await buildDailyDigest(env.DB, { nowMs });
-  const delivery = await sendAdminEmail(env, digest);
+  // Nothing new and nothing stuck: no email.
+  const c = digest.counts;
+  if (!c.feedback && !c.paid && !c.pending) return { ...digest, delivery: { sent: 0, failed: 0, skipped: true, empty: true } };
+  const delivery = await sendAdminEmail(env, digest, "DIGEST");
   return { ...digest, delivery };
 }

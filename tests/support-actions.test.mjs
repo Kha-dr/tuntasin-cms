@@ -159,7 +159,7 @@ describe('Inbound email parser', () => {
       subject: '[PINDAH-AKUN] Salah Email / Pindah Akses',
       text: 'Order ID (opsional): ORD-\nEmail Asal (yang ada kuota/pembelian): asal@gmail.com\nEmail Google Tujuan: tujuan@gmail.com\nKeterangan: salah login',
     });
-    assert.equal(move.tag, 'PINDAH-AKUN');
+    assert.equal(move.tag, 'UMUM'); // PINDAH-AKUN is no longer a tag; its fields are still read
     assert.equal(move.email, 'asal@gmail.com');
     assert.equal(move.targetEmail, 'tujuan@gmail.com');
     assert.equal(move.orderId, ''); // the empty "ORD-" placeholder is not an order
@@ -188,6 +188,29 @@ describe('Inbound email parser', () => {
     assert.deepEqual(forwarded, ['a@t.site', 'b@t.site']);
     assert.equal(out.subject, '[TUNTASIN][TIKET][EMAIL][PEMBAYARAN] ORD-9 — user@gmail.com');
     assert.equal(mail.sent.length, 2);
+  });
+  it('routes mail by tag via EMAIL_ROUTES; a missing key uses UMUM', async () => {
+    const env = (mail) => ({ DB: mockD1().binding, EMAIL: mail.binding, ADMIN_EMAILS: '["s1@t.site","s2@t.site","sys@t.site"]', EMAIL_ROUTES: { UMUM: [0, 1], ERROR: [2] } });
+    const send = async (subject) => {
+      const mail = mailbox();
+      const forwarded = [];
+      const raw = `From: user@gmail.com
+
+Subject: ${subject}
+
+Content-Type: text/plain
+
+
+
+halo
+
+`;
+      const headers = new Map([['subject', subject]]);
+      await handleInboundEmail({ from: 'user@gmail.com', headers, raw: new Blob([raw]).stream(), forward: async (to) => forwarded.push(to) }, env(mail));
+      return { forwarded, sent: mail.sent.length };
+    };
+    assert.deepEqual(await send('[ERROR] Gagal #ERR_ABCD12'), { forwarded: ['sys@t.site'], sent: 1 });
+    assert.deepEqual(await send('Tanya paket'), { forwarded: ['s1@t.site', 's2@t.site'], sent: 2 });
   });
 });
 
@@ -221,11 +244,15 @@ describe('Admin mailer and crons', () => {
     const db = mockD1();
     const mail = mailbox();
     const waits = [];
-    const env = { DB: db.binding, EMAIL: mail.binding, ADMIN_EMAILS: 'a@t.site' };
+    const env = { DB: db.binding, EMAIL: mail.binding, ADMIN_EMAILS: 'x@t.site,a@t.site', EMAIL_ROUTES: '{"UMUM":[0],"DIGEST":[1]}' };
     const off = [];
     await worker.scheduled({ cron: DAILY_CRON, scheduledTime: Date.now() }, env, { waitUntil: (p) => off.push(p) });
     assert.equal(off.length, 0); // DIGEST_ENABLED not "1": nothing runs
     env.DIGEST_ENABLED = '1';
+    await worker.scheduled({ cron: DAILY_CRON, scheduledTime: Date.parse('2026-12-02T00:00:00Z') }, env, { waitUntil: (p) => waits.push(p) });
+    await Promise.all(waits);
+    assert.equal(mail.sent.length, 0); // empty day: no email
+    db.sqlite.exec("INSERT INTO t_log_transaksi (order_id, status, nominal, created_at) VALUES ('ORD-P', 'PENDING', 1000, '2026-12-01T10:00:00Z')");
     await worker.scheduled({ cron: DAILY_CRON, scheduledTime: Date.parse('2026-12-02T00:00:00Z') }, env, { waitUntil: (p) => waits.push(p) });
     await Promise.all(waits);
     assert.equal(mail.sent.length, 1);

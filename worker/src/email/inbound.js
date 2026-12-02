@@ -1,5 +1,5 @@
 // Email Worker for help@tuntasin.site: forwards the original email (attachments and
-// Reply-To intact) to every ADMIN_EMAILS address, then mails a D1 context card through
+// Reply-To intact) to the EMAIL_ROUTES addresses for its tag, then mails a D1 context card through
 // the shared ticket pipeline. Emails that do not follow an app template become [UMUM].
 import PostalMime from "postal-mime";
 import { adminEmails } from "../lib/adminMailer.js";
@@ -24,7 +24,7 @@ export function parseTicketEmail({ from, subject, text }) {
   const all = `${subj}\n${body}`;
 
   let tag = "UMUM";
-  const bracket = subj.match(/\[(PEMBAYARAN|PINDAH-AKUN|HAPUS-AKUN|ERROR|PROMO-REFERRAL)\]/i);
+  const bracket = subj.match(/\[(PEMBAYARAN|HAPUS-AKUN|ERROR)\]/i);
   if (bracket) tag = bracket[1].toUpperCase();
   else if (/Permohonan Penghapusan Akun TuntasIn/i.test(subj)) tag = "HAPUS-AKUN";
 
@@ -44,7 +44,10 @@ export function parseTicketEmail({ from, subject, text }) {
 
 export async function handleInboundEmail(message, env) {
   // Forward first: the original email must reach the team even if parsing fails.
-  for (const addr of adminEmails(env)) {
+  // The subject header alone decides the tag, and so who gets it (EMAIL_ROUTES).
+  const subject = String(message.headers?.get?.("subject") || "");
+  const tag = parseTicketEmail({ from: message.from, subject, text: "" }).tag;
+  for (const addr of adminEmails(env, tag)) {
     try {
       await message.forward(addr);
     } catch (e) {
