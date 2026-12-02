@@ -21,6 +21,9 @@ CREATE TABLE t_user_perangkat (email TEXT NOT NULL, device_id TEXT NOT NULL, lab
 CREATE TABLE t_feedback_soal (id INTEGER PRIMARY KEY AUTOINCREMENT, id_sesi TEXT, id_soal INTEGER, email TEXT, feedback TEXT, timestamp TEXT,
   UNIQUE(id_sesi, id_soal, email));
 CREATE TABLE t_bank_soal (id INTEGER PRIMARY KEY, kategori TEXT);
+CREATE TABLE t_user_sesi (token TEXT PRIMARY KEY, email TEXT NOT NULL, dibuat TEXT NOT NULL, terakhir TEXT NOT NULL);
+CREATE TABLE t_log_perangkat (email TEXT NOT NULL, device_id TEXT NOT NULL, aksi TEXT NOT NULL, hari TEXT NOT NULL, waktu TEXT NOT NULL,
+  PRIMARY KEY (email, device_id, aksi, hari));
 `;
 
 function mockD1() {
@@ -78,6 +81,8 @@ describe('Support routes', () => {
         VALUES ('ORD-1', 'u@x.com', 'PKG_TEMPUR', 49000, 'PENDING', '{"resultCode":"01"}', '2026-12-01T10:00:00Z');
       INSERT INTO t_riwayat_tryout (id_sesi, email, id_jenis, status_tryout, timestamp) VALUES ('S1', 'u@x.com', 'SKD', 'Sedang', '2026-12-01T11:00:00Z');
       INSERT INTO t_user_perangkat (email, device_id, dibuat, terakhir) VALUES ('u@x.com', 'd1', 'x', 'x');
+      INSERT INTO t_log_perangkat (email, device_id, aksi, hari, waktu) VALUES ('u@x.com', 'd9', 'tolak_mulai', '2026-12-01', '2026-12-01T09:00:00Z');
+      INSERT INTO t_user_sesi (token, email, dibuat, terakhir) VALUES ('secret', 'u@x.com', '2026-12-01T08:00:00Z', '2026-12-01T09:00:00Z');
     `);
   });
 
@@ -95,6 +100,9 @@ describe('Support routes', () => {
     assert.equal(r.status, 200);
     assert.equal(r.json.result.subject, '[TUNTASIN][TIKET][CMS][PEMBAYARAN] ORD-1 — u@x.com');
     assert.match(r.json.result.text, /Kuota 2 .*Perangkat: 1/);
+    assert.equal(r.json.result.context.deviceList[0].device_id, 'd1');
+    assert.equal(r.json.result.context.deviceLog[0].aksi, 'tolak_mulai');
+    assert.deepEqual(Object.keys(r.json.result.context.logins[0]).sort(), ['dibuat', 'terakhir']); // no token
     assert.match(r.json.result.text, /Ref: #ERR_A1B2C3D4/);
     assert.match(r.json.result.text, /ORD-1 \| Paket: PKG_TEMPUR \| Rp49\.000 \| Status: PENDING/);
     assert.equal(mail.sent.length, 2);

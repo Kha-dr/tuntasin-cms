@@ -18,14 +18,22 @@ const rupiah = (n) => `Rp${Number(n || 0).toLocaleString("id-ID")}`;
 
 /** Account, orders, last sessions and device count for one email (all optional). */
 export async function enrichSupportContext(db, { email, orderId, errorId } = {}) {
-  const ctx = { email: email || null, errorId: errorId || null, user: null, order: null, orders: [], sessions: [], devices: 0 };
+  const ctx = { email: email || null, errorId: errorId || null, user: null, order: null, orders: [], sessions: [], devices: 0, deviceList: [], deviceLog: [], logins: [] };
+  if (orderId) {
+    ctx.order = await db
+      .prepare("SELECT order_id, email, paket, nominal, status, created_at FROM t_log_transaksi WHERE order_id = ?")
+      .bind(orderId)
+      .first();
+    // Only an order id given: look up the account that placed it.
+    if (!email && ctx.order && ctx.order.email) email = ctx.email = ctx.order.email;
+  }
   if (email) {
     ctx.user = await db
       .prepare("SELECT email, sisa_kuota, batas_waktu, dibekukan FROM t_users WHERE email = ?")
       .bind(email)
       .first();
     const orders = await db
-      .prepare("SELECT order_id, paket, nominal, status, created_at FROM t_log_transaksi WHERE email = ? ORDER BY created_at DESC LIMIT 3")
+      .prepare("SELECT order_id, paket, nominal, status, created_at FROM t_log_transaksi WHERE email = ? ORDER BY created_at DESC LIMIT 5")
       .bind(email)
       .all();
     ctx.orders = orders.results || [];
@@ -34,14 +42,16 @@ export async function enrichSupportContext(db, { email, orderId, errorId } = {})
       .bind(email)
       .all();
     ctx.sessions = sessions.results || [];
-    const dev = await db.prepare("SELECT COUNT(*) AS n FROM t_user_perangkat WHERE email = ?").bind(email).first();
-    ctx.devices = Number((dev && dev.n) || 0);
-  }
-  if (orderId) {
-    ctx.order = await db
-      .prepare("SELECT order_id, email, paket, nominal, status, created_at FROM t_log_transaksi WHERE order_id = ?")
-      .bind(orderId)
-      .first();
+    ctx.deviceList =
+      (await db.prepare("SELECT device_id, label, dibuat, terakhir FROM t_user_perangkat WHERE email = ? ORDER BY terakhir DESC").bind(email).all())
+        .results || [];
+    ctx.devices = ctx.deviceList.length;
+    // Device events (registered, refused, removed) and login sessions; the login token itself is never read.
+    ctx.deviceLog =
+      (await db.prepare("SELECT device_id, aksi, hari, waktu FROM t_log_perangkat WHERE email = ? ORDER BY waktu DESC LIMIT 15").bind(email).all())
+        .results || [];
+    ctx.logins =
+      (await db.prepare("SELECT dibuat, terakhir FROM t_user_sesi WHERE email = ? ORDER BY terakhir DESC LIMIT 5").bind(email).all()).results || [];
   }
   return ctx;
 }

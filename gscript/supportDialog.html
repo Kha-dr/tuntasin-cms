@@ -33,6 +33,18 @@
     .msg.ok { color: var(--green); } .msg.fail { color: var(--red); }
     .card { margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 12px/1.6 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
     .help { color: var(--muted); font-size: 11px; margin-top: 3px; }
+    .info { margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+    .info h3 { font-size: 13px; margin: 0 0 8px; }
+    .info dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; margin: 0; }
+    .info dt { color: var(--muted); }
+    .info dd { margin: 0; overflow-wrap: anywhere; }
+    .info table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .info th, .info td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .info th { color: var(--muted); font-weight: 600; }
+    .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--bg); border: 1px solid var(--line); }
+    .pill.ok { color: var(--green); border-color: #bbf7d0; background: #f0fdf4; }
+    .pill.bad { color: var(--red); border-color: #fecaca; background: #fef2f2; }
+    .pill.wait { color: #b45309; border-color: #fde68a; background: var(--amber-soft); }
     footer { display: flex; padding: 10px 20px; border-top: 1px solid var(--line); background: var(--surface); }
     .spacer { flex: 1; }
     @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
@@ -41,29 +53,19 @@
 
 <body>
   <header role="tablist" aria-label="Support">
-    <button type="button" class="tab" role="tab" data-tab="tiket">Kirim / Cek Tiket</button>
+    <button type="button" class="tab" role="tab" data-tab="tiket">Cek Akun</button>
     <button type="button" class="tab" role="tab" data-tab="kompensasi">Kompensasi Akses</button>
     <button type="button" class="tab" role="tab" data-tab="rekon">Rekonsiliasi Pembayaran</button>
   </header>
   <main>
     <section id="tab-tiket" hidden>
-      <h2>Kirim / Cek Tiket</h2>
-      <p class="lead">Untuk kasus yang tidak lewat email help@tuntasin.site. <b>Cek konteks</b> hanya menampilkan data akun. <b>Kirim tiket</b> juga mengirim ringkasan ke semua email pengelola.</p>
-      <div class="grid">
-        <div><label for="t-tag">Kategori</label><select id="t-tag">
-          <option value="PEMBAYARAN">Pembayaran</option><option value="PINDAH-AKUN">Pindah akun</option><option value="ERROR">Error</option>
-          <option value="PROMO-REFERRAL">Promo / referral</option><option value="UMUM">Umum</option></select></div>
-        <div><label for="t-email">Email akun</label><input id="t-email" type="email" autocomplete="off"></div>
-        <div><label for="t-order">Order ID</label><input id="t-order" placeholder="ORD-…"></div>
-        <div><label for="t-err">Kode referensi error</label><input id="t-err" placeholder="#ERR_… (opsional)"></div>
-        <div><label for="t-target">Email tujuan</label><input id="t-target" type="email" placeholder="opsional"></div>
-        <div><label for="t-promo">Kode promo / referral</label><input id="t-promo"></div>
-        <div class="full"><label for="t-page">Halaman</label><input id="t-page" placeholder="opsional, mis. /payment"></div>
-        <div class="full"><label for="t-notes">Isi pesan</label><textarea id="t-notes"></textarea></div>
-      </div>
-      <div class="row"><button type="button" class="btn" id="t-check">Cek konteks</button><button type="button" class="btn primary" id="t-send">Kirim tiket</button></div>
+      <h2>Cek Akun</h2>
+      <p class="lead">Tempel apa saja dari laporan pengguna: email, Order ID (ORD-…), atau isi emailnya. Semua data akun untuk menentukan kompensasi ditampilkan di sini. Tidak ada yang diubah atau dikirim.</p>
+      <label for="t-input">Email / Order ID / isi laporan</label>
+      <textarea id="t-input" placeholder="mis. user@gmail.com, ORD-20261201-991, atau tempel isi email pengguna"></textarea>
+      <div class="row"><button type="button" class="btn primary" id="t-check">Cek</button><button type="button" class="btn" id="t-use" hidden>Isi ke Kompensasi Akses</button></div>
       <div class="msg" id="t-msg" role="status" aria-live="polite"></div>
-      <div class="card" id="t-card" hidden></div>
+      <div id="t-out"></div>
     </section>
 
     <section id="tab-kompensasi" hidden>
@@ -110,8 +112,9 @@
     });
 
     // Prefill from the selected row (sheet) or the link (?email=&order=).
-    ["t-email", "k-email"].forEach((id) => ($(id).value = PREFILL.email || ""));
-    ["t-order", "k-order"].forEach((id) => ($(id).value = PREFILL.orderId || ""));
+    $("k-email").value = PREFILL.email || "";
+    $("k-order").value = PREFILL.orderId || "";
+    $("t-input").value = [PREFILL.email, PREFILL.orderId].filter(Boolean).join(" ");
     show(PREFILL.tab || "tiket");
 
     // Two clicks for anything that changes an account.
@@ -128,35 +131,95 @@
       try { await fn(); } finally { btn.disabled = false; }
     }
 
-    const ticket = () => ({ tag: $("t-tag").value, email: val("t-email"), targetEmail: val("t-target"), orderId: val("t-order"), errorId: val("t-err"), promoCode: val("t-promo"), pageUrl: val("t-page"), notes: val("t-notes") });
-    const showCard = (id, text) => { $(id).textContent = text; $(id).hidden = !text; };
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+    const when = (v) => { const t = Date.parse(v || ""); return Number.isNaN(t) ? (v || "-") : new Date(t).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " WIB"; };
+    const rp = (n) => `Rp${Number(n || 0).toLocaleString("id-ID")}`;
+    const statusPill = (s) => `<span class="pill ${s === "SUCCESS" ? "ok" : s === "PENDING" ? "wait" : "bad"}">${esc(s || "-")}</span>`;
 
-    $("t-check").addEventListener("click", () => busy($("t-check"), async () => {
+    // Reads whatever was pasted: the first email, ORD-… and #ERR_… / Kode Referensi.
+    function readInput(text) {
+      const email = (text.match(/[^@\s<>"',;:]+@[^@\s<>"',;:]+\.[a-z]{2,}/i) || [""])[0].toLowerCase();
+      const orderId = (text.match(/ORD-[A-Za-z0-9][A-Za-z0-9-]*/) || [""])[0];
+      const err = text.match(/#?ERR_([A-Za-z0-9]{4,16})/) || text.match(/Kode Referensi\s*:\s*#?([A-Za-z0-9]{4,16})/i);
+      return { email, orderId, errorId: err ? err[1] : "" };
+    }
+
+    let found = null;
+    function renderAccount(c, q) {
+      const u = c.user;
+      const left = u && u.batas_waktu ? Date.parse(u.batas_waktu) - Date.now() : NaN;
+      const access = !u || !u.batas_waktu ? "Tidak ada masa akses" : left > 0 ? `Aktif sampai ${when(u.batas_waktu)} (${Math.ceil(left / 86400000)} hari lagi)` : `Habis sejak ${when(u.batas_waktu)}`;
+      const akun = u
+        ? `<dl><dt>Email</dt><dd>${esc(u.email)}</dd><dt>Sisa kuota</dt><dd><b>${Number(u.sisa_kuota || 0)}</b> tryout</dd><dt>Masa akses</dt><dd>${esc(access)}</dd>
+           <dt>Status akun</dt><dd>${u.dibekukan ? '<span class="pill bad">Dibekukan</span>' : '<span class="pill ok">Aktif</span>'}
+             <button type="button" class="btn${u.dibekukan ? "" : " warn"}" id="t-freeze" data-frozen="${u.dibekukan ? 1 : 0}" style="margin-left:8px;min-height:28px;padding:3px 10px">${u.dibekukan ? "Aktifkan lagi" : "Bekukan akun"}</button>
+             <div class="help">Akun beku tetap bisa masuk, tapi tidak bisa memulai tryout atau membuka pembahasan.</div></dd><dt>Perangkat terdaftar</dt><dd>${c.devices}</dd>
+           ${q.errorId ? `<dt>Kode error</dt><dd>#ERR_${esc(q.errorId)} (cari di inbox pengelola)</dd>` : ""}</dl>`
+        : `<p class="msg fail">Akun ${esc(c.email || q.email || "")} tidak ditemukan.${c.order ? "" : " Cek ejaan email, atau tempel Order ID."}</p>`;
+      const orders = (c.order && !c.orders.some((o) => o.order_id === c.order.order_id) ? [c.order] : []).concat(c.orders || []);
+      const orderRows = orders.length
+        ? `<table><thead><tr><th>Order</th><th>Paket</th><th>Nominal</th><th>Status</th><th>Waktu</th></tr></thead><tbody>${orders.map((o) => `<tr${c.order && o.order_id === c.order.order_id ? ' style="background:#eef4ff"' : ""}><td>${esc(o.order_id)}</td><td>${esc(o.paket || "-")}</td><td>${rp(o.nominal)}</td><td>${statusPill(o.status)}</td><td>${esc(when(o.created_at))}</td></tr>`).join("")}</tbody></table>`
+        : '<p class="help">Belum ada transaksi.</p>';
+      const sesi = (c.sessions || []).length
+        ? `<table><thead><tr><th>Sesi</th><th>Paket</th><th>Status</th><th>Waktu</th></tr></thead><tbody>${c.sessions.map((s) => `<tr><td>${esc(s.id_sesi)}</td><td>${esc(s.id_jenis || "-")}</td><td>${esc(s.status_tryout || "-")}</td><td>${esc(when(s.timestamp))}</td></tr>`).join("")}</tbody></table>`
+        : '<p class="help">Belum ada sesi tryout.</p>';
+      const AKSI = { daftar: "Terdaftar", hapus: "Dihapus pemilik", tolak_mulai: "Ditolak saat mulai tryout", tolak_review: "Ditolak saat buka pembahasan", tolak_hapus: "Ditolak saat hapus perangkat", tolak_keluar: "Ditolak saat keluarkan perangkat lain" };
+      const shortId = (d) => (String(d || "").length > 10 ? `${String(d).slice(0, 8)}…` : esc(d));
+      const perangkat = (c.deviceList || []).length
+        ? `<table><thead><tr><th>Perangkat</th><th>ID</th><th>Terdaftar</th><th>Terakhir dipakai</th></tr></thead><tbody>${c.deviceList.map((d) => `<tr><td>${esc(d.label || "-")}</td><td title="${esc(d.device_id)}">${shortId(d.device_id)}</td><td>${esc(when(d.dibuat))}</td><td>${esc(when(d.terakhir))}</td></tr>`).join("")}</tbody></table>`
+        : '<p class="help">Belum ada perangkat terdaftar.</p>';
+      const logPerangkat = (c.deviceLog || []).length
+        ? `<table><thead><tr><th>Waktu</th><th>Kejadian</th><th>Perangkat</th></tr></thead><tbody>${c.deviceLog.map((l) => `<tr><td>${esc(when(l.waktu))}</td><td>${l.aksi.indexOf("tolak") === 0 ? `<span class="pill bad">${esc(AKSI[l.aksi] || l.aksi)}</span>` : esc(AKSI[l.aksi] || l.aksi)}</td><td title="${esc(l.device_id)}">${shortId(l.device_id)}</td></tr>`).join("")}</tbody></table>`
+        : '<p class="help">Tidak ada kejadian perangkat yang tersimpan (riwayat lama dihapus otomatis).</p>';
+      const login = (c.logins || []).length
+        ? `<table><thead><tr><th>Masuk</th><th>Terakhir aktif</th></tr></thead><tbody>${c.logins.map((l) => `<tr><td>${esc(when(l.dibuat))}</td><td>${esc(when(l.terakhir))}</td></tr>`).join("")}</tbody></table>`
+        : '<p class="help">Tidak ada sesi login aktif.</p>';
+      $("t-out").innerHTML = `<div class="info"><h3>Akun</h3>${akun}</div><div class="info"><h3>Transaksi terakhir</h3>${orderRows}</div><div class="info"><h3>Sesi tryout terakhir</h3>${sesi}</div>`
+        + `<div class="info"><h3>Perangkat terdaftar</h3>${perangkat}</div><div class="info"><h3>Riwayat perangkat</h3>${logPerangkat}</div><div class="info"><h3>Login (per perangkat)</h3>${login}</div>`;
+    }
+
+    $("t-check").addEventListener("click", () => busy($("t-check"), () => check()));
+    async function check(after) {
+      const q = readInput($("t-input").value);
+      if (!q.email && !q.orderId) { say("t-msg", "Tidak ada email atau Order ID (ORD-…) di isian.", "fail"); return; }
       say("t-msg", "Mengambil data akun…");
-      try { const r = await run("runSupportIntake", ticket(), true); showCard("t-card", `${r.subject}\n\n${r.text}`); say("t-msg", ""); }
-      catch (e) { say("t-msg", e.message, "fail"); }
-    }));
-    $("t-send").addEventListener("click", () => {
-      if (!armed($("t-send"), "Kirim tiket")) return;
-      busy($("t-send"), async () => {
-        say("t-msg", "Mengirim…");
+      try {
+        const r = await run("runSupportIntake", { email: q.email, orderId: q.orderId, errorId: q.errorId, tag: "UMUM" }, true);
+        found = { email: (r.context.user && r.context.user.email) || r.context.email || q.email, orderId: q.orderId };
+        renderAccount(r.context, q);
+        $("t-use").hidden = !(r.context.user);
+        say("t-msg", after ? after[0] : "", after ? after[1] : "");
+      } catch (e) { say("t-msg", e.message, "fail"); $("t-out").innerHTML = ""; $("t-use").hidden = true; }
+    }
+    // Freeze / unfreeze from the account card: two clicks, then the card reloads.
+    $("t-out").addEventListener("click", (e) => {
+      const b = e.target.closest("#t-freeze");
+      if (!b || !found) return;
+      const freeze = b.dataset.frozen !== "1";
+      const label = freeze ? "Bekukan akun" : "Aktifkan lagi";
+      if (!armed(b, label)) return;
+      busy(b, async () => {
+        say("t-msg", freeze ? "Membekukan…" : "Mengaktifkan…");
         try {
-          const r = await run("runSupportIntake", ticket(), false);
-          showCard("t-card", `${r.subject}\n\n${r.text}`);
-          const d = r.delivery || {};
-          say("t-msg", d.skipped ? "Tiket dibuat, tapi email pengelola belum diatur di Worker (ADMIN_EMAILS). Tercatat di Log Perubahan." : `Terkirim ke ${d.sent} email pengelola${d.failed ? `, ${d.failed} gagal` : ""}.`, d.skipped || d.failed ? "fail" : "ok");
-        } catch (e) { say("t-msg", e.message, "fail"); }
+          await run("setAccountFrozenByEmail", found.email, freeze);
+          await check([freeze ? "Akun dibekukan. Tercatat di Log Perubahan." : "Akun aktif lagi. Tercatat di Log Perubahan.", "ok"]);
+        } catch (err) { say("t-msg", err.message, "fail"); }
       });
     });
 
-    const accountCard = async (email, cardId) => {
-      const r = await run("runSupportIntake", { email, tag: "UMUM" }, true);
-      return r.text.split("\n").filter((l) => /^(Profil D1|Order D1|Sesi Akhir)/.test(l)).join("\n");
-    };
-    $("k-check").addEventListener("click", () => busy($("k-check"), async () => {
-      try { showCard("k-card", `${val("k-email")}\n${await accountCard(val("k-email"))}`); say("k-msg", ""); }
-      catch (e) { say("k-msg", e.message, "fail"); }
-    }));
+    $("t-use").addEventListener("click", () => {
+      if (!found) return;
+      $("k-email").value = found.email || "";
+      $("k-order").value = found.orderId || "";
+      show("kompensasi");
+      $("k-quota").focus();
+    });
+
+    $("k-check").addEventListener("click", () => {
+      $("t-input").value = [val("k-email"), val("k-order")].filter(Boolean).join(" ");
+      show("tiket");
+      $("t-check").click();
+    });
     $("k-go").addEventListener("click", () => {
       if (!armed($("k-go"), "Beri kompensasi")) return;
       busy($("k-go"), async () => {

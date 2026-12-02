@@ -260,6 +260,23 @@ function supportRun_(action, key, detail, fn) {
   }
 }
 
+/** Support → Cek Akun: freezes or unfreezes by email; keeps the Akun Mencurigakan row in step. */
+function setAccountFrozenByEmail(email, frozen) {
+  email = String(email || "").trim().toLowerCase();
+  if (!email) throw new Error("Email kosong.");
+  return supportRun_(frozen ? "bekukan akun" : "aktifkan akun", email, "", () => {
+    setAccountFrozen_(email, frozen);
+    const sh = getTab_(SpreadsheetApp.getActiveSpreadsheet(), "akun_mencurigakan");
+    if (sh && lastDataRow_(sh) >= 2) {
+      const t = readTable_(sh);
+      const row = t.rows.find((r) => String(r.email).trim().toLowerCase() === email);
+      const col = t.headers.indexOf("dibekukan");
+      if (row && col !== -1) sh.getRange(row._row, col + 1).setValue(frozen ? 1 : 0);
+    }
+    return { result: { email: email, frozen: !!frozen } };
+  });
+}
+
 /** dryRun true: only reads the context (nothing is mailed). */
 function runSupportIntake(ticket, dryRun) {
   const t = Object.assign({}, ticket, { dryRun: !!dryRun });
