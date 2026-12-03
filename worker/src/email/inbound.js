@@ -42,11 +42,29 @@ export function parseTicketEmail({ from, subject, text }) {
   return { tag, email, sender, targetEmail, orderId, errorId, promoCode, pageUrl, notes: notes.slice(0, 2000) };
 }
 
+/** SENDER_ROUTES maps a sender domain (and its subdomains) to an EMAIL_ROUTES key, e.g. duitku.com -> DUITKU. */
+export function partnerTag(env, senders) {
+  let map = env?.SENDER_ROUTES;
+  if (typeof map === "string") try { map = JSON.parse(map); } catch { map = null; }
+  if (!map || typeof map !== "object") return "";
+  for (const s of senders) {
+    const domain = (String(s || "").match(/@([^\s>"]+)/) || [])[1]?.toLowerCase();
+    if (!domain) continue;
+    for (const [d, key] of Object.entries(map)) {
+      const dd = d.toLowerCase();
+      if (domain === dd || domain.endsWith(`.${dd}`)) return String(key).toUpperCase();
+    }
+  }
+  return "";
+}
+
 export async function handleInboundEmail(message, env) {
   // Forward first: the original email must reach the team even if parsing fails.
   // The subject header alone decides the tag, and so who gets it (EMAIL_ROUTES).
   const subject = String(message.headers?.get?.("subject") || "");
-  const tag = parseTicketEmail({ from: message.from, subject, text: "" }).tag;
+  // A partner such as Duitku (SENDER_ROUTES, by sender domain) is only forwarded: no ticket card.
+  const partner = partnerTag(env, [message.from, message.headers?.get?.("from")]);
+  const tag = partner || parseTicketEmail({ from: message.from, subject, text: "" }).tag;
   for (const addr of adminEmails(env, tag)) {
     try {
       await message.forward(addr);
@@ -54,6 +72,7 @@ export async function handleInboundEmail(message, env) {
       console.error(`forward to ${addr} failed: ${e && e.message}`);
     }
   }
+  if (partner) return { partner, forwarded: true };
   try {
     const raw = await new Response(message.raw).arrayBuffer();
     const parsed = await PostalMime.parse(raw);

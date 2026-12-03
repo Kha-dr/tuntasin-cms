@@ -215,6 +215,18 @@ halo
     assert.deepEqual(await send('[ERROR] Gagal #ERR_ABCD12'), { forwarded: ['sys@t.site'], sent: 1 });
     assert.deepEqual(await send('Tanya paket'), { forwarded: ['s1@t.site', 's2@t.site'], sent: 2 });
   });
+  it('forwards partner mail (SENDER_ROUTES) to its route without a ticket card', async () => {
+    const mail = mailbox();
+    const forwarded = [];
+    const raw = 'From: Duitku <support@mail.duitku.com>\r\nSubject: Settlement\r\nContent-Type: text/plain\r\n\r\nhalo\r\n';
+    const out = await handleInboundEmail(
+      { from: 'bounce@mail.duitku.com', headers: new Map([['subject', 'Settlement']]), raw: new Blob([raw]).stream(), forward: async (to) => forwarded.push(to) },
+      { DB: mockD1().binding, EMAIL: mail.binding, ADMIN_EMAILS: '["s@t.site","sys@t.site"]', EMAIL_ROUTES: { UMUM: [0], DUITKU: [1] }, SENDER_ROUTES: { 'duitku.com': 'DUITKU' } },
+    );
+    assert.deepEqual(out, { partner: 'DUITKU', forwarded: true });
+    assert.deepEqual(forwarded, ['sys@t.site']);
+    assert.equal(mail.sent.length, 0);
+  });
 });
 
 describe('Admin mailer and crons', () => {

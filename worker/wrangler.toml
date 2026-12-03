@@ -16,12 +16,33 @@ MAIL_FROM = "noreply@tuntasin.site"
 # Who gets mail: key = ticket tag or DIGEST, value = positions in the ADMIN_EMAILS secret
 # (a JSON array: npx wrangler secret put ADMIN_EMAILS). A missing key uses UMUM.
 #   0, 1 = support   2 = system admin
-EMAIL_ROUTES = { UMUM = [0, 1], PEMBAYARAN = [0, 1], HAPUS-AKUN = [0, 1], DIGEST = [0, 1, 2], ERROR = [2] }
+# DUITKU: mail from Duitku (see SENDER_ROUTES).
+EMAIL_ROUTES = { UMUM = [
+  0,
+  1,
+], PEMBAYARAN = [
+  0,
+  1,
+], HAPUS-AKUN = [
+  0,
+  1,
+], DIGEST = [
+  0,
+  1,
+  2,
+], ERROR = [
+  2,
+], DUITKU = [
+  2,
+] }
+# Mail from these sender domains (and subdomains) is only forwarded, to EMAIL_ROUTES[key]:
+# no ticket card, since it is not a user report.
+SENDER_ROUTES = { "duitku.com" = "DUITKU" }
 # Daily [DIGEST] email: "1" = on, anything else = off (the cron still fires and does nothing).
-DIGEST_ENABLED = "0"
+DIGEST_ENABLED = "1"
 # Monthly cleanup of blog images no app post uses, older than 30 days:
 # "1" = delete, "dry" = only log (npx wrangler tail), anything else = off.
-IMG_PRUNE_ENABLED = "0"
+IMG_PRUNE_ENABLED = "1"
 
 # Scheduled Cron: monthly housekeeping at 03:00 WIB on the 20th (20:00 UTC on the 19th),
 # and the daily [DIGEST] email at 19:00 WIB (12:00 UTC). index.js tells them apart by cron.
