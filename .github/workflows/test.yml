@@ -27,6 +27,11 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: "24"
+          cache: npm
+
+      # postal-mime (the Email Worker's parser) is the one dependency.
+      - name: Install dependencies
+        run: npm ci
 
       - name: Run CMS & Worker cron tests
         run: npm test
