@@ -196,6 +196,8 @@ function doPost(e) {
         }
         if (rule.blocked.includes(h)) return "";
         const v = row[h];
+        // A new paket without fixed_questions is a fixed set.
+        if (h === "fixed_questions" && body.sheet === "t_blueprint_ujian" && (v === undefined || v === null || v === "")) return 1;
         return v === undefined || v === null ? "" : v;
       }),
     );

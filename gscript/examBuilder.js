@@ -63,7 +63,7 @@ function getExamBuilderData() {
 			subscriber_only: s(r.subscriber_only) === '1',
 			free_trial: s(r.free_trial) === '1',
 			new: s(r.new) === '1',
-			fixed_questions: s(r.fixed_questions) === '1',
+			fixed_questions: s(r.fixed_questions) === '1' || s(r.fixed_questions) === '',
 			hapus: isTruthyFlag_(r.hapus),
 			segera_hadir: s(r.segera_hadir) === '1',
 			sections: sectionsOf(s(r.id_jenis))

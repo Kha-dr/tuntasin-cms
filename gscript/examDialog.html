@@ -398,7 +398,7 @@
 
     function blank(id = "", sections) {
       return { original_id: null, id_jenis: id, nama_ujian: "", durasi_menit: "", deskripsi: "", status_aktif: false,
-        segera_hadir: false, free_trial: false, featured: false, new: false, subscriber_only: false, fixed_questions: false,
+        segera_hadir: false, free_trial: false, featured: false, new: false, subscriber_only: false, fixed_questions: true,
         sections: sections && sections.length ? sections : [{ kategori: "", jumlah: "", kesulitan: "100%:1-10", skoring: "MUTLAK:5:0", budget_detik: "" }] };
     }
 
