@@ -12,7 +12,7 @@ const PUBLISH_TABLES = [
   { id: "t_referral_config", label: "Aturan Referral", inApp: "langsung" },
   { id: "t_blogs", label: "Blog", inApp: "paling lama 7 hari untuk yang sudah login" },
   { id: "t_sla", label: "Janji Layanan", inApp: "paling lama 1 jam" },
-  { id: "t_archetype_rules", label: "Aturan Profil", inApp: "paling lama 24 jam" },
+  { id: "t_archetype_rules", label: "Aturan Profil Performa", inApp: "paling lama 24 jam" },
   { id: "t_insight_rules", label: "Aturan Insight", inApp: "paling lama 24 jam" },
 ];
 

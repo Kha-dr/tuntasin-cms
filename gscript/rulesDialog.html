@@ -78,7 +78,7 @@
 
 <body>
   <header role="tablist" aria-label="Jenis Aturan">
-    <button type="button" class="tab" role="tab" data-kind="archetype">Aturan Profil</button>
+    <button type="button" class="tab" role="tab" data-kind="archetype">Aturan Profil Performa</button>
     <button type="button" class="tab" role="tab" data-kind="insight">Aturan Insight</button>
     <span class="spacer"></span>
     <button type="button" class="btn" id="copyChat" title="Salin tabel aturan untuk dibahas di ChatGPT atau Gemini">Salin untuk chatbot</button>
@@ -455,7 +455,7 @@
 
     function buildChatbotTable() {
       const rows = data[kind] || [];
-      const title = kind === "archetype" ? "Aturan Profil (t_archetype_rules)" : "Aturan Insight (t_insight_rules)";
+      const title = kind === "archetype" ? "Aturan Profil Performa (t_archetype_rules)" : "Aturan Insight (t_insight_rules)";
       const cols = rows.length ? Object.keys(rows[0]).filter((c) => c.charAt(0) !== "_") : [];
       const header = `| ${cols.join(" | ")} |`;
       const sep = `| ${cols.map(() => "---").join(" | ")} |`;
