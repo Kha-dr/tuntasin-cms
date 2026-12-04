@@ -181,16 +181,22 @@ describe('Inbound email parser', () => {
     assert.equal(free.notes, 'akun saya kenapa');
   });
 
-  it('forwards the original to every admin and sends a context card', async () => {
+  it('sends one card with the original to every admin', async () => {
     const db = mockD1();
     const mail = mailbox();
     const forwarded = [];
     const raw = 'From: user@gmail.com\r\nTo: help@tuntasin.site\r\nSubject: [PEMBAYARAN] Kendala Order ORD-9\r\nContent-Type: text/plain\r\n\r\nOrder ID: ORD-9\r\nEmail Akun: user@gmail.com\r\nKendala: belum aktif\r\n';
     const message = { from: 'user@gmail.com', raw: new Blob([raw]).stream(), forward: async (to) => forwarded.push(to) };
     const out = await handleInboundEmail(message, { DB: db.binding, EMAIL: mail.binding, ADMIN_EMAILS: 'a@t.site,b@t.site' });
-    assert.deepEqual(forwarded, ['a@t.site', 'b@t.site']);
+    assert.deepEqual(forwarded, []); // one email: the card carries the original
     assert.equal(out.subject, '[TuntasIn] Pembayaran: user@gmail.com (ORD-9)');
     assert.equal(mail.sent.length, 2);
+    assert.match(out.text, /EMAIL ASLI/);
+    assert.match(out.text, /Kendala: belum aktif/);
+    const mime = mail.sent[0].raw;
+    assert.match(mime, /Reply-To: user@gmail.com/);
+    assert.match(mime, /multipart\/mixed/);
+    assert.match(mime, /filename="email-asli.eml"/);
   });
   it('routes mail by tag via EMAIL_ROUTES; a missing key uses UMUM', async () => {
     const env = (mail) => ({ DB: mockD1().binding, EMAIL: mail.binding, ADMIN_EMAILS: '["s1@t.site","s2@t.site","sys@t.site"]', EMAIL_ROUTES: { UMUM: [0, 1], ERROR: [2] } });
@@ -212,8 +218,8 @@ halo
       await handleInboundEmail({ from: 'user@gmail.com', headers, raw: new Blob([raw]).stream(), forward: async (to) => forwarded.push(to) }, env(mail));
       return { forwarded, sent: mail.sent.length };
     };
-    assert.deepEqual(await send('[ERROR] Gagal #ERR_ABCD12'), { forwarded: ['sys@t.site'], sent: 1 });
-    assert.deepEqual(await send('Tanya paket'), { forwarded: ['s1@t.site', 's2@t.site'], sent: 2 });
+    assert.deepEqual(await send('[ERROR] Gagal #ERR_ABCD12'), { forwarded: [], sent: 1 });
+    assert.deepEqual(await send('Tanya paket'), { forwarded: [], sent: 2 });
   });
   it('forwards partner mail (SENDER_ROUTES) to its route without a ticket card', async () => {
     const mail = mailbox();

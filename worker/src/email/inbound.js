@@ -1,6 +1,5 @@
-// Email Worker for help@tuntasin.site: forwards the original email (attachments and
-// Reply-To intact) to the EMAIL_ROUTES addresses for its tag, then mails a D1 context card through
-// the shared ticket pipeline. Emails that do not follow an app template become [UMUM].
+// Email Worker for help@tuntasin.site: mails one ticket card per email (D1 context plus the
+// original, attached) to the EMAIL_ROUTES addresses for its tag. Emails that do not follow an app template become [UMUM].
 import PostalMime from "postal-mime";
 import { adminEmails } from "../lib/adminMailer.js";
 import { submitSupportTicket } from "../lib/supportPipeline.js";
@@ -58,13 +57,7 @@ export function partnerTag(env, senders) {
   return "";
 }
 
-export async function handleInboundEmail(message, env) {
-  // Forward first: the original email must reach the team even if parsing fails.
-  // The subject header alone decides the tag, and so who gets it (EMAIL_ROUTES).
-  const subject = String(message.headers?.get?.("subject") || "");
-  // A partner such as Duitku (SENDER_ROUTES, by sender domain) is only forwarded: no ticket card.
-  const partner = partnerTag(env, [message.from, message.headers?.get?.("from")]);
-  const tag = partner || parseTicketEmail({ from: message.from, subject, text: "" }).tag;
+const forwardAll = async (message, env, tag) => {
   for (const addr of adminEmails(env, tag)) {
     try {
       await message.forward(addr);
@@ -72,15 +65,39 @@ export async function handleInboundEmail(message, env) {
       console.error(`forward to ${addr} failed: ${e && e.message}`);
     }
   }
-  if (partner) return { partner, forwarded: true };
+};
+
+// One email per report: the ticket card carries the original text, the original .eml
+// attached (with its attachments) and Reply-To the sender. Partner mail is forwarded as is.
+export async function handleInboundEmail(message, env) {
+  const partner = partnerTag(env, [message.from, message.headers?.get?.("from")]);
+  if (partner) {
+    await forwardAll(message, env, partner);
+    return { partner, forwarded: true };
+  }
   try {
-    const raw = await new Response(message.raw).arrayBuffer();
+    const raw = new Uint8Array(await new Response(message.raw).arrayBuffer());
     const parsed = await PostalMime.parse(raw);
     const fromAddr = (parsed.from && parsed.from.address) || message.from;
-    const ticket = parseTicketEmail({ from: fromAddr, subject: parsed.subject || message.headers?.get?.("subject"), text: parsed.text || "" });
-    return await submitSupportTicket(env, { ...ticket, source: "EMAIL" });
+    const subject = parsed.subject || message.headers?.get?.("subject") || "";
+    const ticket = parseTicketEmail({ from: fromAddr, subject, text: parsed.text || "" });
+    const original = {
+      from: parsed.from && parsed.from.name ? `${parsed.from.name} <${fromAddr}>` : fromAddr,
+      replyTo: (parsed.replyTo && parsed.replyTo[0] && parsed.replyTo[0].address) || fromAddr,
+      subject,
+      date: parsed.date,
+      text: String(parsed.text || "").trim().slice(0, 20000),
+      files: (parsed.attachments || []).map((a) => a.filename).filter(Boolean),
+      raw,
+    };
+    const out = await submitSupportTicket(env, { ...ticket, source: "EMAIL", original });
+    if (out.delivery && !out.delivery.sent && !out.delivery.skipped) throw new Error("ticket card not delivered");
+    return out;
   } catch (e) {
-    console.error(`inbound ticket failed: ${e && e.message}`);
+    // No card went out: forward the original so the report is not lost.
+    console.error(`inbound ticket failed, forwarding instead: ${e && e.message}`);
+    const subject = String(message.headers?.get?.("subject") || "");
+    await forwardAll(message, env, parseTicketEmail({ from: message.from, subject, text: "" }).tag);
     return null;
   }
 }

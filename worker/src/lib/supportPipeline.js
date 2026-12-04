@@ -69,6 +69,7 @@ export function formatSupportTicket(ticket, ctx) {
   const label = tag === "UMUM" ? "Umum" : tag === "HAPUS-AKUN" ? "Hapus akun" : tag[0] + tag.slice(1).toLowerCase();
   const subject = `[TuntasIn] ${label}: ${who}${ref ? ` (${ref})` : ""}`;
 
+  const orig = ticket.original;
   const u = ctx.user;
   const orders = (ctx.order && !ctx.orders.some((x) => x.order_id === ctx.order.order_id) ? [ctx.order] : []).concat(ctx.orders || []);
   const mark = ticket.orderId ? orders.findIndex((x) => x.order_id === ticket.orderId) : -1;
@@ -80,8 +81,8 @@ export function formatSupportTicket(ticket, ctx) {
   ].filter(Boolean);
 
   const { text, html } = renderEmail([
-    { p: `Ada laporan ${TOPIC[tag]} dari ${who}${viaEmail ? " lewat email. Email aslinya (beserta lampiran) sudah diteruskan terpisah." : " lewat CMS."}` },
-    ticket.notes && { quote: ticket.notes },
+    { p: `Ada laporan ${TOPIC[tag]} dari ${who}${viaEmail ? " lewat email. Isi emailnya ada di bawah, file aslinya (dengan lampiran) terlampir; tekan Balas untuk menjawab pengirim." : " lewat CMS."}` },
+    ticket.notes && !orig && { quote: ticket.notes },
     extra.length && { pairs: extra },
     { h: "Akun" },
     u
@@ -105,8 +106,19 @@ export function formatSupportTicket(ticket, ctx) {
     u && ctx.logins.length && { h: "Login" },
     u && ctx.logins.length && { table: { head: ["Masuk", "Terakhir aktif"], rows: ctx.logins.map((l) => [fmtWib(l.dibuat), fmtWib(l.terakhir)]) } },
     { p: "Tindak lanjut: CMS → Support → Cek Akun, tempel email di atas." },
+    orig && { h: "Email asli" },
+    orig && {
+      pairs: [
+        ["Dari", orig.from || "-"],
+        ["Subjek", orig.subject || "-"],
+        ["Waktu", orig.date ? fmtWib(orig.date) : "-"],
+        ...(orig.files && orig.files.length ? [["Lampiran", orig.files.join(", ")]] : []),
+      ],
+    },
+    orig && { quote: orig.text || "(tanpa isi teks)" },
   ]);
-  return { subject, text, html };
+  const attachments = orig && orig.raw ? [{ filename: "email-asli.eml", type: "message/rfc822", content: orig.raw }] : [];
+  return { subject, text, html, replyTo: orig && orig.replyTo, attachments };
 }
 
 /** Enriches, formats and mails one ticket. dryRun: return the card without mailing. */
