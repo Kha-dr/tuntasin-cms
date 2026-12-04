@@ -41,7 +41,7 @@ EMAIL_ROUTES = { UMUM = [
 ] }
 # Mail from these sender domains (and subdomains) is only forwarded, to EMAIL_ROUTES[key]:
 # no ticket card, since it is not a user report.
-SENDER_ROUTES = { "duitku.com" = "DUITKU", "sentry.io" = "SENTRY", "resend.com" = "RESEND", "resend.dev" = "RESEND" }
+SENDER_ROUTES = { "duitku.com" = "DUITKU", "sentry.io" = "SENTRY", "getsentry.com" = "SENTRY", "resend.com" = "RESEND", "resend.dev" = "RESEND" }
 # Daily [DIGEST] email: "1" = on, anything else = off (the cron still fires and does nothing).
 DIGEST_ENABLED = "1"
 # Monthly cleanup of blog images no app post uses, older than 30 days:
