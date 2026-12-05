@@ -11,6 +11,8 @@ export async function handleImport(request, env) {
       "t_promo",
       "t_sla",
       "t_referral_config",
+      "t_insight_rules",
+      "t_archetype_rules",
     ];
 
     if (!allowedTables.includes(table)) {
