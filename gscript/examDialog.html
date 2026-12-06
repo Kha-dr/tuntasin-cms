@@ -83,7 +83,7 @@
     .chips .none { color: var(--muted); font-size: 12px; }
     .secs .kat { font-weight: 700; }
     .secs .avail { margin-top: 4px; display: block; }
-    .desk { white-space: pre-wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+    .desk { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
     .warnbox { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 8px; padding: 8px 12px; margin: 10px 0; font-size: 13px; }
     .orph { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; }
     .orph-btns { display: flex; gap: 4px; }
@@ -92,7 +92,11 @@
     .btn.danger:hover:not(:disabled), .mini.danger:hover { border-color: var(--red); background: #fef2f2; }
     .copy-src { position: absolute; left: -9999px; }
     .note { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 8px 10px; font-size: 12px; margin-bottom: 12px; }
-  </style>
+      .mdpoints { margin: 0; padding-left: 18px; }
+    .mdpoints li { margin: 2px 0; }
+    .mdprev { margin-top: 6px; padding: 8px 10px; border: 1px dashed var(--line, #d0d7de); border-radius: 8px; font-size: 13px; }
+    .mdprev .lbl { font-size: 11px; color: #64748b; margin-bottom: 2px; }
+</style>
 </head>
 
 <body>
@@ -132,6 +136,8 @@
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const md = (s) => (window.marked ? marked.parseInline(esc(s)) : esc(s));
+    const points = (s) => String(s || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const pointsHtml = (s) => `<ul class="mdpoints">${points(s).map((l) => `<li>${md(l)}</li>`).join("")}</ul>`;
     const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
 
     // Plain-language presets for the two coded columns. "Lainnya" keeps any custom value.
@@ -239,6 +245,11 @@
       return n ? `Total ${n} soal${per ? ` · ±${per} detik per soal` : ""}` : "";
     }
 
+    function showDeskPreview() {
+      const v = $("desk") ? $("desk").value : "";
+      if ($("deskPrev")) $("deskPrev").innerHTML = `<div class="lbl">Tampilan di aplikasi</div>${points(v).length ? pointsHtml(v) : '<span class="lbl">(kosong)</span>'}`;
+    }
+
     function renderForm() {
       const e = current;
       const isNew = !e.original_id;
@@ -250,7 +261,7 @@
             <input id="kode" value="${esc(e.id_jenis)}"${isNew ? "" : " disabled"}></div>
           <div><label for="durasi">Durasi (menit)</label><input id="durasi" type="number" min="1" step="1" value="${esc(e.durasi_menit || "")}"></div>
         </div>
-        <div style="margin-top:12px"><label for="desk">Deskripsi <span class="help">(tampil di aplikasi; satu baris = satu poin, Markdown: **tebal**, _miring_, [link](url))</span></label><textarea id="desk">${esc(e.deskripsi)}</textarea></div>
+        <div style="margin-top:12px"><label for="desk">Deskripsi <span class="help">(tampil di aplikasi; satu baris = satu poin, Markdown: **tebal**, _miring_, [link](url))</span></label><textarea id="desk">${esc(e.deskripsi)}</textarea><div class="mdprev" id="deskPrev"></div></div>
         <div class="checks">
           <label><input type="checkbox" id="aktif"${e.status_aktif ? " checked" : ""}> Aktif</label>
           <label><input type="checkbox" id="segera"${e.segera_hadir ? " checked" : ""}> Segera hadir</label>
@@ -268,6 +279,7 @@
         <button type="button" class="btn add" id="addSection">＋ Tambah bagian</button>
         <div class="total" id="total">${totals()}</div>
         <p class="help" style="margin-top:10px">${CHAT_HELP}</p>`;
+      showDeskPreview();
       $("save").disabled = false;
       $("save").hidden = false;
       $("edit").hidden = true;
@@ -368,7 +380,7 @@
       $("form").innerHTML = `<div class="view">
         <h2>${esc(e.nama_ujian || e.id_jenis)}</h2>
         <div class="badges">${badges}</div>
-        ${e.deskripsi ? `<h3>Deskripsi di aplikasi</h3><div class="desk">${String(e.deskripsi).split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => `<div>${md(l)}</div>`).join("")}</div>` : ""}
+        ${e.deskripsi ? `<h3>Deskripsi di aplikasi</h3><div class="desk">${pointsHtml(e.deskripsi)}</div>` : ""}
         <p class="lead">${isi}</p>
         ${warn}
         ${e.sections.length ? `<h3>Bagian soal</h3><ul class="secs">${secs}</ul>` : ""}
@@ -486,6 +498,7 @@
       if (!current) return;
       if (ev.target.id === "nama" && !current.original_id && !current.kodeTouched) $("kode").value = slug(ev.target.value);
       if (ev.target.id === "kode") current.kodeTouched = true;
+      if (ev.target.id === "desk") showDeskPreview();
       const tr = ev.target.closest("#sections tr");
       readForm();
       if (tr) tr.querySelector(".avail").innerHTML = availability(current.sections[+tr.dataset.i]);

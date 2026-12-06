@@ -2,6 +2,7 @@
 <html lang="id">
 
 <head>
+  <script src="https://cdn.jsdelivr.net/npm/marked@18.0.5/lib/marked.umd.js"></script>
   <base target="_top">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -50,7 +51,11 @@
     .msg.ok { color: var(--green); font-weight: 600; }
     .msg.fail { color: var(--red); }
     .empty { color: var(--muted); }
-  </style>
+      .mdpoints { margin: 0; padding-left: 18px; }
+    .mdpoints li { margin: 2px 0; }
+    .mdprev { margin-top: 6px; padding: 8px 10px; border: 1px dashed var(--line, #d0d7de); border-radius: 8px; font-size: 13px; }
+    .mdprev .lbl { font-size: 11px; color: #64748b; margin-bottom: 2px; }
+</style>
 </head>
 
 <body>
@@ -78,6 +83,9 @@
     const OPTS = JSON.parse(document.getElementById("tpl-opts").textContent);
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const md = (s) => (window.marked ? marked.parseInline(esc(s)) : esc(s));
+    const points = (s) => String(s || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const pointsHtml = (s) => `<ul class="mdpoints">${points(s).map((l) => `<li>${md(l)}</li>`).join("")}</ul>`;
     const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
     const rupiah = (n) => (String(n).trim() === "" ? "" : "Rp" + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, "."));
 
@@ -145,6 +153,7 @@
           <dl>${FIELDS[kind].map((f) => {
             if (f[0] === "jangka_waktu_jam") return "";
             if (f[0] === "jangka_waktu_hari") return `<dt>Masa langganan</dt><dd>${esc(masa(current))}</dd>`;
+            if (f[0] === "deskripsi" && kind === "paket") return `<dt>${esc(f[1])}</dt><dd>${points(current.deskripsi).length ? pointsHtml(current.deskripsi) : "-"}</dd>`;
             return `<dt>${esc(f[1])}</dt><dd>${esc(shown(f, current))}</dd>`;
           }).join("")}</dl>`;
       }
@@ -192,6 +201,15 @@
         const upd = () => (total.textContent = `Total masa langganan: ${masa({ jangka_waktu_hari: $("f_jangka_waktu_hari").value, jangka_waktu_jam: $("f_jangka_waktu_jam").value })}`);
         ["f_jangka_waktu_hari", "f_jangka_waktu_jam"].forEach((id) => $(id).addEventListener("input", upd));
         upd();
+        const area = $("f_deskripsi");
+        if (area) {
+          const prev = document.createElement("div");
+          prev.className = "mdprev";
+          area.closest(".field").appendChild(prev);
+          const show = () => (prev.innerHTML = `<div class="lbl">Tampilan di aplikasi</div>${points(area.value).length ? pointsHtml(area.value) : "<span class=\"lbl\">(kosong)</span>"}`);
+          area.addEventListener("input", show);
+          show();
+        }
       }
       $("edit").hidden = true;
       $("del").hidden = true;
