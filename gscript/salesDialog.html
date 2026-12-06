@@ -84,7 +84,7 @@
     // Field list per kind: [column, label, type]. Types: text, number, area, check, date, paket.
     const FIELDS = {
       paket: [["id_paket", "Kode paket", "text"], ["nama_paket", "Nama paket", "text"], ["harga", "Harga (Rp)", "number"], ["kuota", "Kuota tryout", "number"],
-        ["jangka_waktu_hari", "Masa langganan (hari)", "number"], ["jangka_waktu_jam", "Masa langganan (jam)", "number"], ["deskripsi", "Fitur (satu per baris)", "area"],
+        ["jangka_waktu_hari", "Masa langganan (hari)", "number"], ["jangka_waktu_jam", "Masa langganan (jam)", "number"], ["deskripsi", "Fitur (satu per baris, Markdown: **tebal**, _miring_)", "area"],
         ["featured", "Featured", "check"], ["status_aktif", "Paket aktif", "check"]],
       promo: [["kode_promo", "Kode promo", "text"], ["id_paket", "Berlaku untuk paket", "paket"], ["persen_diskon", "Potongan persen (%)", "number"],
         ["nominal_diskon", "Potongan Rupiah", "number"], ["batas_waktu", "Berlaku sampai", "date"], ["status_aktif", "Aktif", "check"]],

@@ -2,6 +2,7 @@
 <html lang="id">
 
 <head>
+  <script src="https://cdn.jsdelivr.net/npm/marked@18.0.5/lib/marked.umd.js"></script>
   <base target="_top">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,6 +34,7 @@
     .summary { background: var(--blue-soft); border-radius: 10px; padding: 10px 14px; font-size: 14px; line-height: 1.6; margin-bottom: 12px; }
     .card { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 12px; max-width: 580px; }
     .card .ic { font-size: 20px; line-height: 1; }
+    .card .ic .svgic { width: 24px; height: 24px; display: block; }
     .card b { display: block; }
     .card .muted { color: var(--muted); font-size: 12px; }
     .rows { display: grid; gap: 8px; max-width: 620px; }
@@ -103,6 +105,13 @@
     const OPTS = JSON.parse(document.getElementById("tpl-opts").textContent);
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const md = (s) => (window.marked ? marked.parseInline(esc(s)) : esc(s));
+    const isSvg = (s) => /^\s*<svg[\s>]/i.test(String(s || ""));
+    // An SVG icon is previewed as an image (scripts inside it never run there). An image
+    // cannot inherit the text colour, so currentColor becomes the insight colour, as in the app.
+    const iconHtml = (s, color) => (isSvg(s)
+      ? `<img class="svgic" alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(String(s).replace(/currentColor/gi, color || "#0f172a"))}">`
+      : esc(s));
     const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
 
     // Ranges: [label, minCol, maxCol, unit, scale]. scale 100 = stored 0-1, shown as %.
@@ -154,7 +163,7 @@
       const v = variantsOf(row);
       if (k === "archetype") return (v[0] && v[0].name) || row.id;
       const t = String(v[0] || row.id);
-      return `${row.icon || ""} ${t.length > 48 ? t.slice(0, 47) + "…" : t}`.trim();
+      return `${isSvg(row.icon) ? "🖼" : row.icon || ""} ${t.length > 48 ? t.slice(0, 47) + "…" : t}`.trim();
     }
 
     function rangeText(label, a, b, unit, scale) {
@@ -185,11 +194,11 @@
       const v = variantsOf(row);
       if (k === "archetype") {
         const first = v[0] || {};
-        return `<div class="card"><span class="ic">🧭</span><div><b>${esc(first.name || "Nama profil")}</b><span class="muted">${esc(first.description || "Deskripsi profil")}</span>${v.length > 1 ? `<div class="muted">+${v.length - 1} variasi lain, dipilih acak</div>` : ""}</div></div>`;
+        return `<div class="card"><span class="ic">🧭</span><div><b>${esc(first.name || "Nama profil")}</b><span class="muted">${md(first.description || "Deskripsi profil")}</span>${v.length > 1 ? `<div class="muted">+${v.length - 1} variasi lain, dipilih acak</div>` : ""}</div></div>`;
       }
       const color = (COLORS.find((c) => c[0] === row.color) || [])[1] || "#0f172a";
       const text = String(v[0] || "Teks insight").replace("{points}", "3").replace("{maxPoints}", "5").replace("{firstPoints}", "5");
-      return `<div class="card"><span class="ic">${esc(row.icon || "💡")}</span><div><b style="color:${color}">${esc(text)}</b>${v.length > 1 ? `<span class="muted">+${v.length - 1} variasi lain, dipilih acak</span>` : ""}</div></div>`;
+      return `<div class="card"><span class="ic">${iconHtml(row.icon || "💡", color)}</span><div><b style="color:${color}">${md(text)}</b>${v.length > 1 ? `<span class="muted">+${v.length - 1} variasi lain, dipilih acak</span>` : ""}</div></div>`;
     }
 
     function renderTabs() {
@@ -237,8 +246,8 @@
     function variantsBlock() {
       const v = variantsOf(draft);
       const rows = (v.length ? v : [kind === "archetype" ? { name: "", description: "" } : ""]).map((x, i) => kind === "archetype"
-        ? `<div class="var two"><input data-var="${i}" data-part="name" value="${esc(x.name)}" placeholder="Nama profil" aria-label="Nama profil ${i + 1}"><input data-var="${i}" data-part="description" value="${esc(x.description)}" placeholder="Deskripsi singkat" aria-label="Deskripsi ${i + 1}"><button type="button" data-delvar="${i}" aria-label="Hapus variasi ${i + 1}">✕</button></div>`
-        : `<div class="var"><input data-var="${i}" value="${esc(x)}" placeholder="Teks yang tampil di pembahasan" aria-label="Variasi ${i + 1}"><button type="button" data-delvar="${i}" aria-label="Hapus variasi ${i + 1}">✕</button></div>`).join("");
+        ? `<div class="var two"><input data-var="${i}" data-part="name" value="${esc(x.name)}" placeholder="Nama profil" aria-label="Nama profil ${i + 1}"><input data-var="${i}" data-part="description" value="${esc(x.description)}" placeholder="Deskripsi singkat (Markdown: **tebal**, _miring_)" aria-label="Deskripsi ${i + 1}"><button type="button" data-delvar="${i}" aria-label="Hapus variasi ${i + 1}">✕</button></div>`
+        : `<div class="var"><input data-var="${i}" value="${esc(x)}" placeholder="Teks yang tampil di pembahasan (Markdown: **tebal**, _miring_)" aria-label="Variasi ${i + 1}"><button type="button" data-delvar="${i}" aria-label="Hapus variasi ${i + 1}">✕</button></div>`).join("");
       const chips = kind === "insight" ? `<div class="chips" aria-label="Sisipkan angka">${PLACEHOLDERS.map((p) => `<button type="button" data-ins="${p}">${p}</button>`).join("")}<span class="empty">poin soal, poin maksimal, poin jawaban pertama</span></div>` : "";
       return `<h3>${kind === "archetype" ? "Nama profil" : "Teks insight"} <span class="empty">(satu dipilih acak tiap kali)</span></h3>${chips}<div class="vars">${rows}</div>
         <div class="err" data-err="variants" hidden></div><p><button type="button" class="linkbtn" data-addvar>＋ Tambah variasi</button></p>`;
@@ -247,7 +256,7 @@
     function renderForm() {
       const isNew = selected === "__new";
       const looks = kind === "insight" ? `<h3>Tampilan</h3><div class="rows">
-          <div class="row"><span class="lbl">Ikon</span><div class="pick" role="group" aria-label="Ikon">${ICONS.map((i) => `<button type="button" data-icon="${i}" aria-pressed="${draft.icon === i}">${i}</button>`).join("")}<input data-col="icon" value="${esc(ICONS.includes(draft.icon) ? "" : draft.icon)}" placeholder="emoji lain" aria-label="Emoji lain"></div></div>
+          <div class="row"><span class="lbl">Ikon</span><div class="pick" role="group" aria-label="Ikon">${ICONS.map((i) => `<button type="button" data-icon="${i}" aria-pressed="${draft.icon === i}">${i}</button>`).join("")}<input data-col="icon" value="${esc(ICONS.includes(draft.icon) ? "" : draft.icon)}" placeholder="emoji lain atau tempel <svg>" aria-label="Emoji lain atau SVG"></div></div>
           <div class="row"><span class="lbl">Warna teks</span><div class="pick" role="group" aria-label="Warna">${COLORS.map(([c, hex]) => `<button type="button" class="sw" data-color="${c}" aria-pressed="${draft.color === c}" style="background:${hex}" aria-label="${c.replace("text-", "")}"></button>`).join("")}</div></div>
         </div>` : "";
       const when = kind === "archetype"

@@ -2,6 +2,7 @@
 <html lang="id">
 
 <head>
+  <script src="https://cdn.jsdelivr.net/npm/marked@18.0.5/lib/marked.umd.js"></script>
   <base target="_top">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -130,6 +131,7 @@
     const FOCUS = JSON.parse(document.getElementById("tpl-focus").textContent);
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const md = (s) => (window.marked ? marked.parseInline(esc(s)) : esc(s));
     const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
 
     // Plain-language presets for the two coded columns. "Lainnya" keeps any custom value.
@@ -248,7 +250,7 @@
             <input id="kode" value="${esc(e.id_jenis)}"${isNew ? "" : " disabled"}></div>
           <div><label for="durasi">Durasi (menit)</label><input id="durasi" type="number" min="1" step="1" value="${esc(e.durasi_menit || "")}"></div>
         </div>
-        <div style="margin-top:12px"><label for="desk">Deskripsi <span class="help">(tampil di aplikasi, Markdown)</span></label><textarea id="desk">${esc(e.deskripsi)}</textarea></div>
+        <div style="margin-top:12px"><label for="desk">Deskripsi <span class="help">(tampil di aplikasi; satu baris = satu poin, Markdown: **tebal**, _miring_, [link](url))</span></label><textarea id="desk">${esc(e.deskripsi)}</textarea></div>
         <div class="checks">
           <label><input type="checkbox" id="aktif"${e.status_aktif ? " checked" : ""}> Aktif</label>
           <label><input type="checkbox" id="segera"${e.segera_hadir ? " checked" : ""}> Segera hadir</label>
@@ -366,7 +368,7 @@
       $("form").innerHTML = `<div class="view">
         <h2>${esc(e.nama_ujian || e.id_jenis)}</h2>
         <div class="badges">${badges}</div>
-        ${e.deskripsi ? `<h3>Deskripsi di aplikasi</h3><div class="desk">${esc(e.deskripsi)}</div>` : ""}
+        ${e.deskripsi ? `<h3>Deskripsi di aplikasi</h3><div class="desk">${String(e.deskripsi).split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => `<div>${md(l)}</div>`).join("")}</div>` : ""}
         <p class="lead">${isi}</p>
         ${warn}
         ${e.sections.length ? `<h3>Bagian soal</h3><ul class="secs">${secs}</ul>` : ""}
