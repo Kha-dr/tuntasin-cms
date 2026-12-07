@@ -253,8 +253,10 @@ function getSheetDataForExport(tableName, keepFlagged) {
   const sendHidden = tableName === "t_bank_soal";
   // A question without a status is inactive: an empty cell is sent as 0.
   const statusCol = headers.indexOf("status_aktif");
-  // A paket with an empty fixed_questions is a fixed set: sent as 1.
-  const fixedCol = tableName === "t_blueprint_ujian" ? headers.indexOf("fixed_questions") : -1;
+  // Locked Paket Tryout columns are always sent with their fixed value.
+  const lockedCols = tableName === "t_blueprint_ujian"
+    ? Object.keys(BLUEPRINT_LOCKED_).map((h) => [headers.indexOf(h), BLUEPRINT_LOCKED_[h]]).filter(([c]) => c !== -1)
+    : [];
   let keylessRows = 0;
 
   // Start from index 1 (skip headers)
@@ -288,7 +290,7 @@ function getSheetDataForExport(tableName, keepFlagged) {
         if (paddedRow.some((val) => val !== "")) keylessRows++;
       } else if (paddedRow.some((val) => val !== "")) {
         if (tableName === "t_bank_soal" && statusCol !== -1 && paddedRow[statusCol] === "") paddedRow[statusCol] = 0;
-        if (fixedCol !== -1 && String(paddedRow[fixedCol]).trim() === "") paddedRow[fixedCol] = "1";
+        lockedCols.forEach(([c, v]) => (paddedRow[c] = String(v)));
         visibleRows.push(paddedRow);
       }
     }

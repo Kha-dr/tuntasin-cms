@@ -196,8 +196,7 @@ function doPost(e) {
         }
         if (rule.blocked.includes(h)) return "";
         const v = row[h];
-        // A new paket without fixed_questions is a fixed set.
-        if (h === "fixed_questions" && body.sheet === "t_blueprint_ujian" && (v === undefined || v === null || v === "")) return 1;
+        if (body.sheet === "t_blueprint_ujian" && h in BLUEPRINT_LOCKED_) return BLUEPRINT_LOCKED_[h];
         return v === undefined || v === null ? "" : v;
       }),
     );
@@ -279,6 +278,7 @@ function updateRows_(body) {
     cols.forEach((c) => {
       if (!headers.includes(c)) throw new Error(`updates[${i}]: unknown column "${c}"`);
       if (blocked.includes(c)) throw new Error(`updates[${i}]: column "${c}" is not editable`);
+      if (body.sheet === "t_blueprint_ujian" && c in BLUEPRINT_LOCKED_) throw new Error(`updates[${i}]: column "${c}" is fixed at ${BLUEPRINT_LOCKED_[c]}`);
     });
     const extraKeys =
       body.sheet === "rule_komposisi__t_blueprint_ujian" && u.key.kesulitan !== undefined && u.key.kesulitan !== ""

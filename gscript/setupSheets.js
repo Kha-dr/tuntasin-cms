@@ -10,7 +10,7 @@ function guardedFormulas_() {
   const r = `'${getTab_(ss, "rule_komposisi__t_blueprint_ujian").getName()}'`;
   return {
     t_blueprint_ujian: {
-      D2: '=BYROW(A2:A, LAMBDA(id, IF(id="", "", "[" & TEXTJOIN(",", TRUE, IFERROR(FILTER(json_builder!B2:B, json_builder!A2:A=id), "")) & "]")))',
+      D2: '=BYROW(A2:A, LAMBDA(kode, IF(kode="", "", "[" & TEXTJOIN(",", TRUE, IFERROR(FILTER(json_builder!B2:B, json_builder!A2:A=kode), "")) & "]")))',
     },
     json_builder: {
       A1: `=UNIQUE(${r}!A1)`,
@@ -34,18 +34,20 @@ function onEdit(e) {
   if (name === "t_blueprint_ujian") {
     const col = 4;
     if (r.getColumn() <= col && r.getLastColumn() >= col && r.getLastRow() >= 2) {
-      const top = Math.max(r.getRow(), 2);
-      sheet.getRange(top, col, r.getLastRow() - top + 1, 1).clearContent();
-      sheet.getRange("D2").setFormula(guardedFormulas_().t_blueprint_ujian.D2);
+      // Only column D below row 2 is cleared; the rest of a dragged or pasted row is kept.
+      const top = Math.max(r.getRow(), 3);
+      if (r.getLastRow() >= top) sheet.getRange(top, col, r.getLastRow() - top + 1, 1).clearContent();
       if (r.getRow() === 1) sheet.getRange("D1").setValue("rule_komposisi");
-      e.source.toast(
-        "Kolom rule_komposisi otomatis dari rule_komposisi__t_blueprint_ujian.",
-        "Dibatalkan",
-        5,
-      );
-      return;
+      if (r.getNumColumns() === 1) {
+        e.source.toast("Kolom rule_komposisi terisi otomatis dari Bagian Soal Paket.", "Dikembalikan", 5);
+      }
     }
+    // Any edit on this tab puts D2 back when it no longer holds the json_builder formula:
+    // cleared, overwritten, or gone with a deleted row 2 (a working one is left alone).
+    const d2 = sheet.getRange("D2");
+    if (!/json_builder/i.test(d2.getFormula())) d2.setFormula(guardedFormulas_().t_blueprint_ujian.D2);
     if (r.getLastRow() >= 2) {
+      fillDefaults_(sheet, Math.max(r.getRow(), 2), r.getLastRow(), BLUEPRINT_LOCKED_, true);
       guardManualStockEdit_(e, sheet, name, ["status_aktif", "segera_hadir", "fixed_questions"]);
     }
     return;
@@ -78,16 +80,29 @@ function onEdit(e) {
 
 // t_bank_soal rule: a question is inactive (0) until someone approves it.
 // Fills 0 into an empty status_aktif on rows that have any content.
+// Paket Tryout columns with one fixed value: every paket is a fixed question set and open
+// to everyone. Forced on hand edits, AI pushes, the paket form and export.
+const BLUEPRINT_LOCKED_ = { fixed_questions: 1, subscriber_only: 0 };
+
 function defaultStatusZero_(sheet, top, bottom) {
+  fillDefaults_(sheet, top, bottom, { status_aktif: 0 });
+}
+
+// Fills empty default columns of edited rows that have other data (typed, dragged or pasted).
+// force: also overwrite a different value.
+function fillDefaults_(sheet, top, bottom, defaults, force) {
   bottom = Math.min(bottom, top + 500);
   const width = sheet.getLastColumn();
   const headers = sheet.getRange(1, 1, 1, width).getValues()[0].map(String);
-  const col = headers.indexOf("status_aktif");
-  if (col === -1) return;
+  const cols = Object.keys(defaults).map((h) => [headers.indexOf(h), defaults[h]]).filter(([c]) => c !== -1);
+  if (!cols.length) return;
   const values = sheet.getRange(top, 1, bottom - top + 1, width).getValues();
   values.forEach((row, i) => {
-    const empty = row[col] === "" || row[col] === null;
-    if (empty && row.some((v, c) => c !== col && String(v).trim() !== "")) sheet.getRange(top + i, col + 1).setValue(0);
+    if (!row.some((v, c) => !cols.some(([d]) => d === c) && String(v).trim() !== "")) return;
+    cols.forEach(([c, v]) => {
+      const empty = row[c] === "" || row[c] === null;
+      if (empty || (force && String(row[c]).trim() !== String(v))) sheet.getRange(top + i, c + 1).setValue(v);
+    });
   });
 }
 
@@ -97,7 +112,7 @@ function restoreFormulas_(ss) {
   const f = guardedFormulas_();
   const fixed = [];
   const bp = getTab_(ss, "t_blueprint_ujian").getRange("D2");
-  if (!bp.getFormula()) { bp.setFormula(f.t_blueprint_ujian.D2); fixed.push("Paket Tryout D2"); }
+  if (!/json_builder/i.test(bp.getFormula())) { bp.setFormula(f.t_blueprint_ujian.D2); fixed.push("Paket Tryout D2"); }
   const jb = getTab_(ss, "json_builder");
   Object.entries(f.json_builder).forEach(([a1, formula]) => {
     if (!jb.getRange(a1).getFormula()) { jb.getRange(a1).setFormula(formula); fixed.push(`json_builder ${a1}`); }
@@ -264,22 +279,13 @@ function protectFormulaAreas_(ss) {
     .filter((p) => p.getDescription().startsWith("CMS:"))
     .forEach((p) => p.remove());
 
-  const rangeProt = getTab_(ss, "t_blueprint_ujian")
-    .getRange("D2:D")
-    .protect()
-    .setDescription("CMS: rule_komposisi auto-generated");
   const sheetProt = getTab_(ss, "json_builder")
     .protect()
     .setDescription("CMS: json_builder formulas");
-  [rangeProt, sheetProt].forEach((p) => {
-    p.removeEditors(p.getEditors());
-    if (p.canDomainEdit()) p.setDomainEdit(false);
-  });
-  // Paket tabs are filled by Atur Paket Tryout. Warning-only: a hand edit asks
-  // "are you sure", while the form (running as each editor) keeps working.
-  ["t_blueprint_ujian", "rule_komposisi__t_blueprint_ujian"].forEach((key) => {
-    getTab_(ss, key).protect().setWarningOnly(true).setDescription("CMS: edit lewat Atur Paket Tryout");
-  });
+  sheetProt.removeEditors(sheetProt.getEditors());
+  if (sheetProt.canDomainEdit()) sheetProt.setDomainEdit(false);
+  // Paket tabs stay freely editable (typing, fill-down, paste): onEdit restores the
+  // rule_komposisi formula and checks stock, so no protection prompt is needed.
   // The change log is written by the tools as whoever runs them, so a hard lock
   // would break their actions. Warning-only keeps hand edits deliberate.
   const log = changeLogSheet_(ss);

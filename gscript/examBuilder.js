@@ -164,10 +164,10 @@ function saveExam(exam) {
 			status_aktif: exam.status_aktif ? 1 : 0,
 			deskripsi: s(exam.deskripsi),
 			featured: exam.featured ? 1 : 0,
-			subscriber_only: exam.subscriber_only ? 1 : 0,
+			subscriber_only: BLUEPRINT_LOCKED_.subscriber_only,
 			free_trial: exam.free_trial ? 1 : 0,
 			new: exam.new ? 1 : 0,
-			fixed_questions: exam.fixed_questions ? 1 : 0,
+			fixed_questions: BLUEPRINT_LOCKED_.fixed_questions,
 			segera_hadir: exam.segera_hadir ? 1 : 0
 		};
 		let row = existing ? existing._row : lastDataRow_(bpSheet) + 1;
