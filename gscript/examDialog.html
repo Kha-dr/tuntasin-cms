@@ -96,6 +96,10 @@
     .mdpoints li { margin: 2px 0; }
     .mdprev { margin-top: 6px; padding: 8px 10px; border: 1px dashed var(--line, #d0d7de); border-radius: 8px; font-size: 13px; }
     .mdprev .lbl { font-size: 11px; color: #64748b; margin-bottom: 2px; }
+    .mdlines > * { margin: 0 0 6px; }
+    .mdlines h1, .mdlines h2, .mdlines h3, .mdlines h4 { font-size: 15px; font-weight: 700; margin: 10px 0 4px; }
+    .mdlines ul, .mdlines ol { padding-left: 18px; }
+    .mdlines li { margin: 0; }
 </style>
 </head>
 
@@ -138,6 +142,9 @@
     const md = (s) => (window.marked ? marked.parseInline(esc(s)) : esc(s));
     const points = (s) => String(s || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const pointsHtml = (s) => `<ul class="mdpoints">${points(s).map((l) => `<li>${md(l)}</li>`).join("")}</ul>`;
+    // Paket Tryout deskripsi, as the app shows it: each line is its own Markdown block
+    // (paragraph, #### heading, - list item), no added bullets.
+    const linesHtml = (s) => `<div class="mdlines">${points(s).map((l) => (window.marked ? marked.parse(esc(l)) : `<p>${esc(l)}</p>`)).join("")}</div>`;
     const run = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
 
     // Plain-language presets for the two coded columns. "Lainnya" keeps any custom value.
@@ -247,7 +254,7 @@
 
     function showDeskPreview() {
       const v = $("desk") ? $("desk").value : "";
-      if ($("deskPrev")) $("deskPrev").innerHTML = `<div class="lbl">Tampilan di aplikasi</div>${points(v).length ? pointsHtml(v) : '<span class="lbl">(kosong)</span>'}`;
+      if ($("deskPrev")) $("deskPrev").innerHTML = `<div class="lbl">Tampilan di aplikasi</div>${points(v).length ? linesHtml(v) : '<span class="lbl">(kosong)</span>'}`;
     }
 
     function renderForm() {
@@ -380,7 +387,7 @@
       $("form").innerHTML = `<div class="view">
         <h2>${esc(e.nama_ujian || e.id_jenis)}</h2>
         <div class="badges">${badges}</div>
-        ${e.deskripsi ? `<h3>Deskripsi di aplikasi</h3><div class="desk">${pointsHtml(e.deskripsi)}</div>` : ""}
+        ${e.deskripsi ? `<h3>Deskripsi di aplikasi</h3><div class="desk">${linesHtml(e.deskripsi)}</div>` : ""}
         <p class="lead">${isi}</p>
         ${warn}
         ${e.sections.length ? `<h3>Bagian soal</h3><ul class="secs">${secs}</ul>` : ""}
