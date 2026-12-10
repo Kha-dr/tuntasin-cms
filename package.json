@@ -24,7 +24,8 @@
     "sheet:deploy-ui": "node cli/deploy-ui.mjs",
     "sheet:sections": "node cli/sheet.mjs sections",
     "sheet:remove-sections": "node cli/sheet.mjs remove-sections",
-    "sheet:mark-delete": "node cli/sheet.mjs mark-delete"
+    "sheet:mark-delete": "node cli/sheet.mjs mark-delete",
+    "sheet:analytics": "node cli/sheet.mjs analytics"
   },
   "dependencies": {
     "postal-mime": "4.2.1"

@@ -117,3 +117,8 @@ function usedInHistory_(table, ids) {
 function deleteUnusedFromApp_(table, ids) {
   return fetchWorker("/delete-unused", { table: table, ids: ids }).result;
 }
+
+/** Exports pseudonymized raw analytics datasets (users, transactions, tryouts, feedback). */
+function exportAnalytics_(payload) {
+  return fetchWorker("/analytics/export", payload || {});
+}

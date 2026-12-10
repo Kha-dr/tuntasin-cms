@@ -9,6 +9,7 @@ import { runDailyDigest } from './cron/digest.js';
 import { pruneBlogImages } from './cron/imgPrune.js';
 import { handleSupport } from './routes/support.js';
 import { handleContent } from './routes/content.js';
+import { handleAnalyticsExport } from './routes/analytics.js';
 import { handleInboundEmail } from './email/inbound.js';
 
 export const MONTHLY_CRON = '0 20 19 * *';
@@ -53,6 +54,10 @@ export default {
 
     if (request.method === 'POST' && path === '/reconcile') {
       return handleReconcile(request, env);
+    }
+
+    if (request.method === 'POST' && path === '/analytics/export') {
+      return handleAnalyticsExport(request, env);
     }
 
     return new Response('Not Found', { status: 404 });

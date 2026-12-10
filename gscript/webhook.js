@@ -138,6 +138,22 @@ function doPost(e) {
       lock.waitLock(30000);
       return jsonOut_(updateRows_(body));
     }
+    if (body.action === "analytics") {
+      const payload = {};
+      if (body.datasets !== undefined) payload.datasets = body.datasets;
+      if (body.since !== undefined) payload.since = body.since;
+      if (body.until !== undefined) payload.until = body.until;
+      if (body.limit !== undefined) payload.limit = body.limit;
+      if (body.includeAnswers !== undefined) payload.includeAnswers = body.includeAnswers;
+      const res = exportAnalytics_(payload);
+      return jsonOut_({
+        ok: true,
+        exportedAt: res.exportedAt,
+        params: res.params,
+        counts: res.counts,
+        datasets: res.datasets,
+      });
+    }
     if (body.action) {
       // agentAction_ takes the lock itself where it writes (approveQuestions locks too).
       const result = agentAction_(body);

@@ -169,6 +169,14 @@ The **TuntasIn panel** (right side) opens with the sheet and follows the active 
 
 The sheet connects to the app's database with a Cloudflare service token, so nobody logs in. If it shows **Database not connected**, the owner adds `WORKER_URL`, `ACCESS_CLIENT_ID` and `ACCESS_CLIENT_SECRET` in Script Properties (README → _Connect the database_).
 
+## Analytics export
+
+When asked to analyze usage, conversion, retention, tryout behavior, or question feedback, pull pseudonymized raw rows locally with `npm run sheet:analytics`:
+
+- Covers 4 read-only datasets: `users`, `transactions`, `tryouts`, `feedback` (joined via a 12-char `user_key` hash; no raw PII such as `email`, `nama`, `token_sesi`, `device_id`, `kode_referral`, `reference`, raw `data_payment`, or `data_callback` is exported).
+- Optional flags: `--days <N>` (default `30`), `--since <YYYY-MM-DD>`, `--until <YYYY-MM-DD>`, `--datasets <csv>`, `--include-answers` (includes `daftar_soal` and `data_jawaban` in `tryouts`, omitted by default), `--limit <N>` (default `5000`, max `10000`).
+- Writes `.cache/analytics/latest.json` and per-dataset files (`.cache/analytics/users.json`, `transactions.json`, `tryouts.json`, `feedback.json`) for local analysis. `data_skor` (and `daftar_soal`/`data_jawaban` when `--include-answers` is set) are parsed from JSON when valid.
+
 ## Hard rules
 
 - Change sheet data only through the `npm run sheet:*` commands. Never edit the sheet any other way.

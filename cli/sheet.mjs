@@ -9,6 +9,7 @@ import { validate, parseKesulitan, matchesKategori, simulateRetire, checkExportC
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_FILE = resolve(ROOT, ".env");
 const SNAPSHOT = process.env.CMS_SNAPSHOT_PATH ? resolve(process.env.CMS_SNAPSHOT_PATH) : resolve(ROOT, ".cache", "snapshot.json");
+const ANALYTICS_DIR = process.env.CMS_ANALYTICS_DIR ? resolve(process.env.CMS_ANALYTICS_DIR) : resolve(ROOT, ".cache", "analytics");
 const PUSH_ORDER = [BLUEPRINT, RULE, SOAL];
 
 function loadEnv() {
@@ -484,11 +485,99 @@ async function cmdDoctor() {
   console.log(`OPEN POP-UP + PANEL: ${d.openPopup ? "installed" : "not installed (TuntasIn → Pengaturan → Setup / format sheet)"}`);
 }
 
+function isIsoDate(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() + 1 === m && dt.getUTCDate() === d;
+}
+
+function parseAnalyticsArgs(args) {
+  let days = 30;
+  let since;
+  let until;
+  let datasets;
+  let limit;
+  let includeAnswers = false;
+
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--include-answers") {
+      includeAnswers = true;
+      continue;
+    }
+    const eq = a.indexOf("=");
+    const flag = eq !== -1 ? a.slice(0, eq) : a;
+    const takeVal = () => {
+      if (eq !== -1) return a.slice(eq + 1);
+      if (i + 1 >= args.length) fail(`Missing value for ${flag}`);
+      return args[++i];
+    };
+
+    if (flag === "--days") {
+      const n = Number(takeVal());
+      if (!Number.isInteger(n) || n < 1) fail("--days must be a positive integer");
+      days = n;
+    } else if (flag === "--since") {
+      const v = takeVal().trim();
+      if (!isIsoDate(v)) fail("--since must be YYYY-MM-DD");
+      since = v;
+    } else if (flag === "--until") {
+      const v = takeVal().trim();
+      if (!isIsoDate(v)) fail("--until must be YYYY-MM-DD");
+      until = v;
+    } else if (flag === "--datasets") {
+      const list = takeVal().split(",").map((s) => s.trim()).filter(Boolean);
+      if (!list.length) fail("--datasets must be a comma-separated list");
+      datasets = list;
+    } else if (flag === "--limit") {
+      const n = Number(takeVal());
+      if (!Number.isInteger(n) || n < 1) fail("--limit must be a positive integer");
+      limit = n;
+    } else {
+      fail(`Unknown flag: ${a}`);
+    }
+  }
+
+  if (!since) {
+    since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  }
+  const payload = { since, includeAnswers };
+  if (until) payload.until = until;
+  if (datasets) payload.datasets = datasets;
+  if (limit !== undefined) payload.limit = limit;
+  return payload;
+}
+
+async function cmdAnalytics() {
+  const payload = parseAnalyticsArgs(ARGS);
+  const data = await post({ action: "analytics", ...payload });
+  const bundle = {
+    exportedAt: data.exportedAt,
+    params: data.params,
+    counts: data.counts,
+    datasets: data.datasets || {},
+  };
+  mkdirSync(ANALYTICS_DIR, { recursive: true });
+  const latestPath = resolve(ANALYTICS_DIR, "latest.json");
+  writeFileSync(latestPath, JSON.stringify(bundle, null, 2));
+  for (const [name, rows] of Object.entries(bundle.datasets)) {
+    writeFileSync(resolve(ANALYTICS_DIR, `${name}.json`), JSON.stringify(rows, null, 2));
+  }
+  const range = bundle.params?.until ? `${bundle.params.since}..${bundle.params.until}` : `since ${bundle.params?.since || payload.since}`;
+  console.log(`✓ Analytics exported (${range}):`);
+  for (const [name, rows] of Object.entries(bundle.datasets)) {
+    console.log(`  ${name}: ${rows.length} row(s) -> ${resolve(ANALYTICS_DIR, `${name}.json`)}`);
+  }
+  console.log(`✓ Saved ${latestPath}`);
+}
+
 const [cmd, file] = process.argv.slice(2);
 const commands = {
   init: cmdInit, status: cmdStatus, pull: () => pull(), validate: () => cmdValidate(file), push: () => cmdPush(file), coverage: cmdCoverage,
   approve: cmdApprove, retire: cmdRetire, "activate-exam": cmdActivateExam, "activate-rule": cmdActivateRule, "replace-sections": cmdReplaceSections, export: cmdExport, doctor: cmdDoctor,
   "delete-orphans": cmdDeleteOrphans, sections: cmdSections, "remove-sections": cmdRemoveSections, "mark-delete": cmdMarkDelete,
+  analytics: cmdAnalytics,
 };
 if (!commands[cmd]) fail(`Usage: node cli/sheet.mjs <${Object.keys(commands).join("|")}> [args]`);
 await commands[cmd]();
